@@ -8,21 +8,22 @@ import PrivacyTab from './PrivacyTab'
 import './Settings.css'
 
 export default function Settings() {
-    const [activeTab, setActiveTab] = useState('appearance')
+    const [activeTab, setActiveTab] = useState('profile')
 
     const tabTitleMap: Record<string, string> = {
+        profile: 'Hồ sơ cá nhân',
         appearance: 'Giao diện',
-        profile: 'Hồ sơ',
         privacy: 'Quyền riêng tư',
+        contact: 'Liên hệ & Trợ giúp',
     }
 
     return (
         <div className="settings-layout">
             <MainSidebar />
             <div className="settings-main">
-                <HeaderSetting breadcrumb={tabTitleMap[activeTab] || 'Giao diện'} />
+                <HeaderSetting breadcrumb={tabTitleMap[activeTab] || 'Hồ sơ cá nhân'} />
                 <div className="settings-content-wrapper">
-                    <SettingsSidebar setActiveTab={setActiveTab} />
+                    <SettingsSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
                     <div className="settings-tab-content">
                         {activeTab === 'profile' && <ProfileTab />}
                         {activeTab === 'appearance' && <AppearanceTab />}

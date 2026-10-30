@@ -1,8 +1,34 @@
-export default function SettingsSidebar({ setActiveTab }: {activeTab: string; setActiveTab: (tab: string) => void }) {
+import './SettingsSidebar.css'
+
+export interface SettingsSidebarProps {
+    activeTab: string
+    setActiveTab: (tab: string) => void
+}
+
+export default function SettingsSidebar({ activeTab, setActiveTab }: SettingsSidebarProps) {
+    const navItems = [
+        { id: 'profile', label: 'Hồ sơ cá nhân', icon: 'fa-regular fa-user' },
+        { id: 'appearance', label: 'Giao diện', icon: 'fa-solid fa-palette' },
+        { id: 'privacy', label: 'Quyền riêng tư', icon: 'fa-solid fa-lock' },
+        { id: 'contact', label: 'Liên hệ & Trợ giúp', icon: 'fa-regular fa-circle-question' },
+    ]
+
     return (
-        <div className="w-48 border-r p-4 flex flex-col space-y-2">
-            <button onClick={() => setActiveTab('profile')}>Hồ sơ cá nhân</button>
-            <button onClick={() => setActiveTab('appearance')}>Giao diện</button>
-            <button onClick={() => setActiveTab('privacy')}>Quyền riêng tư</button>
-            <button onClick={() => setActiveTab('contact')}>Liên hệ & trợ giúp</button>
-        </div>)}
+        <aside className="settings-sidebar" aria-label="Menu cài đặt">
+            {navItems.map((item) => {
+                const isActive = activeTab === item.id
+                return (
+                    <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setActiveTab(item.id)}
+                        className={`settings-sidebar-btn ${isActive ? 'active' : ''}`}
+                    >
+                        <i className={`${item.icon} settings-sidebar-icon`} aria-hidden="true" />
+                        <span className="settings-sidebar-label">{item.label}</span>
+                    </button>
+                )
+            })}
+        </aside>
+    )
+}

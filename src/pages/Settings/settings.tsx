@@ -28,6 +28,7 @@ export default function Settings() {
                         {activeTab === 'profile' && <ProfileTab />}
                         {activeTab === 'appearance' && <AppearanceTab />}
                         {activeTab === 'privacy' && <PrivacyTab />}
+                        {activeTab === 'contact' && <div>Liên hệ & Trợ giúp</div>}
                     </div>
                 </div>
             </div>

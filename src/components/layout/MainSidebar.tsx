@@ -1,11 +1,32 @@
-import { Link } from 'react-router-dom'
+import './MainSidebar.css'
 
 export default function MainSidebar() {
     return (
-        <aside className="w-16 border-r p-4 flex flex-col space-y-4">
-            <Link to="/chat">Chat</Link>
-            <Link to="/contacts">Contacts</Link>
-            <Link to="/settings">Settings</Link>
-            <Link to="/login">Logout</Link>
-        </aside>)
+        <aside className="main-sidebar" aria-label="Sidebar">
+            <div className="sidebar-section-top">
+                <div className="sidebar-avatar-wrapper">
+                    <div className="sidebar-avatar">TN</div>
+                </div>
+                <div className="sidebar-nav-group">
+                    <button type="button" className="sidebar-btn active">
+                        <i className="fa-regular fa-message text-xl" />
+                    </button>
+                    <button type="button" className="sidebar-btn">
+                        <i className="fa-solid fa-user-group text-lg" />
+                    </button>
+                    <button type="button" className="sidebar-btn">
+                        <i className="fa-regular fa-bookmark text-lg" />
+                    </button>
+                </div>
+            </div>
+            <div className="sidebar-section-bottom">
+                <button type="button" className="sidebar-btn">
+                    <i className="fa-solid fa-user-gear text-lg" />
+                </button>
+                <button type="button" className="sidebar-btn">
+                    <i className="fa-solid fa-arrow-right-from-bracket text-lg" />
+                </button>
+            </div>
+        </aside>
+    )
 }

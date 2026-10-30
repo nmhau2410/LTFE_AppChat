@@ -7,7 +7,10 @@ export default function Chat() {
         <div className="flex h-screen bg-background text-foreground overflow-hidden">
             <MainSidebar />
             <ChatSidebar />
+            <div className="flex-1 flex items-center justify-center">
+                <p className="text-sm">Khu vực đoạn chat</p>
+            </div>
             <ConversationInfo />
         </div>
     )
-}
+}

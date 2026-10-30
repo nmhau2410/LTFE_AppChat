@@ -4,7 +4,7 @@ import Login from '@/pages/Login'
 import Register from '@/pages/Register'
 import Chat from '@/pages/Chat'
 import Contacts from '@/pages/Contacts'
-import Settings from '@/pages/Settings'
+import Settings from '@/pages/Settings/settings.tsx'
 import NotFound from '@/pages/NotFound'
 
 export enum RouterBase {

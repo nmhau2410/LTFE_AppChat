@@ -1,7 +1,10 @@
 import './ConversationInfo.css'
 
 const mediaThumbnails = ['', '', '', '', '',]
-export default function ConversationInfo() {
+interface ConversationInfoProps {
+    onClose?: () => void
+}
+export default function ConversationInfo({ onClose }: ConversationInfoProps) {
     return (
         <aside className="conversation-info-sidebar" aria-label="Thông tin hội thoại">
             <div className="conversation-info-header">
@@ -9,7 +12,7 @@ export default function ConversationInfo() {
                     <i className="fa-solid fa-circle-info conversation-info-title-icon" aria-hidden="true" />
                     <span>Thông tin hội thoại</span>
                 </div>
-                <button type="button" className="conversation-info-close-btn">
+                <button type="button" onClick={onClose} className="conversation-info-close-btn" title="Đóng" aria-label="Đóng thông tin hội thoại">
                     <i className="fa-solid fa-xmark" aria-hidden="true" />
                 </button>
             </div>

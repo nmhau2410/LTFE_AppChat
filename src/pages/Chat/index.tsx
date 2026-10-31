@@ -1,16 +1,17 @@
+import { useState } from 'react'
 import MainSidebar from '@/components/layout/MainSidebar'
 import ChatSidebar from '@/components/chat/ChatSidebar'
+import ChatArea from '@/components/chat/ChatArea'
 import ConversationInfo from '@/components/chat/ConversationInfo'
 
 export default function Chat() {
+    const [isInfoOpen, setIsInfoOpen] = useState(true)
     return (
         <div className="flex h-screen bg-background text-foreground overflow-hidden">
             <MainSidebar />
             <ChatSidebar />
-            <div className="flex-1 flex items-center justify-center">
-                <p className="text-sm">Khu vực đoạn chat</p>
-            </div>
-            <ConversationInfo />
+            <ChatArea isSidebarOpen={isInfoOpen} onToggleSidebar={() => setIsInfoOpen((prev) => !prev)}/>
+            {isInfoOpen && <ConversationInfo onClose={() => setIsInfoOpen(false)} />}
         </div>
     )
-}
+}

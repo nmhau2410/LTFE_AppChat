@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './ChatSidebar.css'
 
-interface Conversation {
+export interface Conversation {
     id: string
     name: string
     initial: string
@@ -10,8 +10,9 @@ interface Conversation {
     status?: 'online' | 'offline'
     lastMessage: string
     time: string
+    isGroup?: boolean
 }
-const mockConversations: Conversation[] = [
+export const mockConversations: Conversation[] = [
     {
         id: '1',
         name: 'Nguyễn Minh',
@@ -21,6 +22,7 @@ const mockConversations: Conversation[] = [
         status: 'online',
         lastMessage: 'Hôm nay bạn có đi học không bạn...',
         time: '10:42',
+        isGroup: false,
     },
     {
         id: '2',
@@ -31,6 +33,7 @@ const mockConversations: Conversation[] = [
         status: 'offline',
         lastMessage: 'Ok lát gặp nhé',
         time: '09:15',
+        isGroup: false,
     },
     {
         id: '3',
@@ -41,6 +44,7 @@ const mockConversations: Conversation[] = [
         status: 'online',
         lastMessage: 'Nguyễn Minh: Tài liệu thiết kế dự án ...',
         time: 'Hôm qua',
+        isGroup: true,
     },
     {
         id: '4',
@@ -51,6 +55,7 @@ const mockConversations: Conversation[] = [
         status: 'online',
         lastMessage: '“Chiều nay họp bàn về tiến độ dự án ...',
         time: 'Th 4',
+        isGroup: false,
     },
     {
         id: '5',
@@ -60,10 +65,24 @@ const mockConversations: Conversation[] = [
         avatarColor: '#3730a3',
         lastMessage: 'Thông báo lịch workshop thứ 7 tuần n...',
         time: 'Th 2',
+        isGroup: true,
     },]
-export default function ChatSidebar() {
-    const [selectedId, setSelectedId] = useState<string>('1')
+interface ChatSidebarProps {
+    selectedId?: string
+    onSelectConversation?: (conv: Conversation) => void
+}
+export default function ChatSidebar({
+    selectedId: controlledSelectedId,
+    onSelectConversation,
+}: ChatSidebarProps) {
+    const [internalSelectedId, setInternalSelectedId] = useState<string>('3')
+    const selectedId = controlledSelectedId ?? internalSelectedId
     const [currentFilter, setCurrentFilter] = useState<'all' | 'unread' | 'groups'>('all')
+    const filteredConversations = mockConversations.filter((item) => {
+        if (currentFilter === 'groups') return item.isGroup
+        if (currentFilter === 'unread') return item.id === '1' || item.id === '3'
+        return true
+    })
     return (
         <aside className="chat-sidebar" aria-label="Danh sách đoạn chat">
             <div className="chat-sidebar-header">
@@ -91,10 +110,13 @@ export default function ChatSidebar() {
                 <button type="button" onClick={() => setCurrentFilter('groups')} className={`chat-filter-pill ${currentFilter === 'groups' ? 'active' : ''}`}>Nhóm</button>
             </div>
             <div className="chat-conversation-list">
-                {mockConversations.map((item) => {
+                {filteredConversations.map((item) => {
                     const isActive = selectedId === item.id
                     return (
-                        <button key={item.id} type="button" onClick={() => setSelectedId(item.id)} className={`conversation-item ${isActive ? 'active' : ''}`}>
+                        <button key={item.id} type="button" onClick={() => {
+                                setInternalSelectedId(item.id)
+                                onSelectConversation?.(item)
+                            }} className={`conversation-item ${isActive ? 'active' : ''}`}>
                             <div className="conversation-avatar-container">
                                 <div className="conversation-avatar" style={{ backgroundColor: item.avatarBg, color: item.avatarColor }}>
                                     {item.initial}

@@ -1,0 +1,277 @@
+.conversation-info-sidebar {
+    width: 20rem;
+    height: 100vh;
+    background-color: var(--background, #ffffff);
+    border-left: 1px solid var(--border, #e2e8f0);
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+    flex-shrink: 0;
+    overflow-y: auto;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+.conversation-info-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1rem 1rem 0.875rem 1rem;
+    border-bottom: 1px solid var(--border, #f1f5f9);
+}
+.conversation-info-title-box {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+.conversation-info-title-icon {
+    color: #2563eb;
+    font-size: 1rem;
+}
+.conversation-info-close-btn {
+    background: transparent;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 0.25rem;
+    border-radius: 0.375rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s;
+}
+.conversation-info-close-btn:hover {
+    color: #0f172a;
+}
+.conversation-profile-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.25rem 1rem 1rem 1rem;
+}
+.conversation-profile-avatar-box {
+    position: relative;
+    margin-bottom: 0.75rem;
+}
+.conversation-profile-avatar {
+    width: 4.75rem;
+    height: 4.75rem;
+    border-radius: 9999px;
+    background-color: #dbe4ff;
+    color: #1d4ed8;
+    font-weight: 700;
+    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.conversation-profile-status-dot {
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 9999px;
+    background-color: #16a34a;
+    box-shadow: 0 0 0 2px #ffffff;
+}
+.conversation-profile-name-row {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: 1.25rem;
+}
+.conversation-profile-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+.conversation-profile-edit-btn {
+    background-color: #cbd5e1;
+    color: #ffffff;
+    border: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    border-radius: 9999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.625rem;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+.conversation-profile-edit-btn:hover {
+    background-color: #94a3b8;
+}
+.conversation-actions-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    width: 100%;
+    margin-bottom: 0.75rem;
+}
+.conversation-action-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+}
+.conversation-action-icon-circle {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9999px;
+    background-color: #f1f5f9;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+    transition: all 0.15s;
+}
+.conversation-action-item:hover .conversation-action-icon-circle {
+    background-color: #e2e8f0;
+    color: #0f172a;
+}
+.conversation-action-label {
+    font-size: 0.6875rem;
+    color: #64748b;
+}
+.conversation-common-groups {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    font-size: 0.75rem;
+    color: #64748b;
+    border-top: 1px solid var(--border, #f8fafc);
+}
+.common-groups-icon {
+    color: #64748b;
+    font-size: 0.8125rem;
+}
+.common-groups-bold {
+    font-weight: 600;
+    color: #1e293b;
+}
+.conversation-media-section {
+    padding: 0.875rem 1rem;
+    border-top: 1px solid var(--border, #f1f5f9);
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.conversation-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+}
+.conversation-section-header-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+.section-header-icon {
+    color: #64748b;
+    font-size: 0.875rem;
+}
+.section-header-arrow {
+    color: #94a3b8;
+    font-size: 0.75rem;
+}
+.media-gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.375rem;
+}
+.media-gallery-thumbnail {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 0.5rem;
+    object-fit: cover;
+    background-color: #f1f5f9;
+}
+.media-gallery-more-box {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 0.5rem;
+    background-color: #eff6ff;
+    color: #2563eb;
+    font-size: 0.75rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+.media-gallery-more-box:hover {
+    background-color: #dbeafe;
+}
+.view-all-link {
+    text-align: center;
+    font-size: 0.75rem;
+    color: #2563eb;
+    font-weight: 500;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    margin-top: 0.25rem;
+    transition: color 0.15s;
+}
+.view-all-link:hover {
+    text-decoration: underline;
+}
+.conversation-docs-section {
+    padding: 0.875rem 1rem;
+    border-top: 1px solid var(--border, #f1f5f9);
+}
+.conversation-settings-section {
+    padding: 1rem;
+    border-top: 1px solid var(--border, #f1f5f9);
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+}
+.conversation-settings-title {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 0.25rem;
+}
+.conversation-setting-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    background: transparent;
+    border: none;
+    font-size: 0.8125rem;
+    color: #334155;
+    padding: 0.375rem 0;
+    cursor: pointer;
+    transition: color 0.15s;
+    text-align: left;
+}
+.conversation-setting-btn:hover {
+    color: #0f172a;
+}
+.conversation-setting-btn.danger {
+    color: #dc2626;
+}
+.conversation-setting-btn.danger:hover {
+    color: #b91c1c;
+}
+.setting-btn-icon {
+    font-size: 0.875rem;
+    width: 1.25rem;
+    display: flex;
+    justify-content: center;
+}

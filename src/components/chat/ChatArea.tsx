@@ -4,17 +4,39 @@ import './ChatArea.css'
 interface Message {
     id: string
     sender: 'user' | 'partner'
+    senderName?: string
+    avatar?: string
     text: string
     time: string
 }
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
+    conversationName?: string
+    isGroup?: boolean
 }
-const initialMessages: Message[] = [
+const groupInitialMessages: Message[] = [
     {
         id: '1',
         sender: 'partner',
+        senderName: 'Trần Mai Anh',
+        avatar: '',
+        text: 'Chào mọi người trong nhóm! Chúng ta bắt đầu rà soát sản phẩm nhé. Các tính năng chính theo đặc tả đề bài đã chuẩn bị đủ chưa nhỉ?',
+        time: '17:29',
+    },
+    {
+        id: '2',
+        sender: 'partner',
+        senderName: 'Nguyễn Văn Nam',
+        avatar: '',
+        text: 'Phần tài liệu hướng dẫn và báo cáo mình đã hoàn thiện xong rồi. Mọi người xem qua file Word đính kèm bên dưới và góp ý thêm nha.',
+        time: '18:59',
+    },]
+const directInitialMessages: Message[] = [
+    {
+        id: '1',
+        sender: 'partner',
+        senderName: 'Nguyễn Minh',
         text: 'Hôm nay bạn có đi học không?',
         time: '10:42',
     },
@@ -24,8 +46,16 @@ const initialMessages: Message[] = [
         text: 'Có nhé, mình đang tới cổng trường rồi!',
         time: '10:43',
     },]
-export default function ChatArea({ isSidebarOpen = true, onToggleSidebar }: ChatAreaProps) {
-    const [messages, setMessages] = useState<Message[]>(initialMessages)
+export default function ChatArea({
+    isSidebarOpen = true,
+    onToggleSidebar,
+    conversationName = 'Project Team',
+    isGroup = true,
+}: ChatAreaProps) {
+    const [messages, setMessages] = useState<Message[]>(isGroup ? groupInitialMessages : directInitialMessages)
+    useEffect(() => {
+        setMessages(isGroup ? groupInitialMessages : directInitialMessages)
+    }, [isGroup, conversationName])
     const [inputValue, setInputValue] = useState('')
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
     const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -63,7 +93,7 @@ export default function ChatArea({ isSidebarOpen = true, onToggleSidebar }: Chat
         <section className="chat-area-container" aria-label="Khu vực trò chuyện">
             <header className="chat-area-header">
                 <div className="chat-header-user">
-                    <span className="chat-header-name">Nguyễn Minh</span>
+                    <span className="chat-header-name">{conversationName}</span>
                 </div>
                 <div className="chat-header-actions">
                     <button type="button" className="chat-header-btn" title="Gọi thoại" aria-label="Gọi thoại">
@@ -86,14 +116,39 @@ export default function ChatArea({ isSidebarOpen = true, onToggleSidebar }: Chat
                     </button>
                 </div>
             </header>
-            <div className="chat-messages-area">
-                <div className="chat-date-badge-wrapper">
-                    <div className="chat-date-badge">Hôm nay, 10:40</div>
+            {isGroup && (
+                <div className="chat-pinned-banner">
+                    <div className="chat-pinned-left">
+                        <span className="chat-pinned-icon">
+                            <i className="fa-solid fa-thumbtack" aria-hidden="true" />
+                        </span>
+                        <span className="chat-pinned-text">
+                            <strong>Tin ghim:</strong> Hạn chót demo đồ án giữa kỳ: Thứ 6 (20:00). Nhớ...
+                        </span>
+                    </div>
+                    <button type="button" className="chat-pinned-action">Mở danh sách (3)</button>
                 </div>
+            )}
+            <div className="chat-messages-area">
+                {!isGroup && (
+                    <div className="chat-date-badge-wrapper">
+                        <div className="chat-date-badge">Hôm nay, 10:40</div>
+                    </div>
+                )}
                 {messages.map((msg) => (
-                    <div key={msg.id} className={`message-group ${msg.sender === 'user' ? 'sent' : 'received'}`}>
-                        <div className="message-bubble">{msg.text}</div>
-                        <span className="message-time">{msg.time}</span>
+                    <div key={msg.id} className={`chat-message-row ${msg.sender === 'user' ? 'sent' : 'received'}`}>
+                        {msg.sender !== 'user' && msg.avatar && (
+                            <img src={msg.avatar} alt={msg.senderName} className="chat-message-avatar"/>)}
+                        <div className="chat-message-content-col">
+                            {msg.sender !== 'user' && msg.senderName && (
+                                <div className="chat-message-sender-row">
+                                    <span className="chat-message-sender-name">{msg.senderName}</span>
+                                    <span className="chat-message-sender-time">{msg.time}</span>
+                                </div>
+                            )}
+                            <div className="message-bubble">{msg.text}</div>
+                            {msg.sender === 'user' && (<span className="message-time">{msg.time}</span>)}
+                        </div>
                     </div>
                 ))}
                 <div ref={messagesEndRef} />

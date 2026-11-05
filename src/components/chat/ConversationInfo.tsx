@@ -1,10 +1,23 @@
 import './ConversationInfo.css'
+import GroupInfo from './GroupInfo'
+export { default as GroupInfo } from './GroupInfo'
 
 const mediaThumbnails = ['', '', '', '', '',]
-interface ConversationInfoProps {
+export interface ConversationInfoProps {
     onClose?: () => void
+    isGroup?: boolean
+    name?: string
 }
-export default function ConversationInfo({ onClose }: ConversationInfoProps) {
+export default function ConversationInfo({
+    onClose,
+    isGroup = true,
+    name = 'Project Team',
+}: ConversationInfoProps) {
+    if (isGroup) {
+        return (
+            <GroupInfo onClose={onClose} groupName={name}/>
+        )
+    }
     return (
         <aside className="conversation-info-sidebar" aria-label="Thông tin hội thoại">
             <div className="conversation-info-header">

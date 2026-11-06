@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import './GroupInfo.css'
-
 interface Member {
     id: string
     name: string
@@ -61,71 +59,71 @@ export default function GroupInfo({
         setActiveMenuMemberId((prev) => (prev === id ? null : id))
     }
     return (
-        <aside className="group-info-sidebar" aria-label="Thông tin nhóm hội thoại">
-            <div className="group-info-header">
-                <div className="group-info-title-box">
-                    <i className="fa-solid fa-circle-info group-info-title-icon" aria-hidden="true" />
+        <aside className="[width:21.5rem] h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin nhóm hội thoại">
+            <div className="flex items-center justify-between [padding:1rem_1.125rem_0.875rem_1.125rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
+                <div className="flex items-center gap-2 [font-size:0.9375rem] font-bold text-slate-900">
+                    <i className="fa-solid fa-circle-info text-blue-600 text-base" aria-hidden="true" />
                     <span>Thông tin hội thoại</span>
                 </div>
-                <button type="button" onClick={onClose} className="group-info-close-btn" title="Đóng" aria-label="Đóng thông tin hội thoại">
+                <button type="button" onClick={onClose} className="bg-transparent border-0 text-slate-400 cursor-pointer text-base p-1 [border-radius:0.375rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 hover:bg-slate-100" title="Đóng" aria-label="Đóng thông tin hội thoại">
                     <i className="fa-solid fa-xmark" aria-hidden="true" />
                 </button>
             </div>
-            <div className="group-info-scroll-body">
-                <div className="group-profile-section">
-                    <div className="group-profile-avatar-box">
-                        <div className="group-profile-avatar">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+                <div className="flex flex-col items-center [padding:1.25rem_1rem_1rem_1rem]">
+                    <div className="relative mb-3">
+                        <div className="[width:4.75rem] [height:4.75rem] rounded-full bg-blue-100 [color:var(--palette-1e40af)] font-bold text-2xl flex items-center justify-center [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]">
                             <span>P</span>
                         </div>
-                        <button type="button" className="group-profile-camera-btn" title="Thay đổi ảnh nhóm" aria-label="Thay đổi ảnh nhóm">
+                        <button type="button" className="absolute [bottom:0] [right:0] [width:1.625rem] [height:1.625rem] rounded-full bg-slate-100 text-slate-600 [border:2px_solid_var(--palette-ffffff)] flex items-center justify-center [font-size:0.6875rem] cursor-pointer [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.1)] [transition:all_0.15s] hover:bg-slate-200 hover:text-slate-900" title="Thay đổi ảnh nhóm" aria-label="Thay đổi ảnh nhóm">
                             <i className="fa-solid fa-camera" aria-hidden="true" />
                         </button>
                     </div>
-                    <div className="group-profile-name-row">
-                        <span className="group-profile-name">{groupName}</span>
-                        <button type="button" className="group-profile-edit-btn" title="Đổi tên nhóm" aria-label="Đổi tên nhóm">
+                    <div className="flex items-center [gap:0.45rem] mb-5">
+                        <span className="[font-size:1.05rem] font-bold text-slate-900">{groupName}</span>
+                        <button type="button" className="bg-transparent text-slate-500 border-0 w-6 h-6 rounded-full flex items-center justify-center [font-size:0.8125rem] cursor-pointer [transition:all_0.15s] hover:bg-slate-100 hover:text-slate-900" title="Đổi tên nhóm" aria-label="Đổi tên nhóm">
                             <i className="fa-solid fa-pen" aria-hidden="true" />
                         </button>
                     </div>
-                    <div className="group-actions-row">
-                        <button type="button" onClick={() => setIsMuted(!isMuted)} className="group-action-item">
-                            <div className={`group-action-icon-circle ${isMuted ? 'active' : ''}`}>
+                    <div className="flex items-center justify-around w-full [max-width:17rem] mb-2">
+                        <button type="button" onClick={() => setIsMuted(!isMuted)} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                            <div className={`[width:2.375rem] [height:2.375rem] rounded-full bg-slate-50 text-slate-600 [border:1px_solid_var(--palette-f1f5f9)] flex items-center justify-center text-sm [transition:all_0.15s] [.group-action-item:hover_&]:bg-slate-100 [.group-action-item:hover_&]:text-slate-900 [.group-action-item:hover_&]:border-slate-200 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:border-blue-200 ${isMuted ? 'active' : ''}`}>
                                 <i className={`fa-${isMuted ? 'solid fa-bell-slash' : 'regular fa-bell'}`} aria-hidden="true" />
                             </div>
-                            <span className="group-action-label">
+                            <span className="[font-size:0.6875rem] text-slate-600 font-medium">
                                 {isMuted ? 'Tắt chuông' : 'Bật chuông'}
                             </span>
                         </button>
-                        <button type="button" onClick={() => setIsPinned(!isPinned)} className="group-action-item">
-                            <div className={`group-action-icon-circle ${isPinned ? 'active' : ''}`}>
+                        <button type="button" onClick={() => setIsPinned(!isPinned)} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                            <div className={`[width:2.375rem] [height:2.375rem] rounded-full bg-slate-50 text-slate-600 [border:1px_solid_var(--palette-f1f5f9)] flex items-center justify-center text-sm [transition:all_0.15s] [.group-action-item:hover_&]:bg-slate-100 [.group-action-item:hover_&]:text-slate-900 [.group-action-item:hover_&]:border-slate-200 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:border-blue-200 ${isPinned ? 'active' : ''}`}>
                                 <i className="fa-solid fa-thumbtack" aria-hidden="true" />
                             </div>
-                            <span className="group-action-label">
+                            <span className="[font-size:0.6875rem] text-slate-600 font-medium">
                                 {isPinned ? 'Bỏ ghim' : 'Ghim hội thoại'}
                             </span>
                         </button>
-                        <button type="button" className="group-action-item">
-                            <div className="group-action-icon-circle">
+                        <button type="button" className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                            <div className="[width:2.375rem] [height:2.375rem] rounded-full bg-slate-50 text-slate-600 [border:1px_solid_var(--palette-f1f5f9)] flex items-center justify-center text-sm [transition:all_0.15s] [.group-action-item:hover_&]:bg-slate-100 [.group-action-item:hover_&]:text-slate-900 [.group-action-item:hover_&]:border-slate-200 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:border-blue-200">
                                 <i className="fa-solid fa-user-plus" aria-hidden="true" />
                             </div>
-                            <span className="group-action-label">Mời thêm</span>
+                            <span className="[font-size:0.6875rem] text-slate-600 font-medium">Mời thêm</span>
                         </button>
                     </div>
                 </div>
-                <div className="group-members-section">
-                    <button type="button" className="group-section-header group-members-toggle-btn" onClick={() => setIsMembersOpen(!isMembersOpen)}>
-                        <div className="group-section-header-left">
-                            <i className="fa-solid fa-user-group section-header-icon" aria-hidden="true" />
+                <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2">
+                    <button type="button" className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left [padding:0.125rem_0]" onClick={() => setIsMembersOpen(!isMembersOpen)}>
+                        <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900">
+                            <i className="fa-solid fa-user-group text-slate-500 text-sm" aria-hidden="true" />
                             <span>Thành viên nhóm ({memberCount})</span>
                         </div>
-                        <i className={`fa-solid fa-chevron-up section-header-arrow ${isMembersOpen ? '' : 'collapsed'}`} aria-hidden="true"/>
+                        <i className={`fa-solid fa-chevron-up text-slate-400 text-xs [transition:transform_0.2s_ease] [&.collapsed]:[transform:rotate(180deg)] ${isMembersOpen ? '' : 'collapsed'}`} aria-hidden="true"/>
                     </button>
                     {isMembersOpen && (
-                        <div className="group-members-list">
+                        <div className="flex flex-col gap-1 mt-1">
                             {mockMembers.map((member) => (
-                                <div key={member.id} className="group-member-item">
-                                    <div className="group-member-avatar-box">
-                                        <img src={member.avatar} alt={member.name} className="group-member-avatar" onError={(e) => {
+                                <div key={member.id} className="flex items-center gap-2.5 [padding:0.375rem_0.375rem] [border-radius:0.5rem] [transition:background-color_0.15s] hover:bg-slate-50">
+                                    <div className="w-9 h-9 rounded-full overflow-hidden shrink-0 bg-slate-200">
+                                        <img src={member.avatar} alt={member.name} className="w-full h-full [object-fit:cover]" onError={(e) => {
                                                 e.currentTarget.style.display = 'none'
                                                 if (e.currentTarget.parentElement) {
                                                     e.currentTarget.parentElement.innerHTML = `<div class="group-member-avatar-fallback">${member.name.charAt(0)}</div>`
@@ -133,32 +131,32 @@ export default function GroupInfo({
                                             }}
                                         />
                                     </div>
-                                    <div className="group-member-info">
-                                        <span className="group-member-name">{member.name}</span>
-                                        <span className={`group-member-role ${
+                                    <div className="flex flex-col flex-1 min-w-0">
+                                        <span className="[font-size:0.8125rem] font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{member.name}</span>
+                                        <span className={`[font-size:0.6875rem] text-slate-500 [&.admin]:text-blue-600 [&.admin]:font-semibold ${
                                                 member.role === 'Trưởng nhóm' ? 'admin' : ''
                                             }`}>
                                             {member.role}
                                         </span>
                                     </div>
-                                    <div className="group-member-right">
+                                    <div className="flex items-center gap-1.5">
                                         {member.isYou && (
-                                            <span className="group-member-you-badge">Bạn</span>
+                                            <span className="[font-size:0.625rem] font-medium bg-slate-100 text-slate-500 [padding:0.125rem_0.45rem] [border-radius:0.25rem]">Bạn</span>
                                         )}
-                                        <div className="group-member-menu-container">
-                                            <button type="button" onClick={() => toggleMemberMenu(member.id)} className="group-member-more-btn" title="Tùy chọn" aria-label={`Tùy chọn cho ${member.name}`}>
+                                        <div className="relative">
+                                            <button type="button" onClick={() => toggleMemberMenu(member.id)} className="bg-transparent border-0 text-slate-400 cursor-pointer [padding:0.25rem_0.375rem] [border-radius:0.25rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 hover:bg-slate-200" title="Tùy chọn" aria-label={`Tùy chọn cho ${member.name}`}>
                                                 <i className="fa-solid fa-ellipsis" aria-hidden="true" />
                                             </button>
                                             {activeMenuMemberId === member.id && (
-                                                <div className="group-member-dropdown">
-                                                    <button type="button" className="dropdown-item">
+                                                <div className="group-member-dropdown absolute [right:0] [top:100%] bg-white [border:1px_solid_var(--palette-e2e8f0)] [box-shadow:0_4px_12px_rgba(0,_0,_0,_0.08)] [border-radius:0.5rem] p-1 [z-index:50] w-40 flex flex-col">
+                                                    <button type="button" className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 [.group-member-dropdown_&]:hover:text-slate-900 [.group-member-dropdown_&.danger]:text-red-600 [.group-member-dropdown_&.danger]:hover:bg-red-50">
                                                         <i className="fa-regular fa-message" /> Nhắn tin riêng
                                                     </button>
-                                                    <button type="button" className="dropdown-item">
+                                                    <button type="button" className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 [.group-member-dropdown_&]:hover:text-slate-900 [.group-member-dropdown_&.danger]:text-red-600 [.group-member-dropdown_&.danger]:hover:bg-red-50">
                                                         <i className="fa-regular fa-user" /> Xem trang cá nhân
                                                     </button>
                                                     {member.role !== 'Trưởng nhóm' && (
-                                                        <button type="button" className="dropdown-item danger">
+                                                        <button type="button" className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 [.group-member-dropdown_&]:hover:text-slate-900 [.group-member-dropdown_&.danger]:text-red-600 [.group-member-dropdown_&.danger]:hover:bg-red-50 danger">
                                                             <i className="fa-solid fa-user-xmark" /> Xóa khỏi nhóm
                                                         </button>
                                                     )}
@@ -171,60 +169,60 @@ export default function GroupInfo({
                         </div>
                     )}
                 </div>
-                <div className="group-media-section">
-                    <button type="button" className="group-section-header">
-                        <div className="group-section-header-left">
-                            <i className="fa-regular fa-images section-header-icon" aria-hidden="true" />
+                <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-3">
+                    <button type="button" className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
+                        <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900">
+                            <i className="fa-regular fa-images text-slate-500 text-sm" aria-hidden="true" />
                             <span>Ảnh &amp; Video (6)</span>
                         </div>
-                        <i className="fa-solid fa-chevron-right section-header-arrow" aria-hidden="true" />
+                        <i className="fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] [&.collapsed]:[transform:rotate(180deg)]" aria-hidden="true" />
                     </button>
-                    <div className="media-gallery-grid">
+                    <div className="grid [grid-template-columns:repeat(3,_1fr)] gap-1.5">
                         {mediaThumbnails.map((src, index) => (
-                            <img key={index} src={src} alt={`Ảnh ${index + 1}`} className="media-gallery-thumbnail"/>
+                            <img key={index} src={src} alt={`Ảnh ${index + 1}`} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] [object-fit:cover] bg-slate-100 [border-radius:0.4rem]"/>
                         ))}
-                        <div className="media-gallery-more-box">
+                        <div className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 text-blue-600 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 [border-radius:0.4rem] font-bold">
                             <span>+12 ảnh</span>
                         </div>
                     </div>
-                    <button type="button" className="view-all-link">
+                    <button type="button" className="text-center text-xs text-blue-600 font-medium cursor-pointer bg-transparent border-0 mt-1 [transition:color_0.15s] hover:[text-decoration:underline] font-semibold mt-0.5">
                         Xem tất cả &gt;
                     </button>
                 </div>
-                <div className="group-docs-section">
-                    <button type="button" className="group-section-header">
-                        <div className="group-section-header-left">
-                            <i className="fa-regular fa-folder section-header-icon" aria-hidden="true" />
+                <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))]">
+                    <button type="button" className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
+                        <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900">
+                            <i className="fa-regular fa-folder text-slate-500 text-sm" aria-hidden="true" />
                             <span>Tài liệu đã chia sẻ (2)</span>
                         </div>
-                        <i className="fa-solid fa-chevron-right section-header-arrow" aria-hidden="true" />
+                        <i className="fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] [&.collapsed]:[transform:rotate(180deg)]" aria-hidden="true" />
                     </button>
                 </div>
-                <div className="group-invite-link-section">
-                    <label className="invite-link-label">Link tham gia nhóm</label>
-                    <div className="invite-link-box">
-                        <i className="fa-solid fa-link invite-link-icon" aria-hidden="true" />
-                        <span className="invite-link-text">{inviteLink}</span>
-                        <div className="invite-link-actions">
-                            <button type="button" onClick={handleCopyLink} className="invite-link-btn" title={copied ? 'Đã sao chép' : 'Sao chép liên kết'} aria-label="Sao chép liên kết">
+                <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col [gap:0.45rem]">
+                    <label className="text-xs font-medium text-slate-500">Link tham gia nhóm</label>
+                    <div className="flex items-center gap-2 bg-slate-50 [border:1px_solid_var(--palette-e2e8f0)] [border-radius:0.5rem] [padding:0.4rem_0.625rem]">
+                        <i className="fa-solid fa-link text-slate-500 [font-size:0.8125rem] shrink-0" aria-hidden="true" />
+                        <span className="flex-1 text-xs text-blue-600 font-medium whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{inviteLink}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                            <button type="button" onClick={handleCopyLink} className="bg-transparent border-0 text-slate-500 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 hover:bg-slate-200" title={copied ? 'Đã sao chép' : 'Sao chép liên kết'} aria-label="Sao chép liên kết">
                                 <i className={copied ? 'fa-solid fa-check text-green-500' : 'fa-regular fa-copy'} aria-hidden="true" />
                             </button>
-                            <button type="button" className="invite-link-btn" title="Chia sẻ liên kết" aria-label="Chia sẻ liên kết">
+                            <button type="button" className="bg-transparent border-0 text-slate-500 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 hover:bg-slate-200" title="Chia sẻ liên kết" aria-label="Chia sẻ liên kết">
                                 <i className="fa-solid fa-share-nodes" aria-hidden="true" />
                             </button>
                         </div>
                     </div>
                 </div>
-                <div className="group-settings-section">
-                    <div className="group-settings-title">Cài đặt cuộc trò chuyện</div>
-                    <button type="button" className="group-setting-btn">
-                        <span className="setting-btn-icon">
+                <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2">
+                    <div className="[font-size:0.8125rem] font-bold text-slate-900 [margin-bottom:0.15rem]">Cài đặt cuộc trò chuyện</div>
+                    <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:font-medium [&.danger]:hover:text-red-700">
+                        <span className="text-sm w-5 flex justify-center">
                             <i className="fa-regular fa-trash-can" aria-hidden="true" />
                         </span>
                         <span>Xóa lịch sử trò chuyện</span>
                     </button>
-                    <button type="button" className="group-setting-btn danger">
-                        <span className="setting-btn-icon">
+                    <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:font-medium [&.danger]:hover:text-red-700 danger">
+                        <span className="text-sm w-5 flex justify-center">
                             <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden="true" />
                         </span>
                         <span>Rời nhóm</span>

@@ -1,6 +1,4 @@
 import React, { useState } from 'react'
-import './SettingsHeader.css'
-
 export interface HeaderSettingProps {
     title?: string
     breadcrumb?: string
@@ -47,43 +45,43 @@ export default function HeaderSetting({
     }
 
     return (
-        <header className={`settings-header ${className}`}>
-            <nav aria-label="Breadcrumb" className="breadcrumb-nav">
-                <span className="breadcrumb-title">{title}</span>
-                <span className="breadcrumb-separator">/</span>
-                <span className="breadcrumb-text">{breadcrumb}</span>
+        <header className={`h-16 w-full [border-bottom:1px_solid_var(--palette-e2e8f0)] bg-white [padding:0_1.5rem] flex items-center justify-between select-none [transition:background-color_0.2s,_border-color_0.2s] ${className}`}>
+            <nav aria-label="Breadcrumb" className="flex items-center text-sm">
+                <span className="font-semibold text-slate-800">{title}</span>
+                <span className="[margin:0_0.625rem] text-slate-400 font-normal">/</span>
+                <span className="text-slate-500 font-normal">{breadcrumb}</span>
             </nav>
 
-            <div className="actions-container">
-                <div className="search-wrapper">
-                    <i className="fa-solid fa-magnifying-glass search-icon" aria-hidden="true" />
+            <div className="flex items-center gap-3">
+                <div className="relative flex items-center">
+                    <i className="fa-solid fa-magnifying-glass absolute left-3 text-slate-400 text-sm [pointer-events:none]" aria-hidden="true" />
                     <input
                         type="text"
                         placeholder={searchPlaceholder}
                         value={searchValue !== undefined ? searchValue : localSearch}
                         onChange={handleSearchChange}
-                        className="search-input"
+                        className="h-9 w-60 [border-radius:0.5rem] [background-color:rgba(241,_245,_249,_0.8)] pl-9 pr-3 text-sm text-slate-900 [border:1px_solid_transparent] outline-none [transition:all_0.2s_ease] placeholder:text-slate-400 focus:border-slate-300 focus:bg-white"
                     />
                 </div>
 
                 <button
                     type="button"
                     onClick={onNotificationClick}
-                    className="action-btn"
+                    className="flex h-9 w-9 items-center justify-center [border-radius:0.5rem] text-slate-600 bg-transparent border-0 cursor-pointer [transition:background-color_0.2s,_color_0.2s] hover:bg-slate-100 hover:text-slate-900"
                     aria-label="Thông báo"
                     title="Thông báo"
                 >
-                    <i className="fa-regular fa-bell action-icon" aria-hidden="true"/>
+                    <i className="fa-regular fa-bell text-base" aria-hidden="true"/>
                 </button>
 
                 <button
                     type="button"
                     onClick={handleThemeToggle}
-                    className="action-btn"
+                    className="flex h-9 w-9 items-center justify-center [border-radius:0.5rem] text-slate-600 bg-transparent border-0 cursor-pointer [transition:background-color_0.2s,_color_0.2s] hover:bg-slate-100 hover:text-slate-900"
                     aria-label="Chuyển đổi giao diện"
                     title="Chuyển đổi giao diện"
                 >
-                    <i className={`${isDark ? 'fa-moon' : 'fa-sun'} fa-regular action-icon`} aria-hidden="true"/>
+                    <i className={`${isDark ? 'fa-moon' : 'fa-sun'} fa-regular text-base`} aria-hidden="true"/>
                 </button>
             </div>
         </header>

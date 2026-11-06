@@ -1,7 +1,5 @@
 import React, { useState } from 'react'
 import toast from 'react-hot-toast'
-import './PrivacyTab.css'
-
 export default function PrivacyTab() {
     const [isOpenPassword, setIsOpenPassword] = useState(true)
     const [currentPassword, setCurrentPassword] = useState('')
@@ -49,24 +47,24 @@ export default function PrivacyTab() {
     }
 
     return (
-        <div className="privacy-card">
-            <div className="privacy-header">
-                <h2 className="privacy-title">Quyền riêng tư</h2>
-                <p className="privacy-subtitle">Chế độ riêng tư của bạn</p>
+        <div className="w-full [max-width:64rem] [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:1rem] [padding:2rem_2.25rem] [box-shadow:0_1px_3px_0_rgba(0,_0,_0,_0.05)] box-border [transition:background-color_0.2s,_border-color_0.2s]">
+            <div className="mb-8">
+                <h2 className="text-xl font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Quyền riêng tư</h2>
+                <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0]">Chế độ riêng tư của bạn</p>
             </div>
 
-            <div className="privacy-section">
-                <div className="privacy-section-header">
-                    <div className="privacy-section-info">
-                        <h3 className="privacy-section-title">Đổi mật khẩu</h3>
-                        <p className="privacy-section-desc">
+            <div>
+                <div className="flex items-start justify-between gap-6 mb-6">
+                    <div className="flex-1">
+                        <h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Đổi mật khẩu</h3>
+                        <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1.5 [margin-bottom:0] [line-height:1.4]">
                             Cập nhật định kỳ để bảo vệ tài khoản trò chuyện và thông tin cá nhân
                         </p>
                     </div>
                     <button
                         type="button"
                         onClick={() => setIsOpenPassword(!isOpenPassword)}
-                        className={`privacy-pill-btn ${!isOpenPassword ? 'collapsed' : ''}`}
+                        className={`inline-flex items-center gap-2 [padding:0.375rem_1.125rem] rounded-full [border:1px_solid_var(--palette-3b82f6)] bg-transparent text-blue-600 [font-size:0.8125rem] font-medium cursor-pointer whitespace-nowrap [transition:all_0.15s_ease-in-out] hover:bg-blue-50 hover:border-blue-600 [&_i]:[font-size:0.6875rem] [&_i]:[transition:transform_0.2s_ease-in-out] [&.collapsed]:[&_i]:[transform:rotate(-90deg)] ${!isOpenPassword ? 'collapsed' : ''}`}
                         aria-expanded={isOpenPassword}
                     >
                         <span>Đổi mật khẩu</span>
@@ -76,23 +74,23 @@ export default function PrivacyTab() {
 
                 {isOpenPassword && (
                     <form onSubmit={handleChangePassword}>
-                        <div className="privacy-form-group">
-                            <label htmlFor="currentPassword" className="privacy-label">
+                        <div className="mb-5">
+                            <label htmlFor="currentPassword" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5">
                                 Mật khẩu hiện tại
                             </label>
-                            <div className="privacy-input-wrapper">
+                            <div className="relative w-full">
                                 <input
                                     id="currentPassword"
                                     type={showCurrent ? 'text' : 'password'}
                                     value={currentPassword}
                                     onChange={(e) => setCurrentPassword(e.target.value)}
                                     placeholder="Mật khẩu hiện tại"
-                                    className="privacy-input"
+                                    className="w-full h-11 [border-radius:0.625rem] bg-white [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [padding:0_2.5rem_0_1rem] text-sm text-slate-900 box-border [transition:all_0.15s_ease-in-out] placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:[box-shadow:0_0_0_2px_rgba(59,_130,_246,_0.15)]"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setShowCurrent(!showCurrent)}
-                                    className="privacy-eye-btn"
+                                    className="absolute right-3 [top:50%] [transform:translateY(-50%)] bg-transparent border-0 text-slate-400 cursor-pointer p-1 [font-size:0.9375rem] flex items-center justify-center [transition:color_0.15s_ease-in-out] hover:text-slate-600"
                                     aria-label={showCurrent ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                                 >
                                     <i
@@ -103,23 +101,23 @@ export default function PrivacyTab() {
                             </div>
                         </div>
 
-                        <div className="privacy-form-group">
-                            <label htmlFor="newPassword" className="privacy-label">
+                        <div className="mb-5">
+                            <label htmlFor="newPassword" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5">
                                 Mật khẩu mới
                             </label>
-                            <div className="privacy-input-wrapper">
+                            <div className="relative w-full">
                                 <input
                                     id="newPassword"
                                     type={showNew ? 'text' : 'password'}
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
                                     placeholder="Mật khẩu mới"
-                                    className="privacy-input"
+                                    className="w-full h-11 [border-radius:0.625rem] bg-white [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [padding:0_2.5rem_0_1rem] text-sm text-slate-900 box-border [transition:all_0.15s_ease-in-out] placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:[box-shadow:0_0_0_2px_rgba(59,_130,_246,_0.15)]"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setShowNew(!showNew)}
-                                    className="privacy-eye-btn"
+                                    className="absolute right-3 [top:50%] [transform:translateY(-50%)] bg-transparent border-0 text-slate-400 cursor-pointer p-1 [font-size:0.9375rem] flex items-center justify-center [transition:color_0.15s_ease-in-out] hover:text-slate-600"
                                     aria-label={showNew ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                                 >
                                     <i
@@ -130,23 +128,23 @@ export default function PrivacyTab() {
                             </div>
                         </div>
 
-                        <div className="privacy-form-group">
-                            <label htmlFor="confirmPassword" className="privacy-label">
+                        <div className="mb-5">
+                            <label htmlFor="confirmPassword" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5">
                                 Nhập lại mật khẩu mới
                             </label>
-                            <div className="privacy-input-wrapper">
+                            <div className="relative w-full">
                                 <input
                                     id="confirmPassword"
                                     type={showConfirm ? 'text' : 'password'}
                                     value={confirmPassword}
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                     placeholder="Nhập lại mật khẩu mới"
-                                    className="privacy-input"
+                                    className="w-full h-11 [border-radius:0.625rem] bg-white [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [padding:0_2.5rem_0_1rem] text-sm text-slate-900 box-border [transition:all_0.15s_ease-in-out] placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:[box-shadow:0_0_0_2px_rgba(59,_130,_246,_0.15)]"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setShowConfirm(!showConfirm)}
-                                    className="privacy-eye-btn"
+                                    className="absolute right-3 [top:50%] [transform:translateY(-50%)] bg-transparent border-0 text-slate-400 cursor-pointer p-1 [font-size:0.9375rem] flex items-center justify-center [transition:color_0.15s_ease-in-out] hover:text-slate-600"
                                     aria-label={showConfirm ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                                 >
                                     <i
@@ -157,8 +155,8 @@ export default function PrivacyTab() {
                             </div>
                         </div>
 
-                        <div className="privacy-form-actions">
-                            <button type="submit" className="privacy-btn-save">
+                        <div className="flex justify-end mt-6 mb-8">
+                            <button type="submit" className="[background-color:var(--palette-047857)] text-white border-0 [border-radius:0.5rem] [padding:0.625rem_1.5rem] text-sm font-semibold cursor-pointer [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:background-color_0.15s_ease-in-out] hover:[background-color:var(--palette-065f46)]">
                                 Lưu mật khẩu
                             </button>
                         </div>
@@ -166,19 +164,19 @@ export default function PrivacyTab() {
                 )}
             </div>
 
-            <hr className="privacy-divider" />
+            <hr className="border-0 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] [margin:2rem_0]" />
 
-            <div className="privacy-deactivate-section">
-                <div className="privacy-section-info">
-                    <h3 className="privacy-section-title">Vô hiệu hóa tài khoản</h3>
-                    <p className="privacy-section-desc">
+            <div className="flex items-start justify-between gap-6">
+                <div className="flex-1">
+                    <h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Vô hiệu hóa tài khoản</h3>
+                    <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1.5 [margin-bottom:0] [line-height:1.4]">
                         Tạm ngưng sử dụng tài khoản YumeChat mà không mất dữ liệu tin nhắn hay danh bạ.
                     </p>
                 </div>
                 <button
                     type="button"
                     onClick={handleDeactivateAccount}
-                    className="privacy-pill-btn"
+                    className="inline-flex items-center gap-2 [padding:0.375rem_1.125rem] rounded-full [border:1px_solid_var(--palette-3b82f6)] bg-transparent text-blue-600 [font-size:0.8125rem] font-medium cursor-pointer whitespace-nowrap [transition:all_0.15s_ease-in-out] hover:bg-blue-50 hover:border-blue-600 [&_i]:[font-size:0.6875rem] [&_i]:[transition:transform_0.2s_ease-in-out] [&.collapsed]:[&_i]:[transform:rotate(-90deg)]"
                 >
                     Vô hiệu hóa
                 </button>

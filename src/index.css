@@ -7,15 +7,69 @@
 
 @layer base {
     :root {
-        --primary: #2563eb;
-        --primary-hover: #1d4ed8;
-        --background: #ffffff;
-        --foreground: #0f172a;
+        --palette-047857: #047857;
+        --palette-065f46: #065f46;
+        --palette-0b5ed7: #0b5ed7;
+        --palette-0d47a1: #0d47a1;
+        --palette-0d6efd: #0d6efd;
+        --palette-0f172a: #0f172a;
+        --palette-10b981: #10b981;
+        --palette-121214: #121214;
+        --palette-16a34a: #16a34a;
+        --palette-18191f: #18191f;
+        --palette-1d4ed8: #1d4ed8;
+        --palette-1e1e22: #1e1e22;
+        --palette-1e293b: #1e293b;
+        --palette-1e40af: #1e40af;
+        --palette-22242c: #22242c;
+        --palette-22c55e: #22c55e;
+        --palette-2563eb: #2563eb;
+        --palette-262626: #262626;
+        --palette-27272a: #27272a;
+        --palette-272832: #272832;
+        --palette-333338: #333338;
+        --palette-334155: #334155;
+        --palette-3b82f6: #3b82f6;
+        --palette-3f3f46: #3f3f46;
+        --palette-475569: #475569;
+        --palette-4b5563: #4b5563;
+        --palette-60a5fa: #60a5fa;
+        --palette-64748b: #64748b;
+        --palette-71717a: #71717a;
+        --palette-93c5fd: #93c5fd;
+        --palette-94a3b8: #94a3b8;
+        --palette-a1a1aa: #a1a1aa;
+        --palette-b91c1c: #b91c1c;
+        --palette-bfdbfe: #bfdbfe;
+        --palette-cbd5e1: #cbd5e1;
+        --palette-dbe4ff: #dbe4ff;
+        --palette-dbeafe: #dbeafe;
+        --palette-d1fae5: #d1fae5;
+        --palette-e0e7ff: #e0e7ff;
+        --palette-059669: #059669;
+        --palette-3730a3: #3730a3;
+        --palette-dc2626: #dc2626;
+        --palette-e2e8f0: #e2e8f0;
+        --palette-edf2fe: #edf2fe;
+        --palette-edf3fe: #edf3fe;
+        --palette-ef4444: #ef4444;
+        --palette-eff6ff: #eff6ff;
+        --palette-f1f5f9: #f1f5f9;
+        --palette-f4f4f5: #f4f4f5;
+        --palette-f59e0b: #f59e0b;
+        --palette-f8fafc: #f8fafc;
+        --palette-fafafa: #fafafa;
+        --palette-fef2f2: #fef2f2;
+        --palette-ffffff: #ffffff;
+        --primary: var(--palette-2563eb);
+        --primary-hover: var(--palette-1d4ed8);
+        --background: var(--palette-ffffff);
+        --foreground: var(--palette-0f172a);
     }
 
     .dark {
-        --background: #121214;
-        --foreground: #f8fafc;
+        --background: var(--palette-121214);
+        --foreground: var(--palette-f8fafc);
     }
   * {
     @apply border-border outline-ring/50;
@@ -78,8 +132,8 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
+    --primary: var(--palette-2563eb);
+    --primary-foreground: var(--palette-ffffff);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
@@ -113,8 +167,8 @@
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
+    --primary: var(--palette-60a5fa);
+    --primary-foreground: var(--palette-0f172a);
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);

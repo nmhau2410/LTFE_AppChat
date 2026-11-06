@@ -2,16 +2,18 @@ import HomeNavbar from './components/HomeNavbar'
 import HeroSection from './components/HeroSection'
 import FeaturesSection from './components/FeaturesSection'
 import CtaSection from './components/CtaSection'
+import HomeFooter from './components/HomeFooter'
 
 export default function Home() {
     return (
-        <div className="min-h-screen bg-white text-slate-900">
+        <div className="flex min-h-screen flex-col bg-white text-slate-900">
             <HomeNavbar />
-            <main className="mx-auto max-w-7xl px-6 sm:px-8">
+            <main className="mx-auto w-full max-w-7xl flex-1 px-6 sm:px-8">
                 <HeroSection />
                 <FeaturesSection />
                 <CtaSection />
             </main>
+            <HomeFooter />
         </div>
     )
 }

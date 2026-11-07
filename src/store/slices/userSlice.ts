@@ -3,7 +3,7 @@ import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
 import { clearSession, isSessionValid, loadSession, saveSession } from '@/utils/session'
 
-type AuthStatus = 'checking' | 'restoring' | 'authenticated' | 'unauthenticated'
+type AuthStatus = 'checking' | 'restoring' | 'authenticated' | 'loggingOut' | 'unauthenticated'
 
 interface UserState {
     currentUser: string | null
@@ -20,6 +20,21 @@ interface UserThunkConfig {
     rejectValue: string
     state: UserThunkState
 }
+
+const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number) =>
+    new Promise<T>((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Hết thời gian chờ máy chủ')), timeoutMs)
+        promise.then(
+            (value) => {
+                clearTimeout(timeout)
+                resolve(value)
+            },
+            (error: unknown) => {
+                clearTimeout(timeout)
+                reject(error)
+            },
+        )
+    })
 
 export const register = createAsyncThunk<
     string,
@@ -83,6 +98,27 @@ export const restoreSession = createAsyncThunk<
     },
 )
 
+export const logoutUser = createAsyncThunk<boolean, void, UserThunkConfig>(
+    'user/logout',
+    async () => {
+        let serverNotified = false
+        try {
+            await withTimeout(ws.connect(), 5000)
+            await ws.request<string>(WsEvent.LOGOUT, undefined, 5000)
+            serverNotified = true
+        } catch {
+            // Still clear the local session if the server cannot be reached.
+        } finally {
+            clearSession()
+            ws.disconnect()
+        }
+        return serverNotified
+    },
+    {
+        condition: (_, { getState }) => getState().user.authStatus === 'authenticated',
+    },
+)
+
 const initialState: UserState = {
     currentUser: null,
     status: 'idle',
@@ -131,6 +167,18 @@ const userSlice = createSlice({
                 s.currentUser = null
                 s.authStatus = 'unauthenticated'
                 s.error = a.payload ?? null
+            })
+            .addCase(logoutUser.pending, (s) => {
+                s.authStatus = 'loggingOut'
+                s.error = null
+            })
+            .addCase(logoutUser.fulfilled, (s) => {
+                s.currentUser = null
+                s.authStatus = 'unauthenticated'
+            })
+            .addCase(logoutUser.rejected, (s) => {
+                s.currentUser = null
+                s.authStatus = 'unauthenticated'
             })
     },
 })

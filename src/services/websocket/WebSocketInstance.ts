@@ -5,35 +5,53 @@ class WebSocketInstance {
     private socket: WebSocket | null = null
     private connecting: Promise<void> | null = null
     private listeners = new Map<string, Set<Listener>>()
-    private manualClose = false
+    private intentionalClosures = new WeakSet<WebSocket>()
     onClose: (() => void) | null = null
     connect(): Promise<void> {
         if (this.socket?.readyState === WebSocket.OPEN) return Promise.resolve()
         if (this.connecting) return this.connecting
-        this.manualClose = false
         this.connecting = new Promise<void>((resolve, reject) => {
             const socket = new WebSocket(import.meta.env.VITE_WS_URL)
             this.socket = socket
+            let settled = false
             socket.onopen = () => {
+                if (this.socket !== socket || settled) return
+                settled = true
                 this.connecting = null
-                resolve()}
+                resolve()
+            }
             socket.onerror = () => {
-                this.connecting = null
-                reject(new Error('Không kết nối được tới server'))}
+                if (settled) return
+                settled = true
+                if (this.socket === socket) this.connecting = null
+                reject(new Error('Không kết nối được tới server'))
+            }
             socket.onmessage = (e) => {
                 let res: WsResponse
                 try {
                     res = JSON.parse(e.data)
                 } catch {
-                    return}
-                this.listeners.get(res.event)?.forEach((fn) => fn(res))}
+                    return
+                }
+                this.listeners.get(res.event)?.forEach((fn) => fn(res))
+            }
             socket.onclose = () => {
-                this.socket = null
-                this.connecting = null
-                if (this.manualClose) {
-                    this.manualClose = false
-                    return}
-                this.onClose?.()}})
+                const wasCurrentSocket = this.socket === socket
+                if (wasCurrentSocket) {
+                    this.socket = null
+                    this.connecting = null
+                }
+                if (!settled) {
+                    settled = true
+                    reject(new Error('Kết nối tới máy chủ đã bị đóng'))
+                }
+                if (this.intentionalClosures.has(socket)) {
+                    this.intentionalClosures.delete(socket)
+                    return
+                }
+                if (wasCurrentSocket) this.onClose?.()
+            }
+        })
         return this.connecting
     }
 
@@ -66,8 +84,18 @@ class WebSocketInstance {
     }
 
     disconnect() {
-        this.manualClose = true
-        this.socket?.close()}
+        const socket = this.socket
+        this.socket = null
+        this.connecting = null
+        if (!socket) return
+
+        this.intentionalClosures.add(socket)
+        if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) {
+            socket.close()
+        } else {
+            this.intentionalClosures.delete(socket)
+        }
+    }
 }
 
 export default new WebSocketInstance()

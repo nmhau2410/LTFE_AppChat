@@ -6,16 +6,25 @@ import Chat from '@/pages/Chat'
 import Contacts from '@/pages/Contacts'
 import Settings from '@/pages/Settings/settings.tsx'
 import NotFound from '@/pages/NotFound'
+import ProtectedRoute from '@/routes/ProtectedRoute'
+import GuestRoute from '@/routes/GuestRoute'
 
 export enum RouterBase {
     Dev = '/',
     Prod = '/LTFE_AppChat/',}
 export const router = createBrowserRouter(
         [{ path: '/', element: <Home /> },
+        {element: <GuestRoute />,
+            children: [
         { path: '/login', element: <Login /> },
         { path: '/register', element: <Register /> },
+        ],},
+        {element: <ProtectedRoute />,
+        children: [
         { path: '/chat', element: <Chat /> },
         { path: '/contacts', element: <Contacts /> },
         { path: '/settings', element: <Settings /> },
+        ],
+        },
         { path: '*', element: <NotFound /> },],
     {basename: import.meta.env.DEV ? RouterBase.Dev : RouterBase.Prod,})

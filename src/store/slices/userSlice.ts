@@ -3,6 +3,19 @@ import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
 import { saveSession } from '@/utils/session'
 
+export const register = createAsyncThunk<
+    string,
+    { user: string; pass: string },
+    { rejectValue: string }
+>('user/register', async ({ user, pass }, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        const res = await ws.request<string>(WsEvent.REGISTER, { user, pass })
+        return res.data ?? 'Creating account successful'
+    } catch (e) {
+        return rejectWithValue(e instanceof Error ? e.message : 'Đăng ký thất bại')
+    }
+})
 export const login = createAsyncThunk<
     { user: string },
     { user: string; pass: string },
@@ -40,6 +53,17 @@ const userSlice = createSlice({
             .addCase(login.rejected, (s, a) => {
                 s.status = 'idle'
                 s.error = a.payload ?? 'Đăng nhập thất bại'
+            })
+            .addCase(register.pending, (s) => {
+                s.status = 'loading'
+                s.error = null
+            })
+            .addCase(register.fulfilled, (s) => {
+                s.status = 'idle'
+            })
+            .addCase(register.rejected, (s, a) => {
+                s.status = 'idle'
+                s.error = a.payload ?? 'Đăng ký thất bại'
             })
     },
 })

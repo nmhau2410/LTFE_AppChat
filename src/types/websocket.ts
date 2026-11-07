@@ -1,5 +1,6 @@
 export const WsEvent = {
     LOGIN: 'LOGIN',
+    LOGOUT: 'LOGOUT',
     RE_LOGIN: 'RE_LOGIN',
     REGISTER: 'REGISTER',
 } as const

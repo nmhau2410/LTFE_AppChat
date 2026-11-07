@@ -13,6 +13,6 @@ export default function GuestRoute() {
         if (authStatus === 'checking') void dispatch(restoreSession())
     }, [authStatus, dispatch])
 
-    if (authStatus === 'checking' || authStatus === 'restoring') return <Loading />
+    if (authStatus === 'checking' || authStatus === 'restoring' || authStatus === 'loggingOut') return <Loading />
     return currentUser ? <Navigate to="/chat" replace /> : <Outlet />
 }

@@ -1,7 +1,9 @@
 import {NavLink, useLocation} from 'react-router-dom'
+import useLogout from '@/hooks/useLogout'
 export default function MainSidebar() {
     const location = useLocation()
     const isChatActive = location.pathname === '/' || location.pathname.startsWith('/chat')
+    const { logout, isLoggingOut } = useLogout()
 
     return (
         <aside className="w-16 h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col items-center [padding:1rem_0] select-none shrink-0 justify-between [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Sidebar">
@@ -40,7 +42,7 @@ export default function MainSidebar() {
                 >
                     <i className="fa-solid fa-user-gear text-lg"/>
                 </NavLink>
-                <button type="button" className="w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700" title="Đăng xuất" aria-label="Đăng xuất">
+                <button type="button" onClick={() => void logout()} disabled={isLoggingOut} className="w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 disabled:opacity-50" title="Đăng xuất" aria-label="Đăng xuất">
                     <i className="fa-solid fa-arrow-right-from-bracket text-lg"/>
                 </button>
             </div>

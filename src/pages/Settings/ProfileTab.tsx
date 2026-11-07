@@ -1,8 +1,6 @@
 import React, { useState, useRef } from 'react'
 import toast from 'react-hot-toast'
 import ProfilePreviewCard from './ProfilePreviewCard'
-import './ProfileTab.css'
-
 const DEFAULT_AVATAR = 'https://i.pinimg.com/736x/20/ef/6b/20ef6b554ea249790281e6677abc4160.jpg'
 const DEFAULT_COVER = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80'
 
@@ -69,54 +67,54 @@ export default function ProfileTab() {
     }
 
     return (
-        <div className="profile-container">
-            <form onSubmit={handleSubmit} className="profile-form-card">
-                <div className="profile-header">
-                    <h2 className="profile-title">
+        <div className="flex flex-col gap-8 items-start w-full [max-width:80rem] min-[1024px]:flex-row">
+            <form onSubmit={handleSubmit} className="flex-1 w-full [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:1rem] [padding:1.75rem_2rem] [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:background-color_0.2s,_border-color_0.2s] dark:bg-slate-900 dark:border-slate-800">
+                <div className="mb-6">
+                    <h2 className="text-xl font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0] dark:text-slate-50">
                         Hồ sơ cá nhân
                     </h2>
-                    <p className="profile-subtitle">
+                    <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0] dark:text-slate-400">
                         Thông tin tài khoản hiển thị trên hệ thống YumeChat
                     </p>
                 </div>
 
-                <div className="profile-avatar-row">
-                    <div className="profile-avatar-wrapper">
-                        <img src={avatarUrl} alt={formData.displayName} className="profile-avatar-img" />
-                        <span className="profile-avatar-status" aria-label="Trực tuyến" />
+                <div className="flex items-center gap-5 mb-6">
+                    <div className="relative shrink-0">
+                        <img src={avatarUrl} alt={formData.displayName} className="[width:4.25rem] [height:4.25rem] rounded-full [object-fit:cover] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] bg-slate-100" />
+                        <span className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-emerald-500 [border:2px_solid_var(--card,_var(--palette-ffffff))] dark:border-slate-900" aria-label="Trực tuyến" />
                     </div>
-                    <div className="profile-avatar-info">
-                        <span className="profile-avatar-name">
+                    <div className="flex flex-col">
+                        <span className="[font-size:0.9375rem] font-bold [color:var(--foreground,_var(--palette-0f172a))] mb-1.5 dark:text-slate-50">
                             {formData.displayName}
                         </span>
-                        <div className="profile-avatar-actions">
+                        <div className="flex items-center gap-2.5">
                             <input type="file" ref={avatarInputRef} onChange={handleAvatarChange} accept="image/*" className="hidden" />
-                            <button type="button" onClick={() => avatarInputRef.current?.click()} className="profile-btn-change-avatar" >
+                            <button type="button" onClick={() => avatarInputRef.current?.click()} className="[padding:0.375rem_0.875rem] text-xs font-semibold [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:0.5rem] text-slate-700 bg-white cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-slate-50 hover:border-slate-300 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700" >
                                 Đổi ảnh
                             </button>
-                            <button type="button" onClick={handleRemoveAvatar} className="profile-btn-remove-avatar" >
+                            <button type="button" onClick={handleRemoveAvatar} className="bg-transparent border-0 [padding:0.375rem_0.5rem] text-xs font-semibold text-red-500 cursor-pointer [transition:color_0.15s_ease-in-out] hover:text-red-600" >
                                 Xóa ảnh
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <div className="profile-cover-section">
-                    <label className="profile-label">
+                <div className="mb-6">
+                    <label className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
                         Ảnh bìa
                     </label>
-                    <div className="profile-cover-wrapper">
-                        <img src={coverUrl} alt="Ảnh bìa" className="profile-cover-img" />
+                    <div className="[height:8.5rem] w-full [border-radius:0.75rem] overflow-hidden relative bg-slate-100 [border:1px_solid_var(--border,_var(--palette-e2e8f0))]">
+                        <img src={coverUrl} alt="Ảnh bìa" className="w-full h-full [object-fit:cover]" />
                         <input type="file" ref={coverInputRef} onChange={handleCoverChange} accept="image/*" className="hidden" />
-                        <button type="button" onClick={() => coverInputRef.current?.click()} className="profile-btn-change-cover" >
+                        <button type="button" onClick={() => coverInputRef.current?.click()} className="absolute bottom-3 right-3 [background-color:rgba(255,_255,_255,_0.9)] [backdrop-filter:blur(4px)] [border:1px_solid_rgba(226,_232,_240,_0.9)] text-slate-800 [padding:0.4rem_0.75rem] [border-radius:0.5rem] text-xs font-semibold [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.05)] flex items-center gap-1.5 cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-white hover:[box-shadow:0_2px_4px_rgba(0,_0,_0,_0.08)] dark:[background-color:rgba(15,_23,_42,_0.9)] dark:border-slate-700 dark:text-slate-200" >
                             <i className="fa-solid fa-pen" aria-hidden="true" />
                             Đổi ảnh
                         </button>
                     </div>
                 </div>
 
-                <div className="profile-form-group">
-                    <label htmlFor="displayName" className="profile-label">
+                <div className="mb-5">
+                    <label htmlFor="displayName" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
                         Tên hiển thị
                     </label>
                     <input
@@ -124,17 +122,17 @@ export default function ProfileTab() {
                         type="text"
                         value={formData.displayName}
                         onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
-                        className="profile-input"
+                        className="w-full [height:2.625rem] [border-radius:0.75rem] [background-color:rgba(241,_245,_249,_0.8)] [border:1px_solid_transparent] [padding:0_0.875rem] text-sm text-slate-900 [transition:all_0.15s_ease-in-out] box-border focus:outline-none focus:bg-white focus:border-slate-300 focus:[box-shadow:0_0_0_2px_rgba(37,_99,_235,_0.08)] dark:[background-color:rgba(30,_41,_59,_0.7)] dark:text-slate-50 dark:focus:bg-slate-900 dark:focus:border-slate-700"
                         placeholder="Nhập tên hiển thị..."
                     />
                 </div>
 
-                <div className="profile-form-group">
-                    <div className="profile-label-row">
-                        <label htmlFor="bio" className="profile-label" style={{ marginBottom: 0 }}>
+                <div className="mb-5">
+                    <div className="flex items-center justify-between mb-1.5">
+                        <label htmlFor="bio" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300" style={{ marginBottom: 0 }}>
                             Giới thiệu
                         </label>
-                        <span className="profile-char-count">
+                        <span className="text-xs text-slate-400 [font-family:monospace] dark:text-slate-400">
                             {formData.bio.length}/200
                         </span>
                     </div>
@@ -144,75 +142,75 @@ export default function ProfileTab() {
                         maxLength={200}
                         value={formData.bio}
                         onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                        className="profile-textarea"
+                        className="w-full [border-radius:0.75rem] [background-color:rgba(241,_245,_249,_0.8)] [border:1px_solid_transparent] [padding:0.75rem_0.875rem] text-sm text-slate-900 [resize:none] [height:5.5rem] [font-family:inherit] [transition:all_0.15s_ease-in-out] box-border focus:outline-none focus:bg-white focus:border-slate-300 focus:[box-shadow:0_0_0_2px_rgba(37,_99,_235,_0.08)] dark:[background-color:rgba(30,_41,_59,_0.7)] dark:text-slate-50 dark:focus:bg-slate-900 dark:focus:border-slate-700"
                         placeholder="Giới thiệu đôi nét về bản thân..."
                     />
                 </div>
 
-                <div className="profile-form-grid-2">
+                <div className="grid [grid-template-columns:1fr] gap-4 mb-5 min-[640px]:[grid-template-columns:1fr_1fr]">
                     <div>
-                        <label htmlFor="gender" className="profile-label">
+                        <label htmlFor="gender" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
                             Giới tính
                         </label>
-                        <div className="profile-input-wrapper">
+                        <div className="relative w-full">
                             <select
                                 id="gender"
                                 value={formData.gender}
                                 onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                                className="profile-select"
+                                className="w-full [height:2.625rem] [border-radius:0.75rem] [background-color:rgba(241,_245,_249,_0.8)] [border:1px_solid_transparent] [padding:0_2rem_0_0.875rem] text-sm text-slate-900 [appearance:none] cursor-pointer [transition:all_0.15s_ease-in-out] box-border focus:outline-none focus:bg-white focus:border-slate-300 focus:[box-shadow:0_0_0_2px_rgba(37,_99,_235,_0.08)] dark:[background-color:rgba(30,_41,_59,_0.7)] dark:text-slate-50 dark:focus:bg-slate-900 dark:focus:border-slate-700"
                             >
                                 <option value="Nữ">Nữ</option>
                                 <option value="Nam">Nam</option>
                                 <option value="Khác">Khác</option>
                             </select>
-                            <i className="fa-solid fa-chevron-down profile-input-icon" aria-hidden="true" />
+                            <i className="fa-solid fa-chevron-down absolute right-3.5 [top:50%] [transform:translateY(-50%)] text-slate-400 [pointer-events:none] text-sm" aria-hidden="true" />
                         </div>
                     </div>
 
                     <div>
-                        <label htmlFor="birthday" className="profile-label">
+                        <label htmlFor="birthday" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
                             Ngày sinh
                         </label>
-                        <div className="profile-input-wrapper">
+                        <div className="relative w-full">
                             <input
                                 id="birthday"
                                 type="text"
                                 value={formData.birthday}
                                 onChange={(e) => setFormData({ ...formData, birthday: e.target.value })}
-                                className="profile-input profile-input-with-icon"
+                                className="w-full [height:2.625rem] [border-radius:0.75rem] [background-color:rgba(241,_245,_249,_0.8)] [border:1px_solid_transparent] [padding:0_0.875rem] text-sm text-slate-900 [transition:all_0.15s_ease-in-out] box-border focus:outline-none focus:bg-white focus:border-slate-300 focus:[box-shadow:0_0_0_2px_rgba(37,_99,_235,_0.08)] dark:[background-color:rgba(30,_41,_59,_0.7)] dark:text-slate-50 dark:focus:bg-slate-900 dark:focus:border-slate-700 pr-9"
                                 placeholder="dd/mm/yyyy"
                             />
-                            <i className="fa-regular fa-calendar profile-input-icon" aria-hidden="true" />
+                            <i className="fa-regular fa-calendar absolute right-3.5 [top:50%] [transform:translateY(-50%)] text-slate-400 [pointer-events:none] text-sm" aria-hidden="true" />
                         </div>
                     </div>
                 </div>
 
-                <div className="profile-form-group">
-                    <label htmlFor="phone" className="profile-label">
+                <div className="mb-5">
+                    <label htmlFor="phone" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
                         Điện thoại
                     </label>
-                    <div className="profile-input-wrapper">
+                    <div className="relative w-full">
                         <input
                             id="phone"
                             type="text"
                             value={formData.phone}
                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                            className="profile-input profile-input-with-icon"
+                            className="w-full [height:2.625rem] [border-radius:0.75rem] [background-color:rgba(241,_245,_249,_0.8)] [border:1px_solid_transparent] [padding:0_0.875rem] text-sm text-slate-900 [transition:all_0.15s_ease-in-out] box-border focus:outline-none focus:bg-white focus:border-slate-300 focus:[box-shadow:0_0_0_2px_rgba(37,_99,_235,_0.08)] dark:[background-color:rgba(30,_41,_59,_0.7)] dark:text-slate-50 dark:focus:bg-slate-900 dark:focus:border-slate-700 pr-9"
                             placeholder="+84 ..."
                         />
-                        <i className="fa-solid fa-lock profile-input-icon" aria-hidden="true" />
+                        <i className="fa-solid fa-lock absolute right-3.5 [top:50%] [transform:translateY(-50%)] text-slate-400 [pointer-events:none] text-sm" aria-hidden="true" />
                     </div>
-                    <p className="profile-hint">
+                    <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-1.5 dark:text-slate-400">
                         <i className="fa-solid fa-circle-info" aria-hidden="true" />
                         Chỉ bạn bè có lưu số của bạn trong danh bạ máy xem được số này
                     </p>
                 </div>
 
-                <div className="profile-footer-actions">
-                    <button type="button" onClick={handleReset} className="profile-btn-cancel" >
+                <div className="[border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] pt-5 mt-6 flex items-center justify-end gap-3">
+                    <button type="button" onClick={handleReset} className="[padding:0.5rem_1rem] text-sm font-medium text-slate-500 bg-transparent border-0 [border-radius:0.5rem] cursor-pointer [transition:color_0.15s] hover:text-slate-900" >
                         Hủy
                     </button>
-                    <button type="submit" className="profile-btn-submit" >
+                    <button type="submit" className="[padding:0.5rem_1.25rem] text-sm font-semibold text-white bg-blue-600 border-0 [border-radius:0.5rem] cursor-pointer [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:background-color_0.15s] hover:bg-blue-700" >
                         Lưu thay đổi
                     </button>
                 </div>

@@ -5,8 +5,6 @@ import HeaderSetting from '@/components/settings/SettingsHeader'
 import ProfileTab from './ProfileTab'
 import AppearanceTab from './AppearanceTab'
 import PrivacyTab from './PrivacyTab'
-import './Settings.css'
-
 export default function Settings() {
     const [activeTab, setActiveTab] = useState('profile')
 
@@ -18,13 +16,13 @@ export default function Settings() {
     }
 
     return (
-        <div className="settings-layout">
+        <div className="flex h-screen bg-white text-slate-900 overflow-hidden">
             <MainSidebar />
-            <div className="settings-main">
+            <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                 <HeaderSetting breadcrumb={tabTitleMap[activeTab] || 'Hồ sơ cá nhân'} />
-                <div className="settings-content-wrapper">
+                <div className="flex flex-1 min-h-0 overflow-hidden">
                     <SettingsSidebar activeTab={activeTab} setActiveTab={setActiveTab} />
-                    <div className="settings-tab-content">
+                    <div className="flex-1 p-6 overflow-y-auto">
                         {activeTab === 'profile' && <ProfileTab />}
                         {activeTab === 'appearance' && <AppearanceTab />}
                         {activeTab === 'privacy' && <PrivacyTab />}

@@ -1,13 +1,47 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import ws from '@/services/websocket/WebSocketInstance'
+import { WsEvent } from '@/types/websocket'
+import { saveSession } from '@/utils/session'
+
+export const login = createAsyncThunk<
+    { user: string },
+    { user: string; pass: string },
+    { rejectValue: string }
+>('user/login', async ({ user, pass }, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        const res = await ws.request<{ RE_LOGIN_CODE: string }>(WsEvent.LOGIN, { user, pass })
+        saveSession({ user, code: res.data!.RE_LOGIN_CODE })
+        return { user }
+    } catch (e) {
+        return rejectWithValue(e instanceof Error ? e.message : 'Đăng nhập thất bại')
+    }
+})
 
 interface UserState {
-    currentUser: { id: string; name: string; email: string } | null
-    status: 'idle' | 'loading' | 'succeeded' | 'failed'
-    error: string | null}
-const initialState: UserState = {currentUser: null, status: 'idle', error: null,}
-export const userSlice = createSlice({name: 'user', initialState,
-    reducers: {
-        setUser: (state, action: PayloadAction<UserState['currentUser']>) => {state.currentUser = action.payload},
-        logout: (state) => {state.currentUser = null},},})
-export const { setUser, logout } = userSlice.actions
+    currentUser: string | null
+    status: 'idle' | 'loading'
+    error: string | null
+}
+const initialState: UserState = { currentUser: null, status: 'idle', error: null }
+
+const userSlice = createSlice({
+    name: 'user', initialState,
+    reducers: {},
+    extraReducers: (b) => {
+        b.addCase(login.pending, (s) => {
+            s.status = 'loading'
+            s.error = null
+        })
+            .addCase(login.fulfilled, (s, a) => {
+                s.status = 'idle'
+                s.currentUser = a.payload.user
+            })
+            .addCase(login.rejected, (s, a) => {
+                s.status = 'idle'
+                s.error = a.payload ?? 'Đăng nhập thất bại'
+            })
+    },
+})
+
 export default userSlice.reducer

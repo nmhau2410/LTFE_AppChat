@@ -3,21 +3,35 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, LogIn } from 'lucide-react'
 import AuthBanner from './AuthBanner'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { login } from '@/store/slices/userSlice'
+import { isValidUsername } from '@/utils/validators'
 
 export default function Login() {
     const navigate = useNavigate()
-    const [identifier, setIdentifier] = useState('')
+    const dispatch = useAppDispatch()
+    const [username, setUsername] = useState('')
     const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
-    const [rememberMe, setRememberMe] = useState(false)
-    const [isLoading, setIsLoading] = useState(false)
-    const handleSubmit = (e: FormEvent) => {
+    const [error, setError] = useState('')
+    const isLoading = useAppSelector((s) => s.user.status === 'loading')
+    const handleSubmit = async (e: FormEvent) => {
         e.preventDefault()
-        setIsLoading(true)
-        setTimeout(() => {
-            setIsLoading(false)
-            navigate('/')
-        }, 600)
+        if (isLoading) return
+        const user = username.trim()
+        if (!user || !password) {
+            setError('Vui lòng nhập đầy đủ thông tin')
+            return}
+        if (!isValidUsername(user)) {
+            setError('Tên đăng nhập chỉ gồm chữ cái, số và dấu gạch dưới')
+            return}
+        setError('')
+        try {
+            await dispatch(login({ user, pass: password })).unwrap()
+            navigate('/chat', { replace: true })
+        } catch (err) {
+            setError(typeof err === 'string' ? err : 'Đăng nhập thất bại')
+        }
     }
     return (
         <div className="flex min-h-screen w-full items-center justify-center bg-slate-100 p-4 sm:p-6 lg:p-8 dark:bg-slate-950">
@@ -34,8 +48,9 @@ export default function Login() {
                         <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Đăng nhập để tiếp tục trò chuyện và kết nối cùng bạn bè.</p>
                         <form onSubmit={handleSubmit} className="mt-7 space-y-4">
                             <div>
-                                <label htmlFor="identifier" className="block text-xs font-medium text-slate-700 dark:text-slate-300">Email hoặc Tên đăng nhập</label>
-                                <input id="identifier" type="text" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="name@email.com" className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"/>
+                                <label htmlFor="username" className="block text-xs font-medium text-slate-700 dark:text-slate-300">Tên đăng nhập</label>
+                                <input id="username" type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ten_dang_nhap"
+                                       className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"/>
                             </div>
                             <div>
                                 <label htmlFor="password" className="block text-xs font-medium text-slate-700 dark:text-slate-300">Mật khẩu</label>
@@ -46,13 +61,7 @@ export default function Login() {
                                     </button>
                                 </div>
                             </div>
-                            <div className="flex items-center justify-between pt-0.5">
-                                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-600 dark:text-slate-400">
-                                    <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-500"/>
-                                    <span>Ghi nhớ đăng nhập</span>
-                                </label>
-                                <a href="#" onClick={(e) => e.preventDefault()} className="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400">Quên mật khẩu?</a>
-                            </div>
+                            {error && (<p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-950/30 dark:text-red-400">{error}</p>)}
                             <button type="submit" disabled={isLoading} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold tracking-wide text-white shadow-sm transition hover:bg-blue-700 active:scale-[0.99] disabled:opacity-70">
                                 <LogIn className="h-4 w-4" />
                                 <span>{isLoading ? 'Đang đăng nhập...' : 'Đăng nhập'}</span>

@@ -1,271 +1,168 @@
-# YumeChat – Quy định phát triển dự án
+# YumeChat – Real-Time Web Chat Application
 
-> Tài liệu hướng dẫn và quy định chung dành cho tất cả thành viên tham gia phát triển dự án YumeChat.
+> **YumeChat** là ứng dụng nhắn tin trực tuyến thời gian thực được xây dựng trên nền tảng **React 19**, **TypeScript**, **Redux Toolkit** và **WebSocket**, mang lại trải nghiệm trò chuyện mượt mà, bảo mật và tức thời.
 
-## 1. Giới thiệu dự án
+## 1. Giới thiệu Dự án
 
-**YumeChat** là ứng dụng trò chuyện trực tuyến, hướng đến việc cung cấp các chức năng giao tiếp và quản lý bạn bè thông qua nền tảng Web.
+Ứng dụng hướng tới việc xây dựng một không gian giao tiếp hiện đại, cho phép người dùng kết nối nhanh chóng với bạn bè và đồng nghiệp qua các cuộc trò chuyện cá nhân cũng như hội nhóm. Hệ thống sử dụng kiến trúc giao tiếp hai chiều (Full-Duplex) qua WebSocket giúp dữ liệu được truyền tải tức thời với độ trễ thấp nhất.
 
-### 1.1. Công nghệ sử dụng
+### Tính năng Nổi bật
 
-| Công nghệ | Vai trò |
-|---|---|
-| React + Vite | Xây dựng giao diện Frontend |
-| TypeScript | Kiểm soát kiểu dữ liệu |
-| Tailwind CSS | Xây dựng và định dạng giao diện |
-| shadcn/ui | Component giao diện dùng chung |
-| React Router DOM | Quản lý điều hướng trang |
-| Axios | Gửi HTTP Request đến Backend |
-| React Hot Toast | Hiển thị thông báo |
-| Font Awesome | Cung cấp biểu tượng (Icon) |
-| WebSocket| Giao tiếp thời gian thực |
+* **Xác thực & Quản lý Phiên (Authentication & Session):**
+    * Đăng ký tài khoản và mã hóa bảo mật.
+    * Đăng nhập với cơ chế cấp mã phiên Re-Login Code thông minh.
+    * Tự động khôi phục phiên kết nối khi tải lại trang (F5) hoặc khi mất mạng tạm thời.
+    * Đăng xuất an toàn và giải phóng phiên làm việc.
+* **Hội thoại Thời gian thực (Real-time Messaging):**
+    * Nhắn tin cá nhân (1-1) chuyển tiếp tức thời.
+    * Nhắn tin phòng chat nhóm (Group Chat) với cơ chế broadcast tự động đến các thành viên online.
+    * Tự động đồng bộ lịch sử hội thoại gần nhất và phân trang tải tin nhắn cũ.
+* **Quản lý Phòng & Nhóm (Room Management):**
+    * Tạo phòng chat mới và tự động thiết lập quyền quản trị phòng.
+    * Tìm kiếm và tham gia vào các phòng chat cộng đồng.
+    * Quản lý danh sách thành viên và rời phòng linh hoạt.
+* **Đa phương tiện & Trải nghiệm Người dùng (Rich Media & UX):**
+    * Hỗ trợ gửi tin nhắn đính kèm hình ảnh và tệp phương tiện.
+    * Giao diện tối ưu chuẩn Responsive, hỗ trợ chế độ Sáng / Tối (Dark Mode).
+    * Bộ icon và biểu cảm sinh động, thiết kế hiện đại lấy cảm hứng từ các nền tảng chat hàng đầu.
 
-## 2. Cấu trúc thư mục dự án
+## 2. Công nghệ Sử dụng (Tech Stack)
 
-Các thành viên cần tổ chức mã nguồn theo cấu trúc thống nhất sau:
+| Lớp kiến trúc | Công nghệ | Mục đích sử dụng |
+| :--- | :--- | :--- |
+| **Giao diện (Frontend)** | **React 19**, **Vite** | Nền tảng xây dựng Single Page Application hiệu năng cao |
+| **Ngôn ngữ** | **TypeScript** | Định kiểu tĩnh nghiêm ngặt, đảm bảo độ ổn định và giảm lỗi runtime |
+| **Quản lý State** | **Redux Toolkit** | Quản lý tập trung trạng thái người dùng, hội thoại và kết nối |
+| **Thời gian thực** | **Native WebSocket** | Giao tiếp hai chiều hướng sự kiện (Event-driven communication) |
+| **Định dạng (Styling)** | **Tailwind CSS v4** | Hệ thống utility class hiện đại, đồng bộ CSS Variables |
+| **Định tuyến (Routing)** | **React Router DOM v7** | Điều hướng trang và bảo vệ các tuyến đường riêng tư (Route Guard) |
+| **Thông báo & Icon** | **React Hot Toast**, **Font Awesome**, **Lucide** | Nâng cao phản hồi tương tác và thẩm mỹ giao diện |
+
+## 3. Kiến trúc Luồng Hoạt động (System Architecture)
+
+### 3.1. Luồng Xác thực & Khôi phục Phiên (Session Management)
+
+Ứng dụng triển khai cơ chế phiên không trạng thái ở giao diện nhưng duy trì mã định danh phiên an toàn:
+
+```
+flowchart TD
+    AppLaunch([Người dùng khởi động ứng dụng]) --> SessionCheck{Kiểm tra phiên đã lưu?}
+    
+    SessionCheck -- "Đã có Session" --> WSAutoConnect[Mở kết nối WebSocket]
+    WSAutoConnect --> SendReLogin[Gửi yêu cầu Re-Login tự động]
+    SendReLogin --> ValidateSession{Phiên hợp lệ?}
+    ValidateSession -- "Hợp lệ" --> UpdateCode[Cập nhật mã phiên mới] --> AccessChat[Vào thẳng màn hình Chat]
+    ValidateSession -- "Hết hạn" --> ClearLocal[Xóa phiên cũ] --> ToLogin[Chuyển đến màn hình Đăng nhập]
+
+    SessionCheck -- "Chưa có Session" --> ToLogin
+    ToLogin --> UserChoice{Hành động}
+    UserChoice -- "Đăng ký" --> RegisterFlow[Đăng ký tài khoản mới] --> RegSuccess[Đăng ký thành công] --> ToLogin
+    UserChoice -- "Đăng nhập" --> LoginFlow[Xác thực thông tin tài khoản] --> AuthSuccess[Cấp mã phiên & Lưu trữ an toàn] --> AccessChat
+```
+
+### 3.2. Luồng Xử lý Dữ liệu Chat Thời gian thực (Real-time Flow)
+
+```
+flowchart LR
+    subgraph Client [Client UI & Redux]
+        UI[Người dùng gửi tin nhắn] --> Action[Redux Thunk Action]
+        Action --> WSInstance[WebSocket Instance]
+    end
+
+    subgraph Server [Backend Gateway]
+        WSInstance -->|Gói tin sự kiện| Gateway((WebSocket Server))
+        Gateway --> Router{Phân loại đích đến}
+        Router -->|Hội thoại 1-1| Direct[Chuyển tiếp đến User đích]
+        Router -->|Phòng nhóm| Broadcast[Broadcast các thành viên online]
+    end
+
+    subgraph Receiver [Client Nhận]
+        Direct & Broadcast --> Listener[Lắng nghe sự kiện socket]
+        Listener --> UpdateStore[Cập nhật Redux Store]
+        UpdateStore --> Render[Tự động cập nhật Khung chat]
+    end
+```
+
+## 4. Cấu trúc Mã nguồn Dự án
+
+Dự án được tổ chức khoa học theo mô hình phân tách mối quan tâm (Separation of Concerns):
 
 ```text
 src/
-├── assets/                  # Hình ảnh, logo, tài nguyên tĩnh
-├── components/              # Các component tái sử dụng
-│   ├── auth/                # Component đăng nhập, đăng ký
-│   ├── chat/                # Component trò chuyện
-│   ├── common/              # Component dùng chung
-│   └── layout/              # Thành phần bố cục giao diện
-├── hooks/                   # Custom React Hooks
-├── pages/                   # Các trang chính
-│   ├── Home/
-│   ├── Login/
-│   ├── Register/
-│   ├── Chat/
-│   ├── Contacts/
-│   ├── Settings/
-│   └── NotFound/
-├── routes/                  # Cấu hình định tuyến
-├── services/                # Xử lý dịch vụ
-│   └── api/                 # Axios Instance và các API
-├── types/                   # Type và Interface dùng chung
-├── App.tsx                  # Component gốc
+├── assets/                  # Tài nguyên hình ảnh, minh họa tĩnh
+├── components/              # Các thành phần giao diện tái sử dụng
+│   ├── chat/                # Khung chat (ChatArea), Sidebar hội thoại, Thông tin nhóm
+│   ├── common/              # Nút bấm, Ô nhập, Modal hộp thoại, Loading spinner
+│   ├── layout/              # Sidebar điều hướng chính, thanh công cụ
+│   ├── settings/            # Giao diện cài đặt tài khoản, bảo mật, giao diện
+│   └── ui/                  # Component nền tảng dùng chung
+├── pages/                   # Các trang màn hình chính
+│   ├── Home/                # Trang giới thiệu (Landing Page)
+│   ├── Login/               # Màn hình đăng nhập
+│   ├── Register/            # Màn hình đăng ký tài khoản
+│   ├── Chat/                # Không gian làm việc và trò chuyện chính
+│   └── Settings/            # Trang tùy chỉnh cá nhân
+├── routes/                  # Cấu hình định tuyến và bộ lọc bảo vệ (ProtectedRoute)
+├── services/                # Các dịch vụ kết nối ngoại vi
+│   ├── api/                 # Cấu hình gọi API bổ trợ (Axios)
+│   └── websocket/           # Bộ điều khiển WebSocket Singleton & Pub/Sub
+├── store/                   # Quản lý trạng thái toàn cục Redux Toolkit
+│   ├── slices/              # userSlice (phiên, tài khoản), chatSlice (hội thoại, tin nhắn)
+│   └── index.ts             # Khởi tạo Store và RootReducer
+├── types/                   # Định nghĩa Interface, Type dùng chung
+├── utils/                   # Hàm tiện ích (Session storage, Validation, Formatters)
+├── App.tsx                  # Component gốc tích hợp Router & Toast Container
 └── main.tsx                 # Điểm khởi chạy ứng dụng
 ```
 
-## 3. Quy định cài đặt và cấu hình dự án
+## 5. Hướng dẫn Cài đặt & Triển khai
 
-### 3.1. Cài đặt thư viện
+### 5.1. Yêu cầu Môi trường
+* **Node.js:** Phiên bản `>= 18.x`.
+* **Trình quản lý gói:** `npm`, `yarn` hoặc `pnpm`.
 
-Sau khi clone dự án về máy, thành viên chạy:
-
+### 5.2. Cài đặt Thư viện
+Clone mã nguồn về máy cục bộ và cài đặt các phụ thuộc:
 ```bash
+git clone <repository-url>
+cd LTFE_AppChat
 npm install
 ```
 
-Khi cần cài thêm thư viện mới, phải thông báo hoặc thống nhất với nhóm trước khi bổ sung dependency.
-
-### 3.2. Cấu hình biến môi trường
-
-Mỗi thành viên phải tự tạo file `.env` tại thư mục gốc dự án dựa trên `.env.example`.
-
+### 5.3. Cấu hình Biến Môi trường
+Tạo file `.env` tại thư mục gốc dựa theo `.env.example`:
 ```env
-VITE_API_URL=http:api
-VITE_WS_URL=ws:api
+# Địa chỉ máy chủ WebSocket thời gian thực
+VITE_WS_URL=wss://chat.longapp.io.vn/chat/chat
+
+# Địa chỉ máy chủ API dịch vụ bổ trợ
+VITE_API_URL=http://localhost:8080/api
 ```
 
-Quy định:
-
-- Không commit file `.env` lên GitHub.
-- File `.env.example` phải được cập nhật khi thêm biến môi trường mới.
-- Không ghi cứng địa chỉ Backend trong mã nguồn.
-- Không lưu mật khẩu, secret key hoặc thông tin nhạy cảm trong biến `VITE_`.
-
-### 3.3. Khởi chạy dự án
-
+### 5.4. Khởi chạy Ứng dụng
+Khởi động máy chủ phát triển cục bộ:
 ```bash
 npm run dev
 ```
+Truy cập ứng dụng tại địa chỉ: `http://localhost:5173`
 
-Địa chỉ mặc định:
-
-```text
-http://localhost:5173
-```
-
-## 4. Quy chuẩn xây dựng giao diện
-
-### 4.1. Sử dụng Tailwind CSS
-
-- Ưu tiên sử dụng Tailwind CSS để định dạng giao diện.
-- Hạn chế viết CSS riêng nếu Tailwind đã đáp ứng được yêu cầu.
-- Không tùy tiện sử dụng các màu sắc, kích thước và kiểu bo góc khác với thiết kế chung.
-- CSS riêng phải được đặt tên rõ ràng và tránh ảnh hưởng đến component khác.
-
-### 4.2. Sử dụng shadcn/ui
-
-Ưu tiên sử dụng các component có sẵn thay vì tự xây dựng lại những thành phần phổ biến.
-
-Ví dụ:
-
-- Button: Nút bấm.
-- Input: Ô nhập liệu.
-- Dialog: Hộp thoại.
-- Select: Danh sách lựa chọn.
-- Dropdown Menu: Menu thả xuống.
-
-Nếu cần thay đổi giao diện component, cần đảm bảo không làm ảnh hưởng đến những nơi khác đang sử dụng.
-
-### 4.3. Quy chuẩn màu sắc
-
-Các màu sắc chính của dự án được khai báo tập trung trong CSS Variables tại `src/index.css`.
-
-Thành viên sử dụng biến màu chung thay vì tự ý khai báo mã màu mới rải rác trong từng component.
-
-### 4.4. Sử dụng Icon
-
-Sử dụng Font Awesome làm bộ icon thống nhất cho dự án.
-
-Không tự ý kết hợp nhiều bộ icon khác nhau nếu chưa thống nhất với nhóm.
-
-## 5. Quy chuẩn tổ chức mã nguồn
-
-- Mỗi component nên đảm nhận một nhiệm vụ cụ thể.
-- Ưu tiên tái sử dụng component thay vì viết lại cùng một giao diện ở nhiều nơi.
-- Tên component sử dụng PascalCase.
-- Tên biến và hàm sử dụng camelCase.
-- Tên file nên thể hiện rõ chức năng.
-- Các kiểu dữ liệu dùng chung được khai báo trong thư mục `types/`.
-- Các API được tổ chức trong thư mục `services/api/`.
-- Không viết toàn bộ logic và giao diện của một trang trong một file nếu có thể tách thành các component nhỏ hơn.
-
-## 6. Quy chuẩn sử dụng các dịch vụ chung
-
-### 6.1. Axios – Gọi API
-
-Tất cả yêu cầu HTTP đến Backend phải sử dụng Axios Instance chung tại:
-
-```text
-src/services/api/axiosInstance.ts
-```
-
-Ví dụ:
-
-```tsx
-import { api } from '@/services/api/axiosInstance'
-
-export const getUserProfile = async () => {
-    const response = await api.get('/users/profile')
-    return response.data
-}
-```
-
-Không tạo Axios Instance riêng trong từng trang hoặc ghi trực tiếp URL Backend vào các file xử lý API.
-
-### 6.2. React Hot Toast – Thông báo
-
-Sử dụng `react-hot-toast` để hiển thị thông báo thống nhất.
-
-```tsx
-import toast from 'react-hot-toast'
-
-// Thành công
-toast.success('Thao tác thành công!')
-
-// Thất bại
-toast.error('Có lỗi xảy ra!')
-
-// Thông báo thông thường
-toast('Vui lòng kiểm tra lại thông tin!')
-```
-
-### 6.3. WebSocket – Giao tiếp thời gian thực
-
-WebSocket được sử dụng cho các chức năng cần cập nhật dữ liệu tức thời như:
-
-- Gửi và nhận tin nhắn.
-- Cập nhật trạng thái online/offline.
-- Thông báo tin nhắn mới.
-- Cập nhật trạng thái đang nhập (Typing).
-
-Địa chỉ kết nối được lấy từ biến môi trường `VITE_WS_URL`.
-
-Không tự tạo nhiều kết nối WebSocket không cần thiết trong các component.
-
-## 7. Quy trình quản lý mã nguồn bằng Git
-
-Tất cả thành viên phải tuân thủ quy trình Git chung để hạn chế xung đột và tránh ghi đè mã nguồn.
-
-### 7.1. Cập nhật nhánh main
-
-Trước khi bắt đầu công việc:
-
+Kiểm tra cú pháp và tối ưu đóng gói sản phẩm:
 ```bash
-git checkout main
-git pull origin main
+npm run lint
+npm run build
 ```
 
-### 7.2. Tạo branch riêng
+## 6. Quy chuẩn Đóng góp & Phát triển Mã nguồn
 
-Mỗi thành viên tạo branch tương ứng với chức năng được giao theo issue.
-
-Cấu trúc tên branch:
-
-```text
-idissue-ten-tinh-nang
-```
-
-Ví dụ:
-
-```bash
-git checkout -b 1-chat-page
-```
-
-### 7.3. Quy chuẩn Commit
-
-Thống nhất sử dụng các tiền tố sau:
-
-| Prefix | Ý nghĩa |
-|---|---|
-| feat | Thêm tính năng |
-| fix | Sửa lỗi |
-| style | Điều chỉnh giao diện |
-| refactor | Tái cấu trúc mã nguồn |
-| docs | Cập nhật tài liệu |
-| config | Công việc cấu hình, bảo trì |
-
-Ví dụ:
-
-```bash
-git add .
-git commit -m "feat: build chat page"
-```
-
-### 7.4. Push branch lên GitHub
-
-```bash
-git push origin idssue-ten-tinh-nang
-```
-
-### 7.5. Tạo Pull Request (PR)
-
-Sau khi push branch:
-
-1. Truy cập repository trên GitHub.
-2. Tạo Pull Request từ branch cá nhân vào `main`.
-3. Mô tả rõ chức năng đã thực hiện và những file đã thay đổi.
-4. Thông báo trưởng nhóm hoặc người phụ trách kiểm tra code.
-5. Chỉ merge vào `main` sau khi được review và chấp thuận.
-
-**Lưu ý:** Không commit trực tiếp lên `main` và không tự ý merge khi chưa được thống nhất.
-
-## 8. Quy định làm việc nhóm
-
-1. Mỗi thành viên phải làm đúng chức năng được phân công.
-2. Cập nhật mã nguồn từ `main` trước khi bắt đầu nhiệm vụ.
-3. Không tự ý thay đổi cấu trúc thư mục hoặc cấu hình chung.
-4. Không tự ý cài thêm thư viện làm ảnh hưởng đến dependency của dự án.
-5. Khi cần thay đổi component dùng chung, phải trao đổi với các thành viên liên quan.
-6. Code phải được kiểm tra trước khi tạo Pull Request.
-7. Không đưa file cấu hình cá nhân, file môi trường hoặc thông tin nhạy cảm lên GitHub.
-8. Khi phát sinh lỗi hoặc xung đột mã nguồn, cần thông báo để cùng xử lý.
-
----
-
-**Tài liệu này là quy chuẩn chung trong quá trình phát triển YumeChat. Tất cả thành viên cần đọc và tuân thủ để đảm bảo mã nguồn thống nhất, dễ bảo trì và thuận tiện cho việc tích hợp các chức năng.**
+1. **Nhánh làm việc (Branching):**
+    * Không commit trực tiếp lên nhánh `main`.
+    * Tạo nhánh tính năng riêng biệt theo định dạng: `idissue-ten-chuc-nang` hoặc `feature/ten-tinh-nang`.
+2. **Quy chuẩn Thông điệp Commit (Conventional Commits):**
+    * `feat:` Bổ sung tính năng mới.
+    * `fix:` Khắc phục sự cố hoặc lỗi logic.
+    * `style:` Điều chỉnh giao diện, định dạng CSS/Tailwind mà không thay đổi logic.
+    * `refactor:` Tái cấu trúc mã nguồn nhằm tối ưu hiệu năng và tính module.
+    * `docs:` Cập nhật tài liệu hướng dẫn.
+3. **Đảm bảo Chất lượng Code:**
+    * Luôn chạy `npm run lint` để đảm bảo không còn lỗi cú pháp trước khi tạo Pull Request.
+    * Kiểm tra giao diện trên nhiều độ phân giải màn hình khác nhau trước khi bàn giao.

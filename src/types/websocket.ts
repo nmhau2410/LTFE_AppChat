@@ -1,4 +1,7 @@
-export const WsEvent = {LOGIN: 'LOGIN',} as const
+export const WsEvent = {
+    LOGIN: 'LOGIN',
+    REGISTER: 'REGISTER',
+} as const
 export type WsEventName = typeof WsEvent[keyof typeof WsEvent]
 export interface WsResponse<T = unknown> {
     status: 'success' | 'error'

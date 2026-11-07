@@ -1,5 +1,6 @@
 export const WsEvent = {
     LOGIN: 'LOGIN',
+    RE_LOGIN: 'RE_LOGIN',
     REGISTER: 'REGISTER',
 } as const
 export type WsEventName = typeof WsEvent[keyof typeof WsEvent]

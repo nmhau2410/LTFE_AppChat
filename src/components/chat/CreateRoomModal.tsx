@@ -8,14 +8,34 @@ interface CreateRoomModalProps {
 
 export default function CreateRoomModal({ isOpen, onClose, onCreateRoom }: CreateRoomModalProps) {
     const [roomName, setRoomName] = useState('')
+    const [error, setError] = useState('')
+
     if (!isOpen) return null
     const handleCreate = () => {
-        onCreateRoom?.(roomName)
+        const trimmed = roomName.trim()
+
+        // 1. Kiểm tra để trống
+        if (!trimmed) {
+            setError('Tên phòng chat không được để trống')
+            return
+        }
+
+        // 2. Kiểm tra ký tự đặc biệt (chỉ cho phép chữ, số, dấu cách, gạch dưới, gạch ngang)
+        const validPattern = /^[a-zA-Z0-9_\sÀ-ỹ-]+$/
+        if (!validPattern.test(trimmed)) {
+            setError('Tên phòng không được chứa ký tự đặc biệt')
+            return
+        }
+
+        // Hợp lệ -> gọi tạo phòng và đóng modal
+        setError('')
+        onCreateRoom?.(trimmed)
         setRoomName('')
         onClose()
     }
     const handleCancel = () => {
         setRoomName('')
+        setError('')
         onClose()
     }
     return (
@@ -32,8 +52,14 @@ export default function CreateRoomModal({ isOpen, onClose, onCreateRoom }: Creat
                 </div>
                 <div className="mt-4">
                     <label htmlFor="roomName" className="block text-xs font-semibold text-slate-700">Tên phòng chat</label>
-                    <input id="roomName" type="text" value={roomName} onChange={(e) => setRoomName(e.target.value)}
-                           placeholder="Nhập tên phòng chat..." className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:border-blue-500 focus:outline-none" />
+                    <input id="roomName" type="text" value={roomName} onChange={(e) => {setRoomName(e.target.value)
+                            if (error) setError('')}}
+                            placeholder="Nhập tên phòng chat..." className={`mt-1.5 w-full rounded-xl border px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none ${
+                            error ? 'border-red-500 focus:border-red-500' : 'border-slate-200 focus:border-blue-500'
+                        }`}/>
+                    {error && ( <p className="mt-1.5 text-xs text-red-600">
+                    {error} </p>
+                    )}
                 </div>
                 <div className="mt-6 flex items-center justify-end gap-3">
                     <button type="button" onClick={handleCancel}

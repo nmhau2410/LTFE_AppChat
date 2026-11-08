@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CreateRoomModal from './CreateRoomModal'
 export interface Conversation {
     id: string
     name: string
@@ -75,6 +76,7 @@ export default function ChatSidebar({
 }: ChatSidebarProps) {
     const [internalSelectedId, setInternalSelectedId] = useState<string>('3')
     const selectedId = controlledSelectedId ?? internalSelectedId
+    const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
     const [currentFilter, setCurrentFilter] = useState<'all' | 'unread' | 'groups'>('all')
     const filteredConversations = mockConversations.filter((item) => {
         if (currentFilter === 'groups') return item.isGroup
@@ -96,7 +98,9 @@ export default function ChatSidebar({
                     <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100">
                         <i className="fa-solid fa-user-plus" aria-hidden="true" />
                     </button>
-                    <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100">
+                    <button type="button" onClick={() => setIsCreateRoomOpen(true)}
+                            className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100"
+                            title="Tạo phòng chat mới" aria-label="Tạo phòng chat mới">
                         <i className="fa-solid fa-user-group" aria-hidden="true" />
                         <span className="absolute [top:-2px] [right:-2px] [font-size:0.625rem] [font-weight:900]">+</span>
                     </button>
@@ -138,6 +142,7 @@ export default function ChatSidebar({
                     )
                 })}
             </div>
+            <CreateRoomModal isOpen={isCreateRoomOpen} onClose={() => setIsCreateRoomOpen(false)} />
         </aside>
     )
 }

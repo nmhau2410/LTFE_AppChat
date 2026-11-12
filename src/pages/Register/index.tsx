@@ -37,16 +37,12 @@ export default function Register() {
 
         setError('')
         try {
-            await dispatch(register({ user, pass: password })).unwrap()
-            toast.success('Đăng ký tài khoản thành công!')
+            const successMsg = await dispatch(register({ user, pass: password })).unwrap()
+            toast.success(successMsg || 'Creating account successful')
             navigate('/login')
         } catch (err) {
             const msg = typeof err === 'string' ? err : (err instanceof Error ? err.message : '')
-            if (msg === 'User already exists!' || msg.toLowerCase().includes('already exists')) {
-                setError('Tên đăng nhập đã tồn tại')
-            } else {
-                setError(msg || 'Đăng ký thất bại')
-            }
+            setError(msg || 'User already exists!')
         }
     }
 

@@ -46,7 +46,7 @@ export const register = createAsyncThunk<
         const res = await ws.request<string>(WsEvent.REGISTER, { user, pass })
         return res.data ?? 'Creating account successful'
     } catch (e) {
-        return rejectWithValue(e instanceof Error ? e.message : 'Đăng ký thất bại')
+        return rejectWithValue(e instanceof Error ? e.message : 'User already exists!')
     }
 })
 export const login = createAsyncThunk<
@@ -60,7 +60,7 @@ export const login = createAsyncThunk<
         saveSession({ user, code: res.data!.RE_LOGIN_CODE })
         return { user }
     } catch (e) {
-        return rejectWithValue(e instanceof Error ? e.message : 'Đăng nhập thất bại')
+        return rejectWithValue(e instanceof Error ? e.message : 'Login error, Wrong Username or Password')
     }
 })
 
@@ -74,7 +74,7 @@ export const restoreSession = createAsyncThunk<
         const session = loadSession()
         if (!session || !isSessionValid(session)) {
             clearSession()
-            return rejectWithValue('Phiên đăng nhập đã hết hạn')
+            return rejectWithValue('Re-Login error, session expired!')
         }
 
         try {
@@ -90,7 +90,7 @@ export const restoreSession = createAsyncThunk<
             return { user: session.user }
         } catch (error) {
             clearSession()
-            return rejectWithValue(error instanceof Error ? error.message : 'Phiên đăng nhập đã hết hạn')
+            return rejectWithValue(error instanceof Error ? error.message : 'Re-Login error, session expired!')
         }
     },
     {
@@ -141,7 +141,7 @@ const userSlice = createSlice({
             })
             .addCase(login.rejected, (s, a) => {
                 s.status = 'idle'
-                s.error = a.payload ?? 'Đăng nhập thất bại'
+                s.error = a.payload ?? 'Login error, Wrong Username or Password'
                 s.authStatus = 'unauthenticated'
             })
             .addCase(register.pending, (s) => {
@@ -153,7 +153,7 @@ const userSlice = createSlice({
             })
             .addCase(register.rejected, (s, a) => {
                 s.status = 'idle'
-                s.error = a.payload ?? 'Đăng ký thất bại'
+                s.error = a.payload ?? 'User already exists!'
             })
             .addCase(restoreSession.pending, (s) => {
                 s.authStatus = 'restoring'

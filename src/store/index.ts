@@ -1,10 +1,14 @@
 import { configureStore } from '@reduxjs/toolkit'
 import userReducer from './slices/userSlice'
 import formReducer from './slices/formSlice'
+import chatReducer from './slices/chatSlice'
 
 export const store = configureStore({
     reducer: {
         user: userReducer,
-        form: formReducer,},})
+        form: formReducer,
+        chat: chatReducer,
+    },
+})
 export type RootState = ReturnType<typeof store.getState>
 export type AppDispatch = typeof store.dispatch

@@ -1,84 +1,59 @@
 import { useState } from 'react'
-export interface Conversation {
-    id: string
-    name: string
-    initial: string
-    avatarBg: string
-    avatarColor: string
-    status?: 'online' | 'offline'
-    lastMessage: string
-    time: string
-    isGroup?: boolean
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { setCurrentChatTarget } from '@/store/slices/chatSlice'
+import type { ConversationItem, ChatTarget } from '@/types/chat'
+export type { ConversationItem, ChatTarget }
+const AVATAR_PALETTES = [
+    { bg: 'dbe4ff', color: '1d4ed8' },
+    { bg: 'dbeafe', color: '2563eb' },
+    { bg: 'd1fae5', color: '059669' },
+    { bg: 'e0e7ff', color: '3730a3' },
+    { bg: 'fef3c7', color: 'b45309' },
+    { bg: 'fce7f3', color: 'be185d' }]
+function getAvatarPalette(name: string) {
+    let hash = 0
+    for (let i = 0; i < name.length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash)
+    }
+    return AVATAR_PALETTES[Math.abs(hash) % AVATAR_PALETTES.length]
 }
-export const mockConversations: Conversation[] = [
-    {
-        id: '1',
-        name: 'Nguyễn Minh',
-        initial: 'NM',
-        avatarBg: 'dbe4ff',
-        avatarColor: '1d4ed8',
-        status: 'online',
-        lastMessage: 'Hôm nay bạn có đi học không bạn...',
-        time: '10:42',
-        isGroup: false,
-    },
-    {
-        id: '2',
-        name: 'Lan Anh',
-        initial: 'LA',
-        avatarBg: 'dbeafe',
-        avatarColor: '2563eb',
-        status: 'offline',
-        lastMessage: 'Ok lát gặp nhé',
-        time: '09:15',
-        isGroup: false,
-    },
-    {
-        id: '3',
-        name: 'Project Team',
-        initial: 'PT',
-        avatarBg: 'dbeafe',
-        avatarColor: '2563eb',
-        status: 'online',
-        lastMessage: 'Nguyễn Minh: Tài liệu thiết kế dự án ...',
-        time: 'Hôm qua',
-        isGroup: true,
-    },
-    {
-        id: '4',
-        name: 'Hoàng Long',
-        initial: 'HL',
-        avatarBg: 'd1fae5',
-        avatarColor: '059669',
-        status: 'online',
-        lastMessage: '“Chiều nay họp bàn về tiến độ dự án ...',
-        time: 'Th 4',
-        isGroup: false,
-    },
-    {
-        id: '5',
-        name: 'CLB Lập Trình NLU',
-        initial: 'CLB',
-        avatarBg: 'e0e7ff',
-        avatarColor: '3730a3',
-        lastMessage: 'Thông báo lịch workshop thứ 7 tuần n...',
-        time: 'Th 2',
-        isGroup: true,
-    },]
+function getInitial(name: string): string {
+    return name.trim().charAt(0).toUpperCase() || '?'
+}
+function formatActionTime(actionTime?: string): string {
+    if (!actionTime) return ''
+    try {
+        const parts = actionTime.split(' ')
+        if (parts.length >= 2) {
+            return parts[1].slice(0, 5)
+        }
+        return actionTime
+    } catch {
+        return actionTime
+    }
+}
 interface ChatSidebarProps {
+    selectedName?: string
     selectedId?: string
-    onSelectConversation?: (conv: Conversation) => void
+    onSelectConversation?: (conv: ConversationItem) => void
 }
 export default function ChatSidebar({
-    selectedId: controlledSelectedId,
+    selectedName,
+    selectedId,
     onSelectConversation,
 }: ChatSidebarProps) {
-    const [internalSelectedId, setInternalSelectedId] = useState<string>('3')
-    const selectedId = controlledSelectedId ?? internalSelectedId
-    const [currentFilter, setCurrentFilter] = useState<'all' | 'unread' | 'groups'>('all')
-    const filteredConversations = mockConversations.filter((item) => {
-        if (currentFilter === 'groups') return item.isGroup
-        if (currentFilter === 'unread') return item.id === '1' || item.id === '3'
+    const dispatch = useAppDispatch()
+    const conversations = useAppSelector((state) => state.chat.conversations)
+    const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
+    const status = useAppSelector((state) => state.chat.status)
+    const [searchQuery, setSearchQuery] = useState('')
+    const [currentFilter, setCurrentFilter] = useState<'all' | 'group' | 'direct'>('all')
+    const selectedTarget = currentChatTarget?.name ?? selectedName ?? selectedId
+    const filteredConversations = conversations.filter((item) => {
+        const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
+        if (!matchesSearch) return false
+        if (currentFilter === 'group') return item.type === 1
+        if (currentFilter === 'direct') return item.type === 0
         return true
     })
     return (
@@ -91,7 +66,7 @@ export default function ChatSidebar({
                 <div className="flex items-center gap-2">
                     <div className="flex-1 flex items-center bg-slate-100 rounded-full [padding:0.45rem_0.875rem] gap-2">
                         <i className="fa-solid fa-magnifying-glass text-slate-400 [font-size:0.85rem]" aria-hidden="true" />
-                        <input type="text" placeholder="Tìm kiếm tin nhắn, bạn bè..." className="w-full bg-transparent border-0 outline-none [font-size:0.8125rem] text-slate-800 placeholder:text-slate-400"/>
+                        <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm kiếm tin nhắn, bạn bè." className="w-full bg-transparent border-0 outline-none [font-size:0.8125rem] text-slate-800 placeholder:text-slate-400"/>
                     </div>
                     <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100">
                         <i className="fa-solid fa-user-plus" aria-hidden="true" />
@@ -104,39 +79,54 @@ export default function ChatSidebar({
             </div>
             <div className="flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
                 <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
-                <button type="button" onClick={() => setCurrentFilter('unread')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'unread' ? 'active' : ''}`}>Chưa đọc</button>
-                <button type="button" onClick={() => setCurrentFilter('groups')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'groups' ? 'active' : ''}`}>Nhóm</button>
+                <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
+                <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
             </div>
             <div className="flex-1 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1">
-                {filteredConversations.map((item) => {
-                    const isActive = selectedId === item.id
-                    return (
-                        <button key={item.id} type="button" onClick={() => {
-                                setInternalSelectedId(item.id)
+                {status === 'loading' && conversations.length === 0 ? (
+                    <div className="flex items-center justify-center p-8 text-sm text-slate-400">
+                        <i className="fa-solid fa-spinner fa-spin mr-2" aria-hidden="true" />
+                    </div>) : filteredConversations.length === 0 ? (
+                    <div className="text-center p-8 text-sm text-slate-400">
+                        Không có cuộc trò chuyện nào
+                    </div>) : (
+                    filteredConversations.map((item) => {
+                        const isActive = selectedTarget === item.name
+                        const palette = getAvatarPalette(item.name)
+                        const initial = getInitial(item.name)
+                        return (
+                            <button key={item.name} type="button" onClick={() => {
+                                dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
                                 onSelectConversation?.(item)
-                            }} className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 [&.active]:[background-color:var(--palette-edf3fe)] ${isActive ? 'active' : ''}`}>
-                            <div className="relative shrink-0">
-                                <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.8125rem]" style={{ backgroundColor: `var(--palette-${item.avatarBg})`, color: `var(--palette-${item.avatarColor})` }}>
-                                    {item.initial}
+                            }} className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 [&.active]:[background-color:var(--palette-edf3fe)] ${isActive ? 'active bg-[#edf3fe]' : ''}`}>
+                                <div className="relative shrink-0">
+                                    <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.875rem]" style={{backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})`,}}>
+                                        {initial}
+                                    </div>
+                                    <span className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]" title={item.type === 1 ? 'Nhóm' : 'Cá nhân'}>
+                                        {item.type === 1 ? (<i className="fa-solid fa-user-group text-blue-600" aria-hidden="true" />) : (<i className="fa-solid fa-user text-slate-500" aria-hidden="true" />)}
+                                    </span>
                                 </div>
-                                {item.status && (
-                                    <span
-                                        className={`absolute [bottom:0] [right:0] w-3 h-3 rounded-full [box-shadow:0_0_0_2px_var(--palette-ffffff)] ${
-                                            item.status === 'online' ? 'bg-green-600' : 'bg-slate-300'
-                                        }`}
-                                    />
-                                )}
-                            </div>
-                            <div className="flex-1 min-w-0 flex flex-col [gap:0.15rem]">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-sm font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{item.name}</span>
-                                    <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0">{item.time}</span>
-                                </div>
-                                <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">{item.lastMessage}</span>
+                                <div className="flex-1 min-w-0 flex flex-col [gap:0.15rem]">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-1.5 min-w-0">
+                                            {item.type === 1 ? (<i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />) : (<i className="fa-solid fa-user text-slate-400 text-xs shrink-0" title="Cá nhân" aria-hidden="true" />)}
+                                            <span className="text-sm font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
+                                                {item.name}
+                                            </span>
+                                        </div>
+                                        <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0">
+                                            {item.actionTime ? formatActionTime(item.actionTime) : ''}
+                                        </span>
+                                    </div>
+                                    <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
+                                        {item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng'}
+                                    </span>
                             </div>
                         </button>
                     )
-                })}
+                    })
+                )}
             </div>
         </aside>
     )

@@ -3,6 +3,7 @@ export const WsEvent = {
     LOGOUT: 'LOGOUT',
     RE_LOGIN: 'RE_LOGIN',
     REGISTER: 'REGISTER',
+    GET_USER_LIST: 'GET_USER_LIST',
 } as const
 export type WsEventName = typeof WsEvent[keyof typeof WsEvent]
 export interface WsResponse<T = unknown> {

@@ -1,7 +1,7 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
-import type { ConversationItem } from '@/types/chat'
+import type { ConversationItem, ChatTarget } from '@/types/chat'
 
 export const getUserList = createAsyncThunk<
     ConversationItem[], void, { rejectValue: string }
@@ -16,18 +16,24 @@ export const getUserList = createAsyncThunk<
 })
 interface ChatState {
     conversations: ConversationItem[]
+    currentChatTarget: ChatTarget | null
     status: 'idle' | 'loading' | 'succeeded' | 'failed'
     error: string | null
 }
 const initialState: ChatState = {
     conversations: [],
+    currentChatTarget: null,
     status: 'idle',
     error: null,
 }
 export const chatSlice = createSlice({
     name: 'chat',
     initialState,
-    reducers: {},
+    reducers: {
+        setCurrentChatTarget: (state, action: PayloadAction<ChatTarget | null>) => {
+            state.currentChatTarget = action.payload
+        },
+    },
     extraReducers: (builder) => {
         builder
             .addCase(getUserList.pending, (state) => {
@@ -44,5 +50,5 @@ export const chatSlice = createSlice({
             })
     },
 })
+export const { setCurrentChatTarget } = chatSlice.actions
 export default chatSlice.reducer
-

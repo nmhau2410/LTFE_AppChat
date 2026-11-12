@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useAppSelector } from '@/store/hooks'
-import type { ConversationItem } from '@/types/chat'
-export type { ConversationItem }
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { setCurrentChatTarget } from '@/store/slices/chatSlice'
+import type { ConversationItem, ChatTarget } from '@/types/chat'
+export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
     { bg: 'dbeafe', color: '2563eb' },
@@ -41,11 +42,13 @@ export default function ChatSidebar({
     selectedId,
     onSelectConversation,
 }: ChatSidebarProps) {
+    const dispatch = useAppDispatch()
     const conversations = useAppSelector((state) => state.chat.conversations)
+    const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const status = useAppSelector((state) => state.chat.status)
     const [searchQuery, setSearchQuery] = useState('')
     const [currentFilter, setCurrentFilter] = useState<'all' | 'group' | 'direct'>('all')
-    const selectedTarget = selectedName ?? selectedId
+    const selectedTarget = currentChatTarget?.name ?? selectedName ?? selectedId
     const filteredConversations = conversations.filter((item) => {
         const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
         if (!matchesSearch) return false
@@ -93,8 +96,9 @@ export default function ChatSidebar({
                         const initial = getInitial(item.name)
                         return (
                             <button key={item.name} type="button" onClick={() => {
+                                dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
                                 onSelectConversation?.(item)
-                            }} className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 [&.active]:[background-color:var(--palette-edf3fe)] ${isActive ? 'active' : ''}`}>
+                            }} className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 [&.active]:[background-color:var(--palette-edf3fe)] ${isActive ? 'active bg-[#edf3fe]' : ''}`}>
                                 <div className="relative shrink-0">
                                     <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.875rem]" style={{backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})`,}}>
                                         {initial}

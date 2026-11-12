@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
+import { useAppSelector } from '@/store/hooks'
 interface Message {
     id: string
     sender: 'user' | 'partner'
@@ -50,10 +51,13 @@ export default function ChatArea({
     conversationName = 'Project Team',
     isGroup = true,
 }: ChatAreaProps) {
-    const [messages, setMessages] = useState<Message[]>(isGroup ? groupInitialMessages : directInitialMessages)
+    const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
+    const activeName = currentChatTarget?.name ?? conversationName
+    const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
+    const [messages, setMessages] = useState<Message[]>(isGroupChat ? groupInitialMessages : directInitialMessages)
     useEffect(() => {
-        setMessages(isGroup ? groupInitialMessages : directInitialMessages)
-    }, [isGroup, conversationName])
+        setMessages(isGroupChat ? groupInitialMessages : directInitialMessages)
+    }, [isGroupChat, activeName])
     const [inputValue, setInputValue] = useState('')
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
     const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -91,7 +95,7 @@ export default function ChatArea({
         <section className="flex-1 flex flex-col h-screen bg-white min-w-0 relative select-none" aria-label="Khu vực trò chuyện">
             <header className="[height:4.25rem] [padding:0_1.25rem] flex items-center justify-between [border-bottom:1px_solid_var(--palette-e2e8f0)] bg-white shrink-0 [z-index:10]">
                 <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-                    <span className="[font-size:1.0625rem] font-bold text-slate-900 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{conversationName}</span>
+                    <span className="[font-size:1.0625rem] font-bold text-slate-900 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{activeName}</span>
                 </div>
                 <div className="flex items-center [gap:0.2rem] shrink-0">
                     <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.toggle-sidebar-btn]:text-blue-600 [&.toggle-sidebar-btn]:bg-blue-100 [&.toggle-sidebar-btn]:[width:2.125rem] [&.toggle-sidebar-btn]:[height:2.125rem] [&.toggle-sidebar-btn]:[margin-left:0.15rem] [&.toggle-sidebar-btn]:hover:bg-blue-200 [&.toggle-sidebar-btn.inactive]:bg-transparent [&.toggle-sidebar-btn.inactive]:text-slate-500 [&.toggle-sidebar-btn.inactive]:hover:bg-slate-100 [&.toggle-sidebar-btn.inactive]:hover:text-slate-900" title="Gọi thoại" aria-label="Gọi thoại">
@@ -114,7 +118,7 @@ export default function ChatArea({
                     </button>
                 </div>
             </header>
-            {isGroup && (
+            {isGroupChat && (
                 <div className="flex items-center justify-between [padding:0.5rem_1.25rem] bg-white [border-bottom:1px_solid_var(--palette-f1f5f9)] [font-size:0.8125rem] shrink-0 [z-index:5]">
                     <div className="flex items-center gap-2 text-slate-700 min-w-0 overflow-hidden">
                         <span className="text-sm text-blue-600 shrink-0">
@@ -128,7 +132,7 @@ export default function ChatArea({
                 </div>
             )}
             <div className="flex-1 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 flex flex-col gap-5 select-text">
-                {!isGroup && (
+                {!isGroupChat && (
                     <div className="flex justify-center mb-3">
                         <div className="[padding:0.3rem_0.875rem] bg-white [border:1px_solid_var(--palette-f1f5f9)] rounded-full text-slate-500 text-xs font-medium [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.04)]">Hôm nay, 10:40</div>
                     </div>

@@ -44,12 +44,13 @@ export default function ChatSidebar({
     const conversations = useAppSelector((state) => state.chat.conversations)
     const status = useAppSelector((state) => state.chat.status)
     const [searchQuery, setSearchQuery] = useState('')
-    const [currentFilter, setCurrentFilter] = useState<'all' | 'unread' | 'groups'>('all')
+    const [currentFilter, setCurrentFilter] = useState<'all' | 'group' | 'direct'>('all')
     const selectedTarget = selectedName ?? selectedId
     const filteredConversations = conversations.filter((item) => {
         const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
         if (!matchesSearch) return false
-        if (currentFilter === 'groups') return item.type === 1
+        if (currentFilter === 'group') return item.type === 1
+        if (currentFilter === 'direct') return item.type === 0
         return true
     })
     return (
@@ -75,8 +76,8 @@ export default function ChatSidebar({
             </div>
             <div className="flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
                 <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
-                <button type="button" onClick={() => setCurrentFilter('unread')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'unread' ? 'active' : ''}`}>Chưa đọc</button>
-                <button type="button" onClick={() => setCurrentFilter('groups')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'groups' ? 'active' : ''}`}>Nhóm</button>
+                <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
+                <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
             </div>
             <div className="flex-1 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1">
                 {status === 'loading' && conversations.length === 0 ? (

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useAppDispatch } from '@/store/hooks'
+import { createRoom } from '@/store/slices/chatSlice'
 
 interface CreateRoomModalProps {
     isOpen: boolean
@@ -6,16 +8,19 @@ interface CreateRoomModalProps {
     onCreateRoom?: (roomName: string) => void}
 const FORBIDDEN_CHARS_REGEX = /[@#$%^&*+=[\]{}|\\/<>~`!?;:'"]/
 export default function CreateRoomModal({isOpen, onClose, onCreateRoom,}: CreateRoomModalProps) {
+    const dispatch = useAppDispatch()
     const [roomName, setRoomName] = useState('')
     const [error, setError] = useState('')
+    const [isLoading, setIsLoading] = useState(false)
     if (!isOpen) return null
     const handleClose = () => {
         setRoomName('')
         setError('')
         onClose()
     }
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit =async (e: React.FormEvent) => {
         e.preventDefault()
+        if (isLoading) return
         const trimmedName = roomName.trim()
         if (!trimmedName) {
             setError('Tên phòng chat không được để trống')
@@ -26,8 +31,16 @@ export default function CreateRoomModal({isOpen, onClose, onCreateRoom,}: Create
             return
         }
         setError('')
+        try {
+        setIsLoading(true)
+        await dispatch(createRoom(trimmedName)).unwrap()
         onCreateRoom?.(trimmedName)
         handleClose()
+        } catch (err) {
+            setError(typeof err === 'string' ? err : 'Tên phòng này đã tồn tại hoặc không hợp lệ')
+        } finally {
+            setIsLoading(false)
+        }
     }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -58,9 +71,9 @@ export default function CreateRoomModal({isOpen, onClose, onCreateRoom,}: Create
                         <button type="button" onClick={handleClose}
                                 className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
                             Hủy bỏ </button>
-                        <button type="submit"
-                                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-sm">
-                            Tạo phòng
+                        <button type="submit" disabled={isLoading}
+                                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-sm disabled:opacity-50">
+                            {isLoading ? 'Đang tạo...' : ' Tạo phòng '}
                         </button>
                     </div>
                 </form>

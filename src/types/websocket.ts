@@ -4,6 +4,7 @@ export const WsEvent = {
     RE_LOGIN: 'RE_LOGIN',
     REGISTER: 'REGISTER',
     GET_USER_LIST: 'GET_USER_LIST',
+    CREATE_ROOM: 'CREATE_ROOM',
 } as const
 export type WsEventName = typeof WsEvent[keyof typeof WsEvent]
 export interface WsResponse<T = unknown> {

@@ -30,7 +30,7 @@ export default function Login() {
             await dispatch(login({ user, pass: password })).unwrap()
             navigate('/chat', { replace: true })
         } catch (err) {
-            setError(typeof err === 'string' ? err : 'Đăng nhập thất bại')
+            setError(typeof err === 'string' ? err : 'Login error, Wrong Username or Password')
         }
     }
     return (
@@ -49,7 +49,7 @@ export default function Login() {
                         <form onSubmit={handleSubmit} className="mt-7 space-y-4">
                             <div>
                                 <label htmlFor="username" className="block text-xs font-medium text-slate-700 dark:text-slate-300">Tên đăng nhập</label>
-                                <input id="username" type="text" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ten_dang_nhap"
+                                <input id="username" type="text" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ten_dang_nhap"
                                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 transition focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"/>
                             </div>
                             <div>

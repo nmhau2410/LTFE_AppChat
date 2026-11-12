@@ -22,6 +22,8 @@ export default function useLogout() {
         if (!serverNotified) {
             toast.error('Bạn đã đăng xuất trên thiết bị, nhưng máy chủ chưa xác nhận được.')
         }
+        else {
+        toast.success('You are Logout!')}
         navigate('/login', { replace: true })
     }, [authStatus, dispatch, navigate])
 

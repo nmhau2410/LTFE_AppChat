@@ -68,18 +68,13 @@ export default function ChatSidebar({
                 <div className="flex items-center gap-2">
                     <div className="flex-1 flex items-center bg-slate-100 rounded-full [padding:0.45rem_0.875rem] gap-2">
                         <i className="fa-solid fa-magnifying-glass text-slate-400 [font-size:0.85rem]" aria-hidden="true" />
-                        <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm kiếm tin nhắn, bạn bè." className="w-full bg-transparent border-0 outline-none [font-size:0.8125rem] text-slate-800 placeholder:text-slate-400"/>
+                        <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm kiếm tin nhắn, bạn bè." className="w-full bg-transparent border-0 outline-none [font-size:0.8125rem] text-slate-800 placeholder:text-slate-400" />
                     </div>
                     <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100">
                         <i className="fa-solid fa-user-plus" aria-hidden="true" />
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => setIsCreateRoomOpen(true)}
-                        className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100"
-                        title="Tạo phòng chat mới"
-                        aria-label="Tạo phòng chat mới"
-                    >
+                    <button type="button" onClick={() => setIsCreateRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100"
+                        title="Tạo phòng chat mới" aria-label="Tạo phòng chat mới">
                         <i className="fa-solid fa-user-group" aria-hidden="true" />
                         <span className="absolute [top:-2px] [right:-2px] [font-size:0.625rem] [font-weight:900]">+</span>
                     </button>
@@ -95,9 +90,9 @@ export default function ChatSidebar({
                     <div className="flex items-center justify-center p-8 text-sm text-slate-400">
                         <i className="fa-solid fa-spinner fa-spin mr-2" aria-hidden="true" />
                     </div>) : filteredConversations.length === 0 ? (
-                    <div className="text-center p-8 text-sm text-slate-400">
-                        Không có cuộc trò chuyện nào
-                    </div>) : (
+                        <div className="text-center p-8 text-sm text-slate-400">
+                            Không có cuộc trò chuyện nào
+                        </div>) : (
                     filteredConversations.map((item) => {
                         const isActive = selectedTarget === item.name
                         const palette = getAvatarPalette(item.name)
@@ -108,7 +103,7 @@ export default function ChatSidebar({
                                 onSelectConversation?.(item)
                             }} className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 [&.active]:[background-color:var(--palette-edf3fe)] ${isActive ? 'active bg-[#edf3fe]' : ''}`}>
                                 <div className="relative shrink-0">
-                                    <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.875rem]" style={{backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})`,}}>
+                                    <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.875rem]" style={{ backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})`, }}>
                                         {initial}
                                     </div>
                                     <span className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]" title={item.type === 1 ? 'Nhóm' : 'Cá nhân'}>
@@ -130,16 +125,13 @@ export default function ChatSidebar({
                                     <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
                                         {item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng'}
                                     </span>
-                            </div>
-                        </button>
-                    )
+                                </div>
+                            </button>
+                        )
                     })
                 )}
             </div>
-            <CreateRoomModal
-                isOpen={isCreateRoomOpen}
-                onClose={() => setIsCreateRoomOpen(false)}
-            />
+            <CreateRoomModal isOpen={isCreateRoomOpen} onClose={() => setIsCreateRoomOpen(false)} />
         </aside>
     )
 }

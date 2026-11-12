@@ -14,6 +14,31 @@ export const getUserList = createAsyncThunk<
         return rejectWithValue(e instanceof Error ? e.message : 'Không thể lấy danh sách hội thoại')
     }
 })
+export const createRoom = createAsyncThunk<
+    { name: string; actionTime: string }, string,
+    { rejectValue: string }
+>('chat/createRoom', async (roomName: string, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        const res = await ws.request<{
+            id?: number
+            name: string
+            own?: string
+            createTime?: string
+            user?: Array<{ id: number; name: string }>
+            userList?: Array<{ id: number; name: string }>
+            chatMess?: unknown[]
+        }>(WsEvent.CREATE_ROOM, { name: roomName })
+        const now = new Date()
+        const actionTime = res.data?.createTime ??
+        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+        return {name: res.data?.name ?? roomName,
+            actionTime,}
+    } catch (e) {
+        return rejectWithValue(
+            e instanceof Error ? e.message : 'Room Exist or Error',)
+    }
+})
 interface ChatState {
     conversations: ConversationItem[]
     currentChatTarget: ChatTarget | null
@@ -48,6 +73,17 @@ export const chatSlice = createSlice({
                 state.status = 'failed'
                 state.error = action.payload ?? 'Có lỗi xảy ra'
             })
+            .addCase(createRoom.fulfilled, (state, action) => {
+                const newRoom: ConversationItem = {
+                    name: action.payload.name, type: 1,
+                    actionTime: action.payload.actionTime,}
+                state.conversations = [
+                    newRoom,
+                    ...state.conversations.filter((c) => c.name !== action.payload.name),]
+                state.currentChatTarget = {
+                    name: action.payload.name, type: 1,}})
+            .addCase(createRoom.rejected, (state, action) => {
+                state.error = action.payload ?? 'Room Exist or Error'})
     },
 })
 export const { setCurrentChatTarget } = chatSlice.actions

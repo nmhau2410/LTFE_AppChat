@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useAppDispatch } from '@/store/hooks'
+import { createRoom } from '@/store/slices/chatSlice'
 
 interface CreateRoomModalProps {
     isOpen: boolean
@@ -10,16 +12,32 @@ export default function CreateRoomModal({
     onClose,
     onCreateRoom,
 }: CreateRoomModalProps) {
+    const dispatch = useAppDispatch()
     const [roomName, setRoomName] = useState('')
+    const [error, setError] = useState('')
+    const [isLoading, setIsLoading] = useState(false)
     if (!isOpen) return null
     const handleClose = () => {
         setRoomName('')
+        setError('')
         onClose()
     }
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault()
-        onCreateRoom?.(roomName.trim())
-        handleClose()
+    const handleSubmit = async (e: React.FormEvent) => {
+        if (!trimmedName) {
+            setError('Room Exist or Error')
+            return}
+        setError('')
+        setIsLoading(true)
+        try {
+            await dispatch(createRoom(trimmedName)).unwrap()
+            onCreateRoom?.(trimmedName)
+            handleClose()
+        } catch (err) {
+            setError(
+                typeof err === 'string' ? err : 'Room Exist or Error',)
+        } finally {
+            setIsLoading(false)
+        }
     }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={handleClose}>
@@ -38,16 +56,18 @@ export default function CreateRoomModal({
                         </label>
                         <input type="text" value={roomName}
                             onChange={(e) => setRoomName(e.target.value)}
+                            if (error) setError('')
+                        }}
                             placeholder="Nhập tên nhóm..."
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20" autoFocus/>
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20/>
                     </div>
                     <div className="flex items-center justify-end gap-2.5 pt-2">
-                        <button type="button" onClick={handleClose}
-                            className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                        <button type="button" onClick={handleClose} disabled={isLoading}
+                            className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer disabled:opacity-50">
                             Hủy bỏ </button>
                         <button type="submit"
-                            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-sm">
-                            Tạo nhóm
+                            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-sm  disabled:opacity-70">
+                            {isLoading ? 'Đang tạo...' : 'Tạo nhóm'}
                         </button>
                     </div>
                 </form>

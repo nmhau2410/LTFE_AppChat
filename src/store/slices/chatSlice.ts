@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
-import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,} from '@/types/chat'
+import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 export function sortChatMessages(messages: ChatMessageItem[]): ChatMessageItem[] {
     return [...messages].sort((a, b) => {
         const timeA = new Date(a.createAt).getTime()
@@ -79,6 +79,50 @@ export const getRoomChatMes = createAsyncThunk<
     } catch (e) {
         return rejectWithValue(
             e instanceof Error ? e.message : 'Room not found or You not in room',
+        )
+    }
+})
+export const getPeopleChatMes = createAsyncThunk<
+    {
+        name: string
+        chatMess: ChatMessageItem[]
+        page: number
+    },
+    GetPeopleChatMesPayload,
+    { rejectValue: string }
+>('chat/getPeopleChatMes', async ({ name, page = 1 }, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        const res = await ws.request<ChatMessageItem[] | Record<string, unknown>>(
+            WsEvent.GET_PEOPLE_CHAT_MES,
+            { name, page },
+        )
+        const rawData = res.data
+        const rawMess = Array.isArray(rawData)
+            ? rawData
+            : Array.isArray((rawData as Record<string, unknown>)?.chatData)
+                ? ((rawData as Record<string, unknown>).chatData as unknown[])
+                : Array.isArray((rawData as Record<string, unknown>)?.chatMess)
+                    ? ((rawData as Record<string, unknown>).chatMess as unknown[])
+                    : []
+
+        const messages: ChatMessageItem[] = rawMess.map((m: any, idx: number) => ({
+            id: Number(m.id ?? idx),
+            name: String(m.name ?? m.sender ?? ''),
+            to: String(m.to ?? name),
+            mes: String(m.mes ?? m.message ?? ''),
+            createAt: String(m.createAt ?? m.createTime ?? ''),
+            type: 0 as const,
+        }))
+
+        return {
+            name,
+            chatMess: messages,
+            page,
+        }
+    } catch (e) {
+        return rejectWithValue(
+            e instanceof Error ? e.message : 'Không thể tải tin nhắn trò chuyện',
         )
     }
 })
@@ -220,6 +264,31 @@ export const chatSlice = createSlice({
             .addCase(getRoomChatMes.rejected, (state, action) => {
                 state.messagesStatus = 'failed'
                 state.messagesError = action.payload ?? 'Room not found or You not in room'
+                state.messages = []
+                state.roomUsers = []
+            })
+            .addCase(getPeopleChatMes.pending, (state) => {
+                state.messagesStatus = 'loading'
+                state.messagesError = null
+                state.messages = []
+                state.roomUsers = []
+            })
+            .addCase(getPeopleChatMes.fulfilled, (state, action) => {
+                state.messagesStatus = 'succeeded'
+                state.messagesError = null
+                state.roomUsers = []
+                const incoming = action.payload.chatMess
+                if (action.payload.page === 1) {
+                    state.messages = sortChatMessages(incoming)
+                } else {
+                    state.messages = mergeChatMessages(state.messages, incoming)
+                }
+                state.messagesPage = action.payload.page
+                state.hasMoreMessages = incoming.length >= 50
+            })
+            .addCase(getPeopleChatMes.rejected, (state, action) => {
+                state.messagesStatus = 'failed'
+                state.messagesError = action.payload ?? 'Không thể tải tin nhắn trò chuyện'
                 state.messages = []
                 state.roomUsers = []
             })

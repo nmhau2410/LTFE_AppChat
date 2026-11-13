@@ -23,6 +23,8 @@ export default function CreateRoomModal({
         onClose()
     }
     const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const trimmedName = roomName.trim()
         if (!trimmedName) {
             setError('Room Exist or Error')
             return}
@@ -34,7 +36,7 @@ export default function CreateRoomModal({
             handleClose()
         } catch (err) {
             setError(
-                typeof err === 'string' ? err : 'Room Exist or Error',)
+                typeof err === 'string' ? err : 'Room Exist or Error')
         } finally {
             setIsLoading(false)
         }
@@ -45,6 +47,7 @@ export default function CreateRoomModal({
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
                     <h3 className="text-lg font-bold text-slate-900">Tạo nhóm chat mới</h3>
                     <button type="button" onClick={handleClose}
+                            disabled={isLoading}
                         className="text-slate-400 hover:text-slate-600 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:bg-slate-100"
                         title="Đóng" aria-label="Đóng">
                         <i className="fa-solid fa-xmark text-base" aria-hidden="true" />
@@ -55,17 +58,21 @@ export default function CreateRoomModal({
                         <label className="block text-sm font-semibold text-slate-700 mb-1.5">Tên nhóm
                         </label>
                         <input type="text" value={roomName}
-                            onChange={(e) => setRoomName(e.target.value)}
+                            onChange={(e) =>{ setRoomName(e.target.value)
                             if (error) setError('')
                         }}
                             placeholder="Nhập tên nhóm..."
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20/>
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20" autoFocus />
+                        {error && (
+                            <p className="mt-1.5 text-xs text-red-500 font-medium">
+                                {error} </p>
+                        )}
                     </div>
                     <div className="flex items-center justify-end gap-2.5 pt-2">
                         <button type="button" onClick={handleClose} disabled={isLoading}
                             className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer disabled:opacity-50">
                             Hủy bỏ </button>
-                        <button type="submit"
+                        <button type="submit" disabled={isLoading}
                             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-sm  disabled:opacity-70">
                             {isLoading ? 'Đang tạo...' : 'Tạo nhóm'}
                         </button>

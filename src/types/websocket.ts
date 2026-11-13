@@ -6,10 +6,12 @@ export const WsEvent = {
     GET_USER_LIST: 'GET_USER_LIST',
     CREATE_ROOM: 'CREATE_ROOM',
     JOIN_ROOM: 'JOIN_ROOM',
+    GET_ROOM_CHAT_MES: 'GET_ROOM_CHAT_MES',
 } as const
 export type WsEventName = typeof WsEvent[keyof typeof WsEvent]
 export interface WsResponse<T = unknown> {
     status: 'success' | 'error'
     event: WsEventName
     data?: T
-    mes?: string}
+    mes?: string
+}

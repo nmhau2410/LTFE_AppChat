@@ -3,7 +3,34 @@ export interface ConversationItem {
     type: 0 | 1
     actionTime: string
 }
+
 export interface ChatTarget {
     name: string
     type: 0 | 1
 }
+
+export interface ChatMessageItem {
+    id: number
+    name: string
+    to: string
+    mes: string
+    createAt: string
+    type: 1
+}
+
+export interface RoomUser {
+    id: number
+    name: string
+}
+
+export interface GetRoomChatMesPayload {
+    name: string
+    page?: number
+}
+
+export interface RoomChatMesResponseData {
+    name: string
+    user: RoomUser[]
+    chatMess: ChatMessageItem[]
+}
+

@@ -61,8 +61,8 @@ export default function ChatSidebar({
         return true
     })
     return (
-        <aside className="w-80 h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
-            <div className="[padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
+        <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
+            <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
                 <div className="text-2xl font-bold [letter-spacing:-0.025em] [line-height:1.25]">
                     <span className="text-slate-900">Yume</span>
                     <span className="text-blue-600">Chat</span>
@@ -84,12 +84,12 @@ export default function ChatSidebar({
                     </button>
                 </div>
             </div>
-            <div className="flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
+            <div className="shrink-0 flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
                 <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
                 <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
                 <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
             </div>
-            <div className="flex-1 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1">
+            <div className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                 {status === 'loading' && conversations.length === 0 ? (
                     <div className="flex items-center justify-center p-8 text-sm text-slate-400">
                         <i className="fa-solid fa-spinner fa-spin mr-2" aria-hidden="true" />
@@ -98,9 +98,10 @@ export default function ChatSidebar({
                         Không có cuộc trò chuyện nào
                     </div>) : (
                     filteredConversations.map((item) => {
-                        const isActive = selectedTarget === item.name
-                        const palette = getAvatarPalette(item.name)
-                        const initial = getInitial(item.name)
+                        const isActive = Boolean(selectedTarget && selectedTarget === item.name)
+                        const displayName = item.name?.trim() || '(Phòng chưa đặt tên)'
+                        const palette = getAvatarPalette(displayName)
+                        const initial = getInitial(displayName)
                         return (
                             <button key={item.name} type="button" onClick={() => {
                                 dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
@@ -119,7 +120,7 @@ export default function ChatSidebar({
                                         <div className="flex items-center gap-1.5 min-w-0">
                                             {item.type === 1 ? (<i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />) : (<i className="fa-solid fa-user text-slate-400 text-xs shrink-0" title="Cá nhân" aria-hidden="true" />)}
                                             <span className="text-sm font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
-                                                {item.name}
+                                                {displayName}
                                             </span>
                                         </div>
                                         <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0">

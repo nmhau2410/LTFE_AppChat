@@ -15,7 +15,7 @@ export interface ChatMessageItem {
     to: string
     mes: string
     createAt: string
-    type: 1
+    type: 0 | 1
 }
 
 export interface RoomUser {
@@ -24,6 +24,11 @@ export interface RoomUser {
 }
 
 export interface GetRoomChatMesPayload {
+    name: string
+    page?: number
+}
+
+export interface GetPeopleChatMesPayload {
     name: string
     page?: number
 }

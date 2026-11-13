@@ -68,17 +68,31 @@ class WebSocketInstance {
     request<T = unknown>(event: WsEventName, data?: unknown, timeout = 10000): Promise<WsResponse<T>> {
         return new Promise((resolve, reject) => {
             let off = () => {}
+            let offAuth = () => {}
             const timer = setTimeout(() => {off()
+                offAuth()
                 reject(new Error('Server không phản hồi'))}, timeout)
             off = this.subscribe(event, (res) => {
                 clearTimeout(timer)
                 off()
+                offAuth()
                 if (res.status === 'success') resolve(res as WsResponse<T>)
                 else reject(new Error(res.mes ?? 'Có lỗi xảy ra'))})
+            if (event !== 'LOGIN' && event !== 'REGISTER' && event !== 'RE_LOGIN') {
+                offAuth = this.subscribe('AUTH' as WsEventName, (res) => {
+                    if (res.status === 'error') {
+                        clearTimeout(timer)
+                        off()
+                        offAuth()
+                        reject(new Error(res.mes ?? 'Phiên đăng nhập hết hạn'))
+                    }
+                })
+            }
             try {this.send(event, data)
             } catch (err) {
                 clearTimeout(timer)
                 off()
+                offAuth()
                 reject(err)
             }})
     }

@@ -39,6 +39,28 @@ export const createRoom = createAsyncThunk<
             e instanceof Error ? e.message : 'Room Exist or Error',)
     }
 })
+export const joinRoom = createAsyncThunk<
+    { name: string; actionTime: string },string,
+    { rejectValue: string } >('chat/joinRoom', async (roomName: string, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        const res = await ws.request<{
+            name: string
+            user?: Array<{ id: number; name: string }>
+            chatMess?: unknown[]
+            createTime?: string
+        }>(WsEvent.JOIN_ROOM, { name: roomName })
+        const now = new Date()
+        const actionTime =
+            res.data?.createTime ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+        return {
+            name: res.data?.name ?? roomName,
+            actionTime,
+        }
+    } catch (e) {
+        return rejectWithValue(e instanceof Error ? e.message : 'Room not found')
+    }
+})
 interface ChatState {
     conversations: ConversationItem[]
     currentChatTarget: ChatTarget | null
@@ -83,7 +105,28 @@ export const chatSlice = createSlice({
                 state.currentChatTarget = {
                     name: action.payload.name, type: 1,}})
             .addCase(createRoom.rejected, (state, action) => {
-                state.error = action.payload ?? 'Room Exist or Error'})
+                state.error = action.payload ?? 'Room Exist or Error'
+            })
+            .addCase(joinRoom.pending, (state) => {
+                state.error = null
+            })
+            .addCase(joinRoom.fulfilled, (state, action) => {
+                const targetName = action.payload.name
+                const existingRoom = state.conversations.find((c) => c.name === targetName)
+                const roomItem: ConversationItem = existingRoom
+                    ? { ...existingRoom, actionTime: action.payload.actionTime }
+                    : {name: targetName,type: 1,actionTime: action.payload.actionTime}
+                state.conversations = [
+                    roomItem,
+                    ...state.conversations.filter((c) => c.name !== targetName),]
+                state.currentChatTarget = {
+                    name: targetName,
+                    type: 1,}
+                state.error = null
+            })
+            .addCase(joinRoom.rejected, (state, action) => {
+                state.error = action.payload ?? 'Room not found'
+            })
     },
 })
 export const { setCurrentChatTarget } = chatSlice.actions

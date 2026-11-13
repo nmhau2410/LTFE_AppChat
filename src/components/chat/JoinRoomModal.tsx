@@ -1,33 +1,47 @@
 import { useState } from 'react'
+import { useAppDispatch } from '@/store/hooks'
+import { joinRoom } from '@/store/slices/chatSlice'
 
 interface JoinRoomModalProps {
     isOpen: boolean
     onClose: () => void
     onJoinRoom?: (roomName: string) => void
 }
-
 export default function JoinRoomModal({
     isOpen,
     onClose,
     onJoinRoom,
 }: JoinRoomModalProps) {
+    const dispatch = useAppDispatch()
     const [roomName, setRoomName] = useState('')
+    const [error, setError] = useState('')
+    const [isLoading, setIsLoading] = useState(false)
 
     if (!isOpen) return null
-
     const handleClose = () => {
         setRoomName('')
+        setError('')
         onClose()
     }
-
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         const trimmedName = roomName.trim()
-        if (!trimmedName) return
-        onJoinRoom?.(trimmedName)
-        handleClose()
+        if (!trimmedName) {
+            setError('Room not found')
+            return
+        }
+        setError('')
+        setIsLoading(true)
+        try {
+            await dispatch(joinRoom(trimmedName)).unwrap()
+            onJoinRoom?.(trimmedName)
+            handleClose()
+        } catch (err) {
+            setError(typeof err === 'string' ? err : 'Room not found')
+        } finally {
+            setIsLoading(false)
+        }
     }
-
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={handleClose}>
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 border border-slate-200" onClick={(e) => e.stopPropagation()}>
@@ -36,10 +50,10 @@ export default function JoinRoomModal({
                     <button
                         type="button"
                         onClick={handleClose}
-                        className="text-slate-400 hover:text-slate-600 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:bg-slate-100"
+                        disabled={isLoading}
+                        className="text-slate-400 hover:text-slate-600 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:bg-slate-100 disabled:opacity-50"
                         title="Đóng"
-                        aria-label="Đóng"
-                    >
+                        aria-label="Đóng">
                         <i className="fa-solid fa-xmark text-base" aria-hidden="true" />
                     </button>
                 </div>
@@ -51,25 +65,31 @@ export default function JoinRoomModal({
                         <input
                             type="text"
                             value={roomName}
-                            onChange={(e) => setRoomName(e.target.value)}
+                            onChange={(e) => { setRoomName(e.target.value)
+                                 if (error) setError('')
+                            }}
                             placeholder="Nhập tên phòng muốn tham gia..."
                             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
-                            autoFocus
-                        />
+                            autoFocus disabled={isLoading}/>
+                            {error && (
+                            <p className="mt-1.5 text-xs text-red-500 font-medium">
+                                {error}
+                            </p>
+                        )}
                     </div>
                     <div className="flex items-center justify-end gap-2.5 pt-2">
                         <button
                             type="button"
                             onClick={handleClose}
-                            className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer"
-                        >
+                            disabled={isLoading}
+                            className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer disabled:opacity-50">
                             Hủy bỏ
                         </button>
                         <button
                             type="submit"
-                            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-sm"
-                        >
-                            Tham gia
+                            disabled={isLoading}
+                            className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-sm disabled:opacity-70">
+                            {isLoading ? 'Đang tham gia...' : 'Tham gia'}
                         </button>
                     </div>
                 </form>

@@ -9,6 +9,7 @@ export const WsEvent = {
     GET_ROOM_CHAT_MES: 'GET_ROOM_CHAT_MES',
     GET_PEOPLE_CHAT_MES: 'GET_PEOPLE_CHAT_MES',
     CHECK_USER_EXIST: 'CHECK_USER_EXIST',
+    SEND_CHAT: 'SEND_CHAT',
 } as const
 export type WsEventName = typeof WsEvent[keyof typeof WsEvent]
 export interface WsResponse<T = unknown> {
@@ -16,3 +17,8 @@ export interface WsResponse<T = unknown> {
     event: WsEventName
     data?: T
     mes?: string}
+export interface SendChatPayload {
+    type: 'people' | 'room'
+    to: string
+    mes: string
+}

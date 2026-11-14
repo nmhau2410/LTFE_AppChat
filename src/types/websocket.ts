@@ -8,6 +8,7 @@ export const WsEvent = {
     JOIN_ROOM: 'JOIN_ROOM',
     GET_ROOM_CHAT_MES: 'GET_ROOM_CHAT_MES',
     GET_PEOPLE_CHAT_MES: 'GET_PEOPLE_CHAT_MES',
+    CHECK_USER_EXIST: 'CHECK_USER_EXIST',
 } as const
 export type WsEventName = typeof WsEvent[keyof typeof WsEvent]
 export interface WsResponse<T = unknown> {

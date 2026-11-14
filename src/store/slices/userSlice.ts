@@ -36,6 +36,20 @@ const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number) =>
         )
     })
 
+export const checkUserExist = createAsyncThunk<
+    boolean,
+    string,
+    { rejectValue: string }
+>('user/checkUserExist', async (user: string, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        const res = await ws.request<{ status: boolean }>(WsEvent.CHECK_USER_EXIST, { user })
+        return Boolean(res.data?.status)
+    } catch (e) {
+        return rejectWithValue(e instanceof Error ? e.message : 'Không thể kiểm tra tài khoản')
+    }
+})
+
 export const register = createAsyncThunk<
     string,
     { user: string; pass: string },

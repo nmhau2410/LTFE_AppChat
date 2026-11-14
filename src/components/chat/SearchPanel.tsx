@@ -1,3 +1,6 @@
+import { useState, useEffect } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { checkUserExist } from '@/store/slices/userSlice'
 import type { ConversationItem } from '@/types/chat'
 
 interface SearchPanelProps {
@@ -17,16 +20,71 @@ export default function SearchPanel({
     getInitial,
     formatActionTime,
 }: SearchPanelProps) {
+    const dispatch = useAppDispatch()
+    const currentUser = useAppSelector((state) => state.user.currentUser)
+
+    const [isCheckingUser, setIsCheckingUser] = useState(false)
+    const [userCheckResult, setUserCheckResult] = useState<{ user: string; exists: boolean } | null>(null)
+
     const trimmedQuery = searchQuery.trim().toLowerCase()
+
+    useEffect(() => {
+        const query = searchQuery.trim()
+        if (!query || (currentUser && query.toLowerCase() === currentUser.toLowerCase())) {
+            const clearTimer = setTimeout(() => {
+                setUserCheckResult(null)
+                setIsCheckingUser(false)
+            }, 0)
+            return () => clearTimeout(clearTimer)
+        }
+
+        let isCurrent = true
+
+        const timer = setTimeout(async () => {
+            if (isCurrent) setIsCheckingUser(true)
+            try {
+                const exists = await dispatch(checkUserExist(query)).unwrap()
+                if (isCurrent) {
+                    setUserCheckResult({ user: query, exists })
+                }
+            } catch {
+                if (isCurrent) {
+                    setUserCheckResult(null)
+                }
+            } finally {
+                if (isCurrent) {
+                    setIsCheckingUser(false)
+                }
+            }
+        }, 350)
+
+        return () => {
+            isCurrent = false
+            clearTimeout(timer)
+        }
+    }, [searchQuery, currentUser, dispatch])
 
     const matchingDirect = conversations.filter(
         (c) => c.type === 0 && c.name.toLowerCase().includes(trimmedQuery)
     )
+
+    const allDirect: ConversationItem[] = [...matchingDirect]
+    if (
+        userCheckResult?.exists &&
+        !allDirect.some((c) => c.name.toLowerCase() === userCheckResult.user.toLowerCase())
+    ) {
+        allDirect.push({
+            name: userCheckResult.user,
+            type: 0,
+            actionTime: '',
+        })
+    }
+
     const matchingGroups = conversations.filter(
         (c) => c.type === 1 && c.name.toLowerCase().includes(trimmedQuery)
     )
 
-    const hasResults = matchingDirect.length > 0 || matchingGroups.length > 0
+    const hasAnyResults = allDirect.length > 0 || matchingGroups.length > 0
 
     return (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-slate-900">
@@ -39,29 +97,38 @@ export default function SearchPanel({
                         Tìm kiếm tin nhắn, bạn bè hoặc nhóm trò chuyện
                     </p>
                 </div>
-            ) : !hasResults ? (
+            ) : isCheckingUser && !hasAnyResults ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none">
+                    <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 text-2xl mb-3">
+                        <i className="fa-solid fa-spinner fa-spin" />
+                    </div>
+                    <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                        Đang tìm kiếm &ldquo;{searchQuery}&rdquo;...
+                    </p>
+                </div>
+            ) : !hasAnyResults ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none">
                     <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 mb-4 shadow-sm">
-                        <i className="fa-solid fa-magnifying-glass text-3xl" />
+                        <i className="fa-solid fa-user-xmark text-3xl text-slate-300" />
                     </div>
                     <p className="text-base font-semibold text-slate-700 dark:text-slate-200">
                         Không tìm thấy kết quả
                     </p>
                     <p className="text-sm text-slate-400 mt-1 max-w-[240px] leading-relaxed">
-                        Không có cuộc trò chuyện nào khớp với &ldquo;{searchQuery}&rdquo;
+                        Không có cuộc trò chuyện hoặc người dùng nào khớp với &ldquo;{searchQuery}&rdquo;
                     </p>
                 </div>
             ) : (
                 <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-200 [&::-webkit-scrollbar-thumb]:rounded-full dark:[&::-webkit-scrollbar-thumb]:bg-slate-700">
-                    {matchingDirect.length > 0 && (
+                    {allDirect.length > 0 && (
                         <div>
                             <div className="flex items-center justify-between mb-1.5 px-1">
                                 <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                                    Cá nhân ({matchingDirect.length})
+                                    Cá nhân ({allDirect.length})
                                 </span>
                             </div>
                             <div className="space-y-1">
-                                {matchingDirect.map((item) => {
+                                {allDirect.map((item) => {
                                     const palette = getAvatarPalette(item.name)
                                     const initial = getInitial(item.name)
                                     return (
@@ -86,7 +153,7 @@ export default function SearchPanel({
                                                         {item.name}
                                                     </span>
                                                     <span className="text-[10px] text-slate-400">
-                                                        {formatActionTime(item.actionTime)}
+                                                        {item.actionTime ? formatActionTime(item.actionTime) : ''}
                                                     </span>
                                                 </div>
                                                 <span className="text-xs text-slate-400 truncate block">

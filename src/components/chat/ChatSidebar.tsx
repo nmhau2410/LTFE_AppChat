@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget } from '@/store/slices/chatSlice'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
+import SearchPanel from './SearchPanel'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
 export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
@@ -49,6 +50,7 @@ export default function ChatSidebar({
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const status = useAppSelector((state) => state.chat.status)
     const [searchQuery, setSearchQuery] = useState('')
+    const [isSearching, setIsSearching] = useState(false)
     const [currentFilter, setCurrentFilter] = useState<'all' | 'group' | 'direct'>('all')
     const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
     const [isJoinRoomOpen, setIsJoinRoomOpen] = useState(false)
@@ -68,73 +70,149 @@ export default function ChatSidebar({
                     <span className="text-blue-600">Chat</span>
                 </div>
                 <div className="flex items-center gap-2">
-                    <div className="flex-1 flex items-center bg-slate-100 rounded-full [padding:0.45rem_0.875rem] gap-2">
-                        <i className="fa-solid fa-magnifying-glass text-slate-400 [font-size:0.85rem]" aria-hidden="true" />
-                        <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm kiếm tin nhắn, bạn bè." className="w-full bg-transparent border-0 outline-none [font-size:0.8125rem] text-slate-800 placeholder:text-slate-400"/>
+                    <div className={`flex-1 flex items-center bg-slate-100 rounded-full [padding:0.45rem_0.875rem] gap-2 transition-all ${isSearching ? 'ring-2 ring-blue-500/20 bg-white border border-blue-400' : ''}`}>
+                        <i className={`fa-solid fa-magnifying-glass [font-size:0.85rem] ${isSearching ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onFocus={() => setIsSearching(true)}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Tìm kiếm tin nhắn, bạn bè."
+                            className="w-full bg-transparent border-0 outline-none [font-size:0.8125rem] text-slate-800 placeholder:text-slate-400"
+                        />
+                        {searchQuery && (
+                            <button
+                                type="button"
+                                onClick={() => setSearchQuery('')}
+                                className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer p-0.5"
+                                title="Xóa tìm kiếm"
+                            >
+                                <i className="fa-solid fa-circle-xmark text-xs" />
+                            </button>
+                        )}
                     </div>
-                    <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100">
-                        <i className="fa-solid fa-user-plus" aria-hidden="true" />
-                    </button>
-                    <button type="button" onClick={() => setIsCreateRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Tạo phòng" aria-label="Tạo phòng">
-                        <i className="fa-solid fa-user-group" aria-hidden="true" />
-                        <span className="absolute [top:-2px] [right:-2px] [font-size:0.625rem] [font-weight:900]">+</span>
-                    </button>
-                    <button type="button" onClick={() => setIsJoinRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Tham gia phòng" aria-label="Tham gia phòng">
-                        <i className="fa-solid fa-right-to-bracket" aria-hidden="true" />
-                    </button>
+                    {isSearching ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setIsSearching(false)
+                                setSearchQuery('')
+                            }}
+                            className="px-2.5 py-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition border-0 bg-transparent cursor-pointer"
+                        >
+                            Đóng
+                        </button>
+                    ) : (
+                        <>
+                            <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Thêm bạn bè">
+                                <i className="fa-solid fa-user-plus" aria-hidden="true" />
+                            </button>
+                            <button type="button" onClick={() => setIsCreateRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Tạo phòng" aria-label="Tạo phòng">
+                                <i className="fa-solid fa-user-group" aria-hidden="true" />
+                                <span className="absolute [top:-2px] [right:-2px] [font-size:0.625rem] [font-weight:900]">+</span>
+                            </button>
+                            <button type="button" onClick={() => setIsJoinRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Tham gia phòng" aria-label="Tham gia phòng">
+                                <i className="fa-solid fa-right-to-bracket" aria-hidden="true" />
+                            </button>
+                        </>
+                    )}
                 </div>
             </div>
-            <div className="shrink-0 flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
-                <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
-                <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
-                <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
-            </div>
-            <div className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">                {status === 'loading' && conversations.length === 0 ? (
-                    <div className="flex items-center justify-center p-8 text-sm text-slate-400">
-                        <i className="fa-solid fa-spinner fa-spin mr-2" aria-hidden="true" />
-                    </div>) : filteredConversations.length === 0 ? (
-                    <div className="text-center p-8 text-sm text-slate-400">
-                        Không có cuộc trò chuyện nào
-                    </div>) : (
-                    filteredConversations.map((item) => {
-                        const isActive = Boolean(selectedTarget && selectedTarget === item.name)
-                        const displayName = item.name?.trim() || '(Phòng chưa đặt tên)'
-                        const palette = getAvatarPalette(displayName)
-                        const initial = getInitial(displayName)
-                        return (
-                            <button key={item.name} type="button" onClick={() => {
-                                dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
-                                onSelectConversation?.(item)
-                            }} className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 [&.active]:[background-color:var(--palette-edf3fe)] ${isActive ? 'active bg-[#edf3fe]' : ''}`}>
-                                <div className="relative shrink-0">
-                                    <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.875rem]" style={{backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})`,}}>
-                                        {initial}
-                                    </div>
-                                    <span className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]" title={item.type === 1 ? 'Nhóm' : 'Cá nhân'}>
-                                        {item.type === 1 ? (<i className="fa-solid fa-user-group text-blue-600" aria-hidden="true" />) : (<i className="fa-solid fa-user text-slate-500" aria-hidden="true" />)}
-                                    </span>
-                                </div>
-                                <div className="flex-1 min-w-0 flex flex-col [gap:0.15rem]">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-1.5 min-w-0">
-                                            {item.type === 1 ? (<i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />) : (<i className="fa-solid fa-user text-slate-400 text-xs shrink-0" title="Cá nhân" aria-hidden="true" />)}
-                                            <span className="text-sm font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
-                                                {displayName}
+            {isSearching ? (
+                <SearchPanel
+                    searchQuery={searchQuery}
+                    conversations={conversations}
+                    onSelectConversation={(item) => {
+                        dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
+                        onSelectConversation?.(item)
+                        setIsSearching(false)
+                    }}
+                    getAvatarPalette={getAvatarPalette}
+                    getInitial={getInitial}
+                    formatActionTime={formatActionTime}
+                />
+            ) : (
+                <>
+                    <div className="shrink-0 flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
+                        <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
+                        <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
+                        <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
+                    </div>
+                    <div className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+                        {status === 'loading' && conversations.length === 0 ? (
+                            <div className="flex items-center justify-center p-8 text-sm text-slate-400">
+                                <i className="fa-solid fa-spinner fa-spin mr-2" aria-hidden="true" />
+                            </div>
+                        ) : filteredConversations.length === 0 ? (
+                            <div className="text-center p-8 text-sm text-slate-400">
+                                Không có cuộc trò chuyện nào
+                            </div>
+                        ) : (
+                            filteredConversations.map((item) => {
+                                const isActive = Boolean(selectedTarget && selectedTarget === item.name)
+                                const displayName = item.name?.trim() || '(Phòng chưa đặt tên)'
+                                const palette = getAvatarPalette(displayName)
+                                const initial = getInitial(displayName)
+                                return (
+                                    <button
+                                        key={item.name}
+                                        type="button"
+                                        onClick={() => {
+                                            dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
+                                            onSelectConversation?.(item)
+                                        }}
+                                        className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 [&.active]:[background-color:var(--palette-edf3fe)] ${
+                                            isActive ? 'active bg-[#edf3fe]' : ''
+                                        }`}
+                                    >
+                                        <div className="relative shrink-0">
+                                            <div
+                                                className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.875rem]"
+                                                style={{
+                                                    backgroundColor: `var(--palette-${palette.bg})`,
+                                                    color: `var(--palette-${palette.color})`,
+                                                }}
+                                            >
+                                                {initial}
+                                            </div>
+                                            <span
+                                                className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]"
+                                                title={item.type === 1 ? 'Nhóm' : 'Cá nhân'}
+                                            >
+                                                {item.type === 1 ? (
+                                                    <i className="fa-solid fa-user-group text-blue-600" aria-hidden="true" />
+                                                ) : (
+                                                    <i className="fa-solid fa-user text-slate-500" aria-hidden="true" />
+                                                )}
                                             </span>
                                         </div>
-                                        <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0">
-                                            {item.actionTime ? formatActionTime(item.actionTime) : ''}
-                                        </span>
-                                    </div>
-                                    <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
-                                        {item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng'}
-                                    </span>
-                            </div>
-                        </button>
-                    )
-                    })
-                )}
-            </div>
+                                        <div className="flex-1 min-w-0 flex flex-col [gap:0.15rem]">
+                                            <div className="flex items-center justify-between">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    {item.type === 1 ? (
+                                                        <i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />
+                                                    ) : (
+                                                        <i className="fa-solid fa-user text-slate-400 text-xs shrink-0" title="Cá nhân" aria-hidden="true" />
+                                                    )}
+                                                    <span className="text-sm font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
+                                                        {displayName}
+                                                    </span>
+                                                </div>
+                                                <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0">
+                                                    {item.actionTime ? formatActionTime(item.actionTime) : ''}
+                                                </span>
+                                            </div>
+                                            <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
+                                                {item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng'}
+                                            </span>
+                                        </div>
+                                    </button>
+                                )
+                            })
+                        )}
+                    </div>
+                </>
+            )}
             {isCreateRoomOpen && (
                 <CreateRoomModal isOpen={isCreateRoomOpen} onClose={() => setIsCreateRoomOpen(false)} />
             )}

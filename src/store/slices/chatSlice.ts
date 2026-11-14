@@ -1,7 +1,11 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import ws from '@/services/websocket/WebSocketInstance'
-import { WsEvent } from '@/types/websocket'
+import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
+function getNowFormatted(): string {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+}
 export function sortChatMessages(messages: ChatMessageItem[]): ChatMessageItem[] {
     return [...messages].sort((a, b) => {
         const timeA = new Date(a.createAt).getTime()
@@ -173,6 +177,73 @@ export const joinRoom = createAsyncThunk<
         return rejectWithValue(e instanceof Error ? e.message : 'Room not found')
     }
 })
+interface ChatThunkConfig {
+    state: {
+        chat: ChatState
+        user: {
+            currentUser: string | null
+        }
+    }
+    rejectValue: string
+}
+export const sendChat = createAsyncThunk<
+    { message: ChatMessageItem; tempId: number },
+    string,
+    ChatThunkConfig>('chat/sendChat', async (mes: string, { getState, dispatch, rejectWithValue }) => {
+    const trimmed = mes.trim()
+    if (!trimmed) {
+        return rejectWithValue('Nội dung tin nhắn không được để trống')
+    }
+    const state = getState()
+    const target = state.chat.currentChatTarget
+    const currentUser = state.user.currentUser
+    if (!currentUser) {
+        return rejectWithValue('Chưa đăng nhập')
+    }
+    if (!target || !target.name?.trim()) {
+        return rejectWithValue('Chưa chọn cuộc trò chuyện')
+    }
+    const targetName = target.name.trim()
+    const isRoom = target.type === 1
+    const sendType: 'people' | 'room' = isRoom ? 'room' : 'people'
+    const sendTo = targetName
+    if (!isRoom && currentUser.toLowerCase() === sendTo.toLowerCase()) {
+        return rejectWithValue('Không thể gửi tin nhắn cho chính mình')
+    }
+    const tempId = -Date.now()
+    const nowFormatted = getNowFormatted()
+    const optimisticMessage: ChatMessageItem = {
+        id: tempId,
+        name: currentUser,
+        to: sendTo,
+        mes: trimmed,
+        createAt: nowFormatted,
+        type: target.type,
+    }
+    dispatch(chatSlice.actions.addOptimisticMessage(optimisticMessage))
+    try {
+        await ws.connect()
+        const payload: SendChatPayload = {
+            type: sendType,
+            to: sendTo,
+            mes: trimmed,
+        }
+        const res = await ws.request<Record<string, unknown>>(WsEvent.SEND_CHAT, payload)
+        const rawData = (res.data ?? {}) as Record<string, unknown>
+        const messageItem: ChatMessageItem = {
+            id: Number(rawData.id ?? Date.now()),
+            name: String(rawData.name ?? currentUser),
+            to: String(rawData.to ?? sendTo),
+            mes: String(rawData.mes ?? trimmed),
+            createAt: String(rawData.createAt ?? rawData.createTime ?? nowFormatted),
+            type: target.type,
+        }
+        return { message: messageItem, tempId }
+    } catch (e) {
+        dispatch(chatSlice.actions.removeOptimisticMessage(tempId))
+        return rejectWithValue(e instanceof Error ? e.message : 'Gửi tin nhắn thất bại')
+    }
+})
 interface ChatState {
     conversations: ConversationItem[]
     currentChatTarget: ChatTarget | null
@@ -184,6 +255,8 @@ interface ChatState {
     messagesError: string | null
     messagesPage: number
     hasMoreMessages: boolean
+    sendingStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
+    sendingError: string | null
 }
 const initialState: ChatState = {
     conversations: [],
@@ -196,6 +269,8 @@ const initialState: ChatState = {
     messagesError: null,
     messagesPage: 1,
     hasMoreMessages: true,
+    sendingStatus: 'idle',
+    sendingError: null,
 }
 export const chatSlice = createSlice({
     name: 'chat',
@@ -209,6 +284,8 @@ export const chatSlice = createSlice({
             state.messagesError = null
             state.messagesPage = 1
             state.hasMoreMessages = true
+            state.sendingStatus = 'idle'
+            state.sendingError = null
             if (action.payload?.name) {
                 const targetName = action.payload.name.trim()
                 const targetType = action.payload.type
@@ -231,6 +308,34 @@ export const chatSlice = createSlice({
             state.messagesError = null
             state.messagesPage = 1
             state.hasMoreMessages = true
+        },
+        addOptimisticMessage: (state, action: PayloadAction<ChatMessageItem>) => {
+            const target = state.currentChatTarget
+            if (!target) return
+            const msg = action.payload
+            const matches = target.type === msg.type && (target.type === 1 ? target.name === msg.to : target.name === msg.to || target.name === msg.name)
+            if (matches) {
+                state.messages.push(msg)
+            }
+        },
+        removeOptimisticMessage: (state, action: PayloadAction<number>) => {
+            state.messages = state.messages.filter((m) => m.id !== action.payload)
+        },
+        receiveChatMessage: (state, action: PayloadAction<ChatMessageItem>) => {
+            const incoming = action.payload
+            const target = state.currentChatTarget
+            if (!target) return
+            const matches = target.type === incoming.type && (target.type === 1 ? target.name === incoming.to : target.name === incoming.to || target.name === incoming.name)
+            if (!matches) return
+            const existingIndex = state.messages.findIndex((m) => (m.id > 0 && m.id === incoming.id) || (m.id < 0 && m.mes === incoming.mes && m.name === incoming.name),)
+            if (existingIndex !== -1) {
+                state.messages[existingIndex] = incoming
+            } else {
+                const isDuplicate = state.messages.some((m) => m.name === incoming.name && m.to === incoming.to && m.mes === incoming.mes && Math.abs(new Date(m.createAt).getTime() - new Date(incoming.createAt).getTime()) < 5000,)
+                if (!isDuplicate) {
+                    state.messages.push(incoming)
+                }
+            }
         },
     },
     extraReducers: (builder) => {
@@ -350,7 +455,39 @@ export const chatSlice = createSlice({
             .addCase(joinRoom.rejected, (state, action) => {
                 state.error = action.payload ?? 'Room not found'
             })
+            .addCase(sendChat.pending, (state) => {
+                state.sendingStatus = 'loading'
+                state.sendingError = null
+            })
+            .addCase(sendChat.fulfilled, (state, action) => {
+                state.sendingStatus = 'succeeded'
+                state.sendingError = null
+                const { message, tempId } = action.payload
+                const target = state.currentChatTarget
+                if (target) {
+                    const matches = target.type === message.type && (target.type === 1 ? target.name === message.to : target.name === message.to || target.name === message.name)
+                    if (matches) {
+                        const tempIndex = state.messages.findIndex((m) => m.id === tempId)
+                        if (tempIndex !== -1) {
+                            state.messages[tempIndex] = message
+                        } else {
+                            const exists = state.messages.some((m) => m.id === message.id)
+                            if (!exists) {
+                                state.messages.push(message)
+                            }
+                        }
+                    }
+                }
+                const convIndex = state.conversations.findIndex((c) => c.name.toLowerCase() === message.to.toLowerCase() && c.type === message.type,)
+                if (convIndex !== -1) {
+                    state.conversations[convIndex].actionTime = message.createAt
+                }
+            })
+            .addCase(sendChat.rejected, (state, action) => {
+                state.sendingStatus = 'failed'
+                state.sendingError = action.payload ?? 'Gửi tin nhắn thất bại'
+            })
     },
 })
-export const { setCurrentChatTarget, clearMessages } = chatSlice.actions
+export const {setCurrentChatTarget, clearMessages, addOptimisticMessage, removeOptimisticMessage, receiveChatMessage,} = chatSlice.actions
 export default chatSlice.reducer

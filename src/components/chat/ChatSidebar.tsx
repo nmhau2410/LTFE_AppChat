@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget } from '@/store/slices/chatSlice'
 import CreateRoomModal from './CreateRoomModal'
+import JoinRoomModal from './JoinRoomModal'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
 export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
@@ -50,6 +51,7 @@ export default function ChatSidebar({
     const [searchQuery, setSearchQuery] = useState('')
     const [currentFilter, setCurrentFilter] = useState<'all' | 'group' | 'direct'>('all')
     const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
+    const [isJoinRoomOpen, setIsJoinRoomOpen] = useState(false)
     const selectedTarget = currentChatTarget?.name ?? selectedName ?? selectedId
     const filteredConversations = conversations.filter((item) => {
         const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
@@ -73,9 +75,12 @@ export default function ChatSidebar({
                     <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100">
                         <i className="fa-solid fa-user-plus" aria-hidden="true" />
                     </button>
-                    <button type="button" onClick={() => setIsCreateRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100">
+                    <button type="button" onClick={() => setIsCreateRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Tạo phòng" aria-label="Tạo phòng">
                         <i className="fa-solid fa-user-group" aria-hidden="true" />
                         <span className="absolute [top:-2px] [right:-2px] [font-size:0.625rem] [font-weight:900]">+</span>
+                    </button>
+                    <button type="button" onClick={() => setIsJoinRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Tham gia phòng" aria-label="Tham gia phòng">
+                        <i className="fa-solid fa-right-to-bracket" aria-hidden="true" />
                     </button>
                 </div>
             </div>
@@ -132,6 +137,9 @@ export default function ChatSidebar({
             </div>
             {isCreateRoomOpen && (
                 <CreateRoomModal isOpen={isCreateRoomOpen} onClose={() => setIsCreateRoomOpen(false)} />
+            )}
+            {isJoinRoomOpen && (
+                <JoinRoomModal isOpen={isJoinRoomOpen} onClose={() => setIsJoinRoomOpen(false)} />
             )}
         </aside>
     )

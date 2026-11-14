@@ -1,8 +1,30 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
-import type { ConversationItem, ChatTarget } from '@/types/chat'
-
+import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,} from '@/types/chat'
+export function sortChatMessages(messages: ChatMessageItem[]): ChatMessageItem[] {
+    return [...messages].sort((a, b) => {
+        const timeA = new Date(a.createAt).getTime()
+        const timeB = new Date(b.createAt).getTime()
+        if (!Number.isNaN(timeA) && !Number.isNaN(timeB) && timeA !== timeB) {
+            return timeA - timeB
+        }
+        return a.id - b.id
+    })
+}
+export function mergeChatMessages(
+    existing: ChatMessageItem[],
+    incoming: ChatMessageItem[],
+): ChatMessageItem[] {
+    const map = new Map<number, ChatMessageItem>()
+    for (const msg of existing) {
+        map.set(msg.id, msg)
+    }
+    for (const msg of incoming) {
+        map.set(msg.id, msg)
+    }
+    return sortChatMessages(Array.from(map.values()))
+}
 export const getUserList = createAsyncThunk<
     ConversationItem[], void, { rejectValue: string }
 >('chat/getUserList', async (_, { rejectWithValue }) => {
@@ -12,6 +34,52 @@ export const getUserList = createAsyncThunk<
         return res.data ?? []
     } catch (e) {
         return rejectWithValue(e instanceof Error ? e.message : 'Không thể lấy danh sách hội thoại')
+    }
+})
+export const getRoomChatMes = createAsyncThunk<
+    {
+        name: string
+        user: RoomUser[]
+        chatMess: ChatMessageItem[]
+        page: number
+    },
+    GetRoomChatMesPayload,
+    { rejectValue: string }
+>('chat/getRoomChatMes', async ({ name, page = 1 }, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        const res = await ws.request<RoomChatMesResponseData>(WsEvent.GET_ROOM_CHAT_MES, {
+            name,
+            page,
+        })
+        const rawData = (res.data ?? {}) as Record<string, unknown>
+        const rawUsers = (rawData.user ?? rawData.userList ?? []) as Array<{ id: number; name: string }>
+        const rawMess = (rawData.chatMess ?? rawData.chatData ?? []) as Array<Record<string, unknown>>
+
+        const users: RoomUser[] = Array.isArray(rawUsers)
+            ? rawUsers.map((u) => ({ id: Number(u.id), name: String(u.name ?? '') }))
+            : []
+
+        const messages: ChatMessageItem[] = Array.isArray(rawMess)
+            ? rawMess.map((m, idx) => ({
+                id: Number(m.id ?? idx),
+                name: String(m.name ?? m.own ?? ''),
+                to: String(m.to ?? name),
+                mes: String(m.mes ?? m.message ?? ''),
+                createAt: String(m.createAt ?? m.createTime ?? ''),
+                type: 1 as const,
+            }))
+            : []
+        return {
+            name: String(rawData.name ?? name),
+            user: users,
+            chatMess: messages,
+            page,
+        }
+    } catch (e) {
+        return rejectWithValue(
+            e instanceof Error ? e.message : 'Room not found or You not in room',
+        )
     }
 })
 export const createRoom = createAsyncThunk<
@@ -66,12 +134,24 @@ interface ChatState {
     currentChatTarget: ChatTarget | null
     status: 'idle' | 'loading' | 'succeeded' | 'failed'
     error: string | null
+    messages: ChatMessageItem[]
+    roomUsers: RoomUser[]
+    messagesStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
+    messagesError: string | null
+    messagesPage: number
+    hasMoreMessages: boolean
 }
 const initialState: ChatState = {
     conversations: [],
     currentChatTarget: null,
     status: 'idle',
     error: null,
+    messages: [],
+    roomUsers: [],
+    messagesStatus: 'idle',
+    messagesError: null,
+    messagesPage: 1,
+    hasMoreMessages: true,
 }
 export const chatSlice = createSlice({
     name: 'chat',
@@ -79,6 +159,20 @@ export const chatSlice = createSlice({
     reducers: {
         setCurrentChatTarget: (state, action: PayloadAction<ChatTarget | null>) => {
             state.currentChatTarget = action.payload
+            state.messages = []
+            state.roomUsers = []
+            state.messagesStatus = 'idle'
+            state.messagesError = null
+            state.messagesPage = 1
+            state.hasMoreMessages = true
+        },
+        clearMessages: (state) => {
+            state.messages = []
+            state.roomUsers = []
+            state.messagesStatus = 'idle'
+            state.messagesError = null
+            state.messagesPage = 1
+            state.hasMoreMessages = true
         },
     },
     extraReducers: (builder) => {
@@ -90,10 +184,44 @@ export const chatSlice = createSlice({
             .addCase(getUserList.fulfilled, (state, action) => {
                 state.status = 'succeeded'
                 state.conversations = action.payload
+                if (!state.currentChatTarget && action.payload.length > 0) {
+                    const firstValid = action.payload.find((c) => c.name && c.name.trim().length > 0) ?? action.payload[0]
+                    if (firstValid && firstValid.name?.trim()) {
+                        state.currentChatTarget = {
+                            name: firstValid.name,
+                            type: firstValid.type,
+                        }
+                    }
+                }
             })
             .addCase(getUserList.rejected, (state, action) => {
                 state.status = 'failed'
                 state.error = action.payload ?? 'Có lỗi xảy ra'
+            })
+            .addCase(getRoomChatMes.pending, (state) => {
+                state.messagesStatus = 'loading'
+                state.messagesError = null
+                state.messages = []
+                state.roomUsers = []
+            })
+            .addCase(getRoomChatMes.fulfilled, (state, action) => {
+                state.messagesStatus = 'succeeded'
+                state.messagesError = null
+                state.roomUsers = action.payload.user
+                const incoming = action.payload.chatMess
+                if (action.payload.page === 1) {
+                    state.messages = sortChatMessages(incoming)
+                } else {
+                    state.messages = mergeChatMessages(state.messages, incoming)
+                }
+                state.messagesPage = action.payload.page
+                state.hasMoreMessages = incoming.length >= 50
+            })
+            .addCase(getRoomChatMes.rejected, (state, action) => {
+                state.messagesStatus = 'failed'
+                state.messagesError = action.payload ?? 'Room not found or You not in room'
+                state.messages = []
+                state.roomUsers = []
             })
             .addCase(createRoom.fulfilled, (state, action) => {
                 const newRoom: ConversationItem = {
@@ -103,7 +231,13 @@ export const chatSlice = createSlice({
                     newRoom,
                     ...state.conversations.filter((c) => c.name !== action.payload.name),]
                 state.currentChatTarget = {
-                    name: action.payload.name, type: 1,}})
+                    name: action.payload.name, type: 1,}
+                state.messages = []
+                state.roomUsers = []
+                state.messagesStatus = 'idle'
+                state.messagesError = null
+                state.messagesPage = 1
+                state.hasMoreMessages = true})
             .addCase(createRoom.rejected, (state, action) => {
                 state.error = action.payload ?? 'Room Exist or Error'
             })
@@ -123,11 +257,17 @@ export const chatSlice = createSlice({
                     name: targetName,
                     type: 1,}
                 state.error = null
+                state.messages = []
+                state.roomUsers = []
+                state.messagesStatus = 'idle'
+                state.messagesError = null
+                state.messagesPage = 1
+                state.hasMoreMessages = true
             })
             .addCase(joinRoom.rejected, (state, action) => {
                 state.error = action.payload ?? 'Room not found'
             })
     },
 })
-export const { setCurrentChatTarget } = chatSlice.actions
+export const { setCurrentChatTarget, clearMessages } = chatSlice.actions
 export default chatSlice.reducer

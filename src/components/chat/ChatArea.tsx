@@ -1,28 +1,12 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
 import {useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getRoomChatMes, joinRoom } from '@/store/slices/chatSlice'
+import { getRoomChatMes,  getPeopleChatMes,joinRoom } from '@/store/slices/chatSlice'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
     conversationName?: string
     isGroup?: boolean
 }
-const directInitialMessages = [
-    {
-        id: '1',
-        name: 'Nguyễn Minh',
-        mes: 'Hôm nay bạn có đi học không?',
-        createAt: '10:42',
-    },
-    {
-        id: '2',
-        name: 'user',
-        mes: 'Có nhé, mình đang tới cổng trường rồi!',
-        createAt: '10:43',
-    },
-]
-
-
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
     { bg: 'dbeafe', color: '2563eb' },
@@ -79,8 +63,12 @@ export default function ChatArea({
     const messagesEndRef = useRef<HTMLDivElement>(null)
     useEffect(() => {
         const trimmed = activeName?.trim()
-        if (isGroupChat && trimmed) {
+        if (trimmed) {
+        if (isGroupChat) {
             dispatch(getRoomChatMes({ name: trimmed, page: 1 }))
+        } else {
+            dispatch(getPeopleChatMes({ name: trimmed, page: 1 }))
+        }
         }
     }, [dispatch, isGroupChat, activeName])
     const scrollToBottom = () => {
@@ -91,10 +79,14 @@ export default function ChatArea({
     }, [roomMessages.length])
     const handleLoadMore = async () => {
         const trimmed = activeName?.trim()
-        if (loadingMore || !hasMoreMessages || !isGroupChat || !trimmed) return
+        if (loadingMore || !hasMoreMessages || !trimmed) return
         setLoadingMore(true)
         try {
+            if (isGroupChat) {
             await dispatch(getRoomChatMes({ name: trimmed, page: messagesPage + 1 })).unwrap()
+            } else {
+                await dispatch(getPeopleChatMes({ name: trimmed, page: messagesPage + 1 })).unwrap()
+            }
         } finally {
             setLoadingMore(false)
         }
@@ -163,7 +155,7 @@ export default function ChatArea({
                     <button type="button" className="text-blue-600 [font-size:0.8125rem] font-medium bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0 ml-3 hover:[text-decoration:underline]">Mở danh sách (3)</button>
                 </div>
             )}
-            {isGroupChat && messagesError && !isNotInRoom && (
+            {messagesError && !isNotInRoom && (
                 <div className="mx-4 mt-3 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-center justify-between shrink-0">
                     <span className="flex items-center gap-2">
                         <i className="fa-solid fa-circle-exclamation text-red-500" aria-hidden="true" />
@@ -173,7 +165,13 @@ export default function ChatArea({
                         type="button"
                         onClick={() => {
                             const trimmed = activeName?.trim()
-                            if (trimmed) dispatch(getRoomChatMes({ name: trimmed, page: 1 }))
+                            if (trimmed) {
+                                if (isGroupChat) {
+                                    dispatch(getRoomChatMes({ name: trimmed, page: 1 }))
+                                } else {
+                                    dispatch(getPeopleChatMes({ name: trimmed, page: 1 }))
+                                }
+                            }
                         }}
                         className="text-xs bg-red-600 text-white px-2.5 py-1 rounded hover:bg-red-700 cursor-pointer border-0"
                     >
@@ -206,7 +204,7 @@ export default function ChatArea({
                     </div>
                 ) : (
                     <>
-                        {isGroupChat && hasMoreMessages && roomMessages.length > 0 && (
+                        {hasMoreMessages && roomMessages.length > 0 && (
                             <div className="flex justify-center my-1 shrink-0">
                                 <button
                                     type="button"
@@ -229,21 +227,23 @@ export default function ChatArea({
                             </div>
                         )}
 
-                        {isGroupChat && messagesStatus === 'loading' && roomMessages.length === 0 && (
+                        { messagesStatus === 'loading' && roomMessages.length === 0 && (
                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
                                 <i className="fa-solid fa-spinner fa-spin text-2xl text-blue-600" aria-hidden="true" />
                                 <span className="text-sm">Đang tải lịch sử tin nhắn...</span>
                             </div>
                         )}
 
-                        {isGroupChat && messagesStatus !== 'loading' && roomMessages.length === 0 && !messagesError && (
+                        {messagesStatus !== 'loading' && roomMessages.length === 0 && !messagesError && (
                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
                                 <i className="fa-regular fa-comments text-3xl text-slate-300" aria-hidden="true" />
-                                <span className="text-sm">Chưa có tin nhắn nào trong phòng này</span>
+                                <span className="text-sm">{isGroupChat
+                                    ? 'Chưa có tin nhắn nào trong phòng này'
+                                    : 'Chưa có tin nhắn nào giữa hai bạn'}</span>
                             </div>
                         )}
 
-                        {isGroupChat && roomMessages.map((msg) => {
+                        {roomMessages.map((msg) => {
                             const isSelf = currentUser ? msg.name === currentUser : false
                             const palette = getAvatarPalette(msg.name)
                             const initial = getInitial(msg.name)
@@ -289,46 +289,6 @@ export default function ChatArea({
                                 </div>
                             )
                         })}
-
-                        {!isGroupChat && (
-                            <>
-                                <div className="flex justify-center mb-3">
-                                    <div className="[padding:0.3rem_0.875rem] bg-white [border:1px_solid_var(--palette-f1f5f9)] rounded-full text-slate-500 text-xs font-medium [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.04)]">Hôm nay, 10:40</div>
-                                </div>
-                                {directInitialMessages.map((msg) => {
-                                    const isSelf = msg.name === 'user'
-                                    return (
-                                        <div
-                                            key={msg.id}
-                                            className={`chat-message-row flex items-start gap-3 [max-width:70%] ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
-                                            }`}
-                                        >
-                                            <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
-                                                {!isSelf && (
-                                                    <div className="flex items-center gap-2 mb-1">
-                                                        <span className="text-xs font-bold text-slate-900">{msg.name}</span>
-                                                        <span className="[font-size:0.6875rem] text-slate-400">{msg.createAt}</span>
-                                                    </div>
-                                                )}
-                                                <div
-                                                    className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] ${isSelf
-                                                        ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
-                                                        : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
-                                                    }`}
-                                                >
-                                                    {msg.mes}
-                                                </div>
-                                                {isSelf && (
-                                                    <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">
-                                                        {msg.createAt}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
-                                    )
-                                })}
-                            </>
-                        )}
                     </>
                 )}
                 <div ref={messagesEndRef} />

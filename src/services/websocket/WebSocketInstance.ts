@@ -1,4 +1,4 @@
-import type { WsEventName, WsResponse } from '@/types/websocket'
+import { WsEvent, type WsEventName, type WsResponse } from '@/types/websocket'
 type Listener = (res: WsResponse) => void
 
 class WebSocketInstance {
@@ -6,6 +6,7 @@ class WebSocketInstance {
     private connecting: Promise<void> | null = null
     private listeners = new Map<string, Set<Listener>>()
     private intentionalClosures = new WeakSet<WebSocket>()
+    private chatListener: Listener | null = null
     onClose: (() => void) | null = null
     connect(): Promise<void> {
         if (this.socket?.readyState === WebSocket.OPEN) return Promise.resolve()
@@ -60,7 +61,32 @@ class WebSocketInstance {
         this.listeners.get(event)!.add(fn)
         return () => this.listeners.get(event)?.delete(fn)
     }
-
+    unsubscribe(event: WsEventName, fn: Listener) {
+        this.listeners.get(event)?.delete(fn)
+    }
+    clearListeners(event?: WsEventName) {
+        if (event) {
+            this.listeners.delete(event)
+        } else {
+            this.listeners.clear()
+        }
+    }
+    setChatListener(fn: Listener | null) {
+        if (this.chatListener) {
+            this.unsubscribe(WsEvent.SEND_CHAT, this.chatListener)
+            this.chatListener = null
+        }
+        if (fn) {
+            this.chatListener = fn
+            this.subscribe(WsEvent.SEND_CHAT, fn)
+        }
+        return () => {
+            if (fn && this.chatListener === fn) {
+                this.unsubscribe(WsEvent.SEND_CHAT, fn)
+                this.chatListener = null
+            }
+        }
+    }
     send(event: WsEventName, data?: unknown) {
         if (this.socket?.readyState !== WebSocket.OPEN) throw new Error('Chưa kết nối tới server')
         this.socket.send(JSON.stringify({ action: 'onchat', data: { event, data } }))}
@@ -98,6 +124,7 @@ class WebSocketInstance {
     }
 
     disconnect() {
+        this.setChatListener(null)
         const socket = this.socket
         this.socket = null
         this.connecting = null

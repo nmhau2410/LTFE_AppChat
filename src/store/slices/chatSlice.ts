@@ -2,9 +2,18 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
+import { loadSession } from '@/utils/session'
 function getNowFormatted(): string {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+}
+export function isWithinTimeWindow(timeAStr: string, timeBStr: string, windowMs = 10000): boolean {
+    const timeA = new Date(timeAStr).getTime()
+    const timeB = new Date(timeBStr).getTime()
+    if (!Number.isNaN(timeA) && !Number.isNaN(timeB)) {
+        return Math.abs(timeA - timeB) < windowMs
+    }
+    return timeAStr === timeBStr
 }
 export function sortChatMessages(messages: ChatMessageItem[]): ChatMessageItem[] {
     return [...messages].sort((a, b) => {
@@ -322,21 +331,34 @@ export const chatSlice = createSlice({
         removeOptimisticMessage: (state, action: PayloadAction<number>) => {
             state.messages = state.messages.filter((m) => m.id !== action.payload)
         },
-        receiveChatMessage: (state, action: PayloadAction<ChatMessageItem>) => {
-            const incoming = action.payload
-            const target = state.currentChatTarget
-            if (!target) return
-            if (target.type !== incoming.type) return
-            const matches = target.type === 1 ? target.name.toLowerCase() === incoming.to.toLowerCase() : target.name.toLowerCase() === incoming.to.toLowerCase() || target.name.toLowerCase() === incoming.name.toLowerCase()
-            if (!matches) return
-            const existingIndex = state.messages.findIndex((m) => (m.id > 0 && m.id === incoming.id) || (m.id < 0 && m.mes === incoming.mes && m.name.toLowerCase() === incoming.name.toLowerCase()),)
-            if (existingIndex !== -1) {
-                state.messages[existingIndex] = incoming
+        receiveChatMessage: (state, action: PayloadAction<ChatMessageItem | { message: ChatMessageItem; currentUser?: string | null }>,) => {
+            const incoming = 'message' in action.payload ? action.payload.message : action.payload
+            const currentLoggedInUser = 'currentUser' in action.payload && action.payload.currentUser ? action.payload.currentUser : loadSession()?.user ?? null
+            const isSelf = Boolean(currentLoggedInUser && incoming.name.trim().toLowerCase() === currentLoggedInUser.trim().toLowerCase(),)
+            let targetConversationName = ''
+            if (incoming.type === 1) {
+                targetConversationName = incoming.to.trim()
             } else {
-                const isDuplicate = state.messages.some((m) => m.name.toLowerCase() === incoming.name.toLowerCase() && m.to.toLowerCase() === incoming.to.toLowerCase() && m.mes === incoming.mes && Math.abs(new Date(m.createAt).getTime() - new Date(incoming.createAt).getTime()) < 5000,)
-                if (!isDuplicate) {
-                    state.messages.push(incoming)
+                targetConversationName = isSelf ? incoming.to.trim() : incoming.name.trim()
+            }
+            const target = state.currentChatTarget
+            if (!target || target.type !== incoming.type || target.name.trim().toLowerCase() !== targetConversationName.toLowerCase()) {
+                return
+            }
+            const existingOptIndex = state.messages.findIndex((m) => (m.id > 0 && incoming.id > 0 && m.id === incoming.id) || (m.id < 0 && m.name.trim().toLowerCase() === incoming.name.trim().toLowerCase() && m.mes === incoming.mes),)
+            if (existingOptIndex !== -1) {
+                state.messages[existingOptIndex] = incoming
+                return
+            }
+            const isDuplicate = state.messages.some((m) => {
+                if (incoming.id > 0 && m.id === incoming.id) return true
+                if (m.name.trim().toLowerCase() === incoming.name.trim().toLowerCase() && m.to.trim().toLowerCase() === incoming.to.trim().toLowerCase() && m.mes === incoming.mes) {
+                    return isWithinTimeWindow(m.createAt, incoming.createAt)
                 }
+                return false
+            })
+            if (!isDuplicate) {
+                state.messages.push(incoming)
             }
         },
     },
@@ -467,13 +489,13 @@ export const chatSlice = createSlice({
                 const { message, tempId } = action.payload
                 const target = state.currentChatTarget
                 if (target && target.type === message.type) {
-                    const matches = target.type === 1 ? target.name.toLowerCase() === message.to.toLowerCase() : target.name.toLowerCase() === message.to.toLowerCase() || target.name.toLowerCase() === message.name.toLowerCase()
+                    const matches = target.type === 1 ? target.name.trim().toLowerCase() === message.to.trim().toLowerCase() : target.name.trim().toLowerCase() === message.to.trim().toLowerCase() || target.name.trim().toLowerCase() === message.name.trim().toLowerCase()
                     if (matches) {
                         const tempIndex = state.messages.findIndex((m) => m.id === tempId)
                         if (tempIndex !== -1) {
                             state.messages[tempIndex] = message
                         } else {
-                            const exists = state.messages.some((m) => m.id === message.id)
+                            const exists = state.messages.some((m) => (message.id > 0 && m.id === message.id) || (m.name.trim().toLowerCase() === message.name.trim().toLowerCase() && m.to.trim().toLowerCase() === message.to.trim().toLowerCase() && m.mes === message.mes && isWithinTimeWindow(m.createAt, message.createAt)),)
                             if (!exists) {
                                 state.messages.push(message)
                             }
@@ -496,22 +518,26 @@ export const chatSlice = createSlice({
     },
 })
 export const initChatWebSocketListener = (dispatch: (action: unknown) => void) => {
-    return ws.subscribe(WsEvent.SEND_CHAT, (res) => {
-        if (res.status === 'success' && res.data) {
-            const raw = res.data as Record<string, unknown>
-            if (raw.mes || raw.message) {
-                const isRoom = raw.type === 'room' || raw.type === 1
-                const messageItem: ChatMessageItem = {
-                    id: Number(raw.id ?? Date.now()),
-                    name: String(raw.name ?? raw.sender ?? raw.own ?? ''),
-                    to: String(raw.to ?? ''),
-                    mes: String(raw.mes ?? raw.message ?? ''),
-                    createAt: String(raw.createAt ?? raw.createTime ?? getNowFormatted()),
-                    type: isRoom ? 1 : 0,
-                }
-                dispatch(receiveChatMessage(messageItem))
-            }
+    return ws.setChatListener((res) => {
+        if (res.status !== 'success' || res.event !== WsEvent.SEND_CHAT || !res.data) {
+            return
         }
+        const raw = res.data as Record<string, unknown>
+        if (!raw || typeof raw !== 'object') return
+        const mes = String(raw.mes ?? raw.message ?? '').trim()
+        if (!mes) return
+        const isRoom = raw.type === 'room' || raw.type === 1 || raw.type === '1'
+        const messageItem: ChatMessageItem = {
+            id: Number(raw.id ?? Date.now()),
+            name: String(raw.name ?? raw.sender ?? raw.own ?? '').trim(),
+            to: String(raw.to ?? '').trim(),
+            mes,
+            createAt: String(raw.createAt ?? raw.createTime ?? getNowFormatted()),
+            type: isRoom ? 1 : 0,
+        }
+        const session = loadSession()
+        const currentUser = session?.user ?? null
+        dispatch(receiveChatMessage({ message: messageItem, currentUser }))
     })
 }
 export const {setCurrentChatTarget, clearMessages, addOptimisticMessage, removeOptimisticMessage, receiveChatMessage,} = chatSlice.actions

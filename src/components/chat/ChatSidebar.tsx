@@ -155,7 +155,7 @@ export default function ChatSidebar({
                                 const initial = getInitial(displayName)
                                 return (
                                     <button
-                                        key={item.name}
+                                        key={`${item.type}-${item.name}`}
                                         type="button"
                                         onClick={() => {
                                             dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
@@ -203,7 +203,7 @@ export default function ChatSidebar({
                                                 </span>
                                             </div>
                                             <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
-                                                {item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng'}
+                                                {item.lastMessage || (item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng')}
                                             </span>
                                         </div>
                                     </button>

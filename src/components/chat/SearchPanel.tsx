@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { checkUserExist } from '@/store/slices/userSlice'
+import { checkUserExist, checkMultipleUsersOnline } from '@/store/slices/userSlice'
 import type { ConversationItem } from '@/types/chat'
 
 interface SearchPanelProps {
@@ -22,6 +22,7 @@ export default function SearchPanel({
 }: SearchPanelProps) {
     const dispatch = useAppDispatch()
     const currentUser = useAppSelector((state) => state.user.currentUser)
+    const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
 
     const [isCheckingUser, setIsCheckingUser] = useState(false)
     const [userCheckResult, setUserCheckResult] = useState<{ user: string; exists: boolean } | null>(null)
@@ -64,21 +65,30 @@ export default function SearchPanel({
         }
     }, [searchQuery, currentUser, dispatch])
 
-    const matchingDirect = conversations.filter(
-        (c) => c.type === 0 && c.name.toLowerCase().includes(trimmedQuery)
-    )
+    const allDirect: ConversationItem[] = useMemo(() => {
+        const matchingDirect = conversations.filter(
+            (c) => c.type === 0 && c.name.toLowerCase().includes(trimmedQuery)
+        )
+        const result = [...matchingDirect]
+        if (
+            userCheckResult?.exists &&
+            !result.some((c) => c.name.toLowerCase() === userCheckResult.user.toLowerCase())
+        ) {
+            result.push({
+                name: userCheckResult.user,
+                type: 0,
+                actionTime: '',
+            })
+        }
+        return result
+    }, [conversations, trimmedQuery, userCheckResult])
 
-    const allDirect: ConversationItem[] = [...matchingDirect]
-    if (
-        userCheckResult?.exists &&
-        !allDirect.some((c) => c.name.toLowerCase() === userCheckResult.user.toLowerCase())
-    ) {
-        allDirect.push({
-            name: userCheckResult.user,
-            type: 0,
-            actionTime: '',
-        })
-    }
+    useEffect(() => {
+        const directUsers = allDirect.map((c) => c.name.trim()).filter(Boolean)
+        if (directUsers.length > 0) {
+            dispatch(checkMultipleUsersOnline(directUsers))
+        }
+    }, [allDirect, dispatch])
 
     const matchingGroups = conversations.filter(
         (c) => c.type === 1 && c.name.toLowerCase().includes(trimmedQuery)
@@ -131,6 +141,7 @@ export default function SearchPanel({
                                 {allDirect.map((item) => {
                                     const palette = getAvatarPalette(item.name)
                                     const initial = getInitial(item.name)
+                                    const isOnline = Boolean(userOnlineMap[item.name.trim()])
                                     return (
                                         <button
                                             key={item.name}
@@ -138,26 +149,40 @@ export default function SearchPanel({
                                             onClick={() => onSelectConversation(item)}
                                             className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left border-0 bg-transparent cursor-pointer transition"
                                         >
-                                            <div
-                                                className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
-                                                style={{
-                                                    backgroundColor: `var(--palette-${palette.bg})`,
-                                                    color: `var(--palette-${palette.color})`,
-                                                }}
-                                            >
-                                                {initial}
+                                            <div className="relative shrink-0">
+                                                <div
+                                                    className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
+                                                    style={{
+                                                        backgroundColor: `var(--palette-${palette.bg})`,
+                                                        color: `var(--palette-${palette.color})`,
+                                                    }}
+                                                >
+                                                    {initial}
+                                                </div>
+                                                <span
+                                                    className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm"
+                                                    title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                                                >
+                                                    <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                                                </span>
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between">
-                                                    <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                                                        {item.name}
-                                                    </span>
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <span
+                                                            className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
+                                                            title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                                                        />
+                                                        <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                                            {item.name}
+                                                        </span>
+                                                    </div>
                                                     <span className="text-[10px] text-slate-400">
                                                         {item.actionTime ? formatActionTime(item.actionTime) : ''}
                                                     </span>
                                                 </div>
                                                 <span className="text-xs text-slate-400 truncate block">
-                                                    Tin nhắn riêng
+                                                    {isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                                 </span>
                                             </div>
                                         </button>
@@ -186,20 +211,31 @@ export default function SearchPanel({
                                             onClick={() => onSelectConversation(item)}
                                             className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left border-0 bg-transparent cursor-pointer transition"
                                         >
-                                            <div
-                                                className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
-                                                style={{
-                                                    backgroundColor: `var(--palette-${palette.bg})`,
-                                                    color: `var(--palette-${palette.color})`,
-                                                }}
-                                            >
-                                                {initial}
+                                            <div className="relative shrink-0">
+                                                <div
+                                                    className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
+                                                    style={{
+                                                        backgroundColor: `var(--palette-${palette.bg})`,
+                                                        color: `var(--palette-${palette.color})`,
+                                                    }}
+                                                >
+                                                    {initial}
+                                                </div>
+                                                <span
+                                                    className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm"
+                                                    title="Nhóm"
+                                                >
+                                                    <i className="fa-solid fa-user-group text-[8px] text-blue-600" aria-hidden="true" />
+                                                </span>
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between">
-                                                    <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                                                        {displayName}
-                                                    </span>
+                                                    <div className="flex items-center gap-1.5 min-w-0">
+                                                        <i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />
+                                                        <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                                            {displayName}
+                                                        </span>
+                                                    </div>
                                                     <span className="text-[10px] text-slate-400">
                                                         {formatActionTime(item.actionTime)}
                                                     </span>

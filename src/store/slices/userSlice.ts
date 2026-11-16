@@ -82,16 +82,14 @@ export const checkMultipleUsersOnline = createAsyncThunk<
     }
 
     const results: Record<string, boolean> = {}
-    await Promise.all(
-        toCheck.map(async (user) => {
-            try {
-                const isOnline = await dispatch(checkUserOnline(user)).unwrap()
-                results[user] = isOnline
-            } catch {
-                results[user] = false
-            }
-        }),
-    )
+    for (const user of toCheck) {
+        try {
+            const isOnline = await dispatch(checkUserOnline(user)).unwrap()
+            results[user] = isOnline
+        } catch {
+            results[user] = false
+        }
+    }
 
     return results
 })

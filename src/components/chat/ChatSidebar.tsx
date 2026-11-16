@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget } from '@/store/slices/chatSlice'
+import { checkMultipleUsersOnline } from '@/store/slices/userSlice'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
@@ -49,11 +50,22 @@ export default function ChatSidebar({
     const conversations = useAppSelector((state) => state.chat.conversations)
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const status = useAppSelector((state) => state.chat.status)
+    const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const [searchQuery, setSearchQuery] = useState('')
     const [isSearching, setIsSearching] = useState(false)
     const [currentFilter, setCurrentFilter] = useState<'all' | 'group' | 'direct'>('all')
     const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
     const [isJoinRoomOpen, setIsJoinRoomOpen] = useState(false)
+
+    useEffect(() => {
+        const directUsers = conversations
+            .filter((c) => c.type === 0 && c.name?.trim())
+            .map((c) => c.name.trim())
+        if (directUsers.length > 0) {
+            dispatch(checkMultipleUsersOnline(directUsers))
+        }
+    }, [conversations, dispatch])
+
     const selectedTarget = currentChatTarget?.name ?? selectedName ?? selectedId
     const filteredConversations = conversations.filter((item) => {
         const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
@@ -153,6 +165,7 @@ export default function ChatSidebar({
                                 const displayName = item.name?.trim() || '(Phòng chưa đặt tên)'
                                 const palette = getAvatarPalette(displayName)
                                 const initial = getInitial(displayName)
+                                const isOnline = item.type === 0 ? Boolean(userOnlineMap[item.name.trim()]) : false
                                 return (
                                     <button
                                         key={`${item.type}-${item.name}`}
@@ -175,16 +188,21 @@ export default function ChatSidebar({
                                             >
                                                 {initial}
                                             </div>
-                                            <span
-                                                className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]"
-                                                title={item.type === 1 ? 'Nhóm' : 'Cá nhân'}
-                                            >
-                                                {item.type === 1 ? (
+                                            {item.type === 1 ? (
+                                                <span
+                                                    className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]"
+                                                    title="Nhóm"
+                                                >
                                                     <i className="fa-solid fa-user-group text-blue-600" aria-hidden="true" />
-                                                ) : (
-                                                    <i className="fa-solid fa-user text-slate-500" aria-hidden="true" />
-                                                )}
-                                            </span>
+                                                </span>
+                                            ) : (
+                                                <span
+                                                    className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [box-shadow:0_0_0_2px_var(--palette-ffffff)]"
+                                                    title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                                                >
+                                                    <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="flex-1 min-w-0 flex flex-col [gap:0.15rem]">
                                             <div className="flex items-center justify-between">
@@ -192,7 +210,10 @@ export default function ChatSidebar({
                                                     {item.type === 1 ? (
                                                         <i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />
                                                     ) : (
-                                                        <i className="fa-solid fa-user text-slate-400 text-xs shrink-0" title="Cá nhân" aria-hidden="true" />
+                                                        <span
+                                                            className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                                                            title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                                                        />
                                                     )}
                                                     <span className="text-sm font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
                                                         {displayName}

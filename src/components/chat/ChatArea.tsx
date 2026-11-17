@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import rehypeRaw from 'rehype-raw'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
 import { checkUserOnline } from '@/store/slices/userSlice'
@@ -68,6 +69,7 @@ export default function ChatArea({
     const [inputValue, setInputValue] = useState('')
     const [isSending, setIsSending] = useState(false)
     const [loadingMore, setLoadingMore] = useState(false)
+    const [alignMode, setAlignMode] = useState<'left' | 'center' | 'right'>('left')
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -298,6 +300,40 @@ export default function ChatArea({
             textarea.setSelectionRange(start + 1, start + 1)
         }, 0)
     }
+    const applyAlignFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const currentLine = text.slice(lineStart, lineEnd)
+        const centerMatch = currentLine.match(/^<center>(.*?)<\/center>$/s)
+        const rightMatch = currentLine.match(/^<div align="right">(.*?)<\/div>$/s)
+        let newLine = ''
+        let nextMode: 'left' | 'center' | 'right' = 'center'
+        if (centerMatch) {
+            const inner = centerMatch[1]
+            newLine = `<div align="right">${inner}</div>`
+            nextMode = 'right'
+        } else if (rightMatch) {
+            const inner = rightMatch[1]
+            newLine = inner
+            nextMode = 'left'
+        } else {
+            newLine = `<center>${currentLine}</center>`
+            nextMode = 'center'
+        }
+        setAlignMode(nextMode)
+        const newValue = text.slice(0, lineStart) + newLine + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(lineStart, lineStart + newLine.length)
+        }, 0)
+    }
     const toggleFormat = (key: string) => {
         if (key === 'h') {
             applyHeadingFormat()
@@ -309,6 +345,10 @@ export default function ChatArea({
         }
         if (key === 'i') {
             applyItalicFormat()
+            return
+        }
+        if (key === 'align') {
+            applyAlignFormat()
             return
         }
         setActiveFormats((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -504,6 +544,7 @@ export default function ChatArea({
                                         >
                                             <ReactMarkdown
                                                 remarkPlugins={[remarkGfm]}
+                                                rehypePlugins={[rehypeRaw]}
                                                 components={{
                                                     h1: ({ children }) => <h1 className="text-2xl font-bold my-1.5 text-inherit">{children}</h1>,
                                                     h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
@@ -540,8 +581,15 @@ export default function ChatArea({
                             <button type="button" onClick={() => toggleFormat('b')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-weight:900] ${activeFormats['b'] ? 'active' : ''}`} title="In đậm (Bold)">B</button>
                             <button type="button" onClick={() => toggleFormat('i')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-style:italic] [font-family:Georgia,_'Times_New_Roman',_serif] font-semibold ${activeFormats['i'] ? 'active' : ''}`} title="In nghiêng (Italic)">I</button>
                             <button type="button" onClick={() => toggleFormat('u')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [text-decoration:underline] [text-underline-offset:2px] font-bold ${activeFormats['u'] ? 'active' : ''}`} title="Gạch chân (Underline)">U</button>
-                            <button type="button" onClick={() => toggleFormat('align')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['align'] ? 'active' : ''}`} title="Căn lề">
-                                <i className="fa-solid fa-align-left" aria-hidden="true" />
+                            <button
+                                type="button"
+                                onClick={() => toggleFormat('align')}
+                                className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 ${alignMode !== 'left' ? 'bg-blue-50 text-blue-600' : ''}`}
+                                title={`Căn lề (Hiện tại: ${
+                                alignMode === 'center' ? 'Giữa' : alignMode === 'right' ? 'Phải' : 'Trái'} - Bấm để chuyển tiếp)`}>
+                                {alignMode === 'center' && <i className="fa-solid fa-align-center" aria-hidden="true" />}
+                                {alignMode === 'right' && <i className="fa-solid fa-align-right" aria-hidden="true" />}
+                                {alignMode === 'left' && <i className="fa-solid fa-align-left" aria-hidden="true" />}
                             </button>
                             <button type="button" onClick={() => toggleFormat('link')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['link'] ? 'active' : ''}`} title="Chèn liên kết">
                                 <i className="fa-solid fa-link" aria-hidden="true" />

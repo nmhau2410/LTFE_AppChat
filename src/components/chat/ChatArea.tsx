@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
 import {useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getRoomChatMes,  getPeopleChatMes,joinRoom } from '@/store/slices/chatSlice'
+import {getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener,} from '@/store/slices/chatSlice'
+import toast from 'react-hot-toast'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
@@ -58,9 +59,17 @@ export default function ChatArea({
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const isNotInRoom = isGroupChat && messagesError === 'Room not found or You not in room'
     const [inputValue, setInputValue] = useState('')
+    const [isSending, setIsSending] = useState(false)
     const [loadingMore, setLoadingMore] = useState(false)
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
     const messagesEndRef = useRef<HTMLDivElement>(null)
+    const textareaRef = useRef<HTMLTextAreaElement>(null)
+    useEffect(() => {
+        const unsubscribe = initChatWebSocketListener(dispatch)
+        return () => {
+            unsubscribe()
+        }
+    }, [dispatch])
     useEffect(() => {
         const trimmed = activeName?.trim()
         if (trimmed) {
@@ -106,13 +115,32 @@ export default function ChatArea({
             setIsJoining(false)
         }
     }
-    const handleSendMessage = () => {
+    const handleSendMessage = async () => {
         const trimmed = inputValue.trim()
-        if (!trimmed) return
+        if (!trimmed || isSending) return
+        const messageToSend = inputValue
         setInputValue('')
+        setIsSending(true)
+        try {
+            await dispatch(sendChat(messageToSend)).unwrap()
+            textareaRef.current?.focus()
+        } catch (err) {
+            setInputValue(messageToSend)
+            const errorMsg = typeof err === 'string' ? err : 'Gửi tin nhắn thất bại'
+            toast.error(errorMsg)
+            textareaRef.current?.focus()
+        } finally {
+            setIsSending(false)
+        }
     }
-    const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+    const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (e.nativeEvent.isComposing || (e as unknown as { keyCode?: number }).keyCode === 229) {
+            return
+        }
+        if (e.key === 'Enter') {
+            if (e.shiftKey) {
+                return
+            }
             e.preventDefault()
             handleSendMessage()
         }
@@ -273,7 +301,7 @@ export default function ChatArea({
                                             </div>
                                         )}
                                         <div
-                                            className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] ${isSelf
+                                            className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] whitespace-pre-wrap ${isSelf
                                                 ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                 : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                             }`}
@@ -321,7 +349,7 @@ export default function ChatArea({
                         </div>
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem]">
                             <div className="flex-1 relative flex items-center min-w-0">
-                                <input type="text" value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder="Nhập tin nhắn..." className="w-full min-w-0 h-10 bg-slate-100 [border:1px_solid_transparent] rounded-full [padding:0_1rem] [font-size:0.84375rem] text-slate-800 outline-none [transition:all_0.15s_ease] focus:bg-white focus:border-blue-300 focus:[box-shadow:0_0_0_3px_rgba(37,_99,_235,_0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn" />
+                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder="Nhập tin nhắn..." rows={1} className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
                             </div>
                             <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
@@ -332,8 +360,8 @@ export default function ChatArea({
                             <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Biểu cảm" aria-label="Biểu cảm">
                                 <i className="fa-regular fa-face-smile" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={handleSendMessage} className="w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.04)] active:[transform:scale(0.96)] [&_i]:[transform:translate(-1px,_1px)]" title="Gửi tin nhắn" aria-label="Gửi tin nhắn">
-                                <i className="fa-solid fa-paper-plane" aria-hidden="true" />
+                            <button type="button" onClick={handleSendMessage} disabled={!inputValue.trim() || isSending} className="w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.04)] active:[transform:scale(0.96)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 [&_i]:[transform:translate(-1px,_1px)]" title="Gửi tin nhắn" aria-label="Gửi tin nhắn">
+                                <i className={`fa-solid ${isSending ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`} aria-hidden="true" />
                             </button>
                         </div>
                     </>

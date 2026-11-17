@@ -100,12 +100,12 @@ export const getUserList = createAsyncThunk<
         return rejectWithValue(e instanceof Error ? e.message : 'Không thể lấy danh sách hội thoại')
     }
 }, {
-        condition: (_, {getState}) => {
-            const {chat} = getState()
-            if (chat.status === 'loading') {
-                return false
-            }
+    condition: (_, {getState}) => {
+        const {chat} = getState()
+        if (chat.status === 'loading') {
+            return false
         }
+    }
 })
 export const getRoomChatMes = createAsyncThunk<
     {
@@ -225,7 +225,7 @@ export const createRoom = createAsyncThunk<
         }>(WsEvent.CREATE_ROOM, { name: roomName })
         const now = new Date()
         const actionTime = res.data?.createTime ??
-        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+            `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
         return {
             name: res.data?.name ?? roomName,
             actionTime,

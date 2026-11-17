@@ -184,9 +184,65 @@ export default function ChatArea({
             }
         }, 0)
     }
+    const applyBoldFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            if (selectedText.startsWith('**') && selectedText.endsWith('**') && selectedText.length >= 4) {
+                const unwrapped = selectedText.slice(2, -2)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)
+                }, 0)
+                return
+            }
+            if (start >= 2 && text.slice(start - 2, start) === '**' && text.slice(end, end + 2) === '**') {
+                const newValue = text.slice(0, start - 2) + selectedText + text.slice(end + 2)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 2, end - 2)
+                }, 0)
+                return
+            }
+            const wrapped = `**${selectedText}**`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)
+            }, 0)
+            return
+        }
+        if (start >= 2 && text.slice(start - 2, start) === '**' && text.slice(start, start + 2) === '**') {
+            const newValue = text.slice(0, start - 2) + text.slice(start + 2)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 2, start - 2)
+            }, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '****' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 2, start + 2)
+        }, 0)
+    }
     const toggleFormat = (key: string) => {
         if (key === 'h') {
             applyHeadingFormat()
+            return
+        }
+        if (key === 'b') {
+            applyBoldFormat()
             return
         }
         setActiveFormats((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -386,6 +442,7 @@ export default function ChatArea({
                                                     h1: ({ children }) => <h1 className="text-2xl font-bold my-1.5 text-inherit">{children}</h1>,
                                                     h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
                                                     h3: ({ children }) => <h3 className="text-lg font-bold my-1 text-inherit">{children}</h3>,
+                                                    strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>
                                             {msg.mes}

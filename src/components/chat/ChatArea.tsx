@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
 import { checkUserOnline } from '@/store/slices/userSlice'
@@ -151,7 +153,42 @@ export default function ChatArea({
             handleSendMessage()
         }
     }
+    const applyHeadingFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const selectedLines = text.slice(lineStart, lineEnd).split('\n')
+        const allHaveHeading = selectedLines.every((line) => line.startsWith('### '))
+        let newLines: string[]
+        if (allHaveHeading) {
+            newLines = selectedLines.map((line) => (line.startsWith('### ') ? line.slice(4) : line))
+        } else {
+            newLines = selectedLines.map((line) => (line.startsWith('### ') ? line : `### ${line}`))
+        }
+        const newText = newLines.join('\n')
+        const newValue = text.slice(0, lineStart) + newText + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            if (start === end) {
+                const diff = allHaveHeading ? -4 : 4
+                const newCursor = Math.max(lineStart, Math.min(start + diff, lineStart + newText.length))
+                textarea.setSelectionRange(newCursor, newCursor)
+            } else {
+                textarea.setSelectionRange(lineStart, lineStart + newText.length)
+            }
+        }, 0)
+    }
     const toggleFormat = (key: string) => {
+        if (key === 'h') {
+            applyHeadingFormat()
+            return
+        }
         setActiveFormats((prev) => ({ ...prev, [key]: !prev[key] }))
     }
     return (
@@ -338,12 +375,21 @@ export default function ChatArea({
                                             </div>
                                         )}
                                         <div
-                                            className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] whitespace-pre-wrap ${isSelf
+                                            className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                 ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                 : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                             }`}
                                         >
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                                components={{
+                                                    h1: ({ children }) => <h1 className="text-2xl font-bold my-1.5 text-inherit">{children}</h1>,
+                                                    h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
+                                                    h3: ({ children }) => <h3 className="text-lg font-bold my-1 text-inherit">{children}</h3>,
+                                                    p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
+                                                }}>
                                             {msg.mes}
+                                            </ReactMarkdown>
                                         </div>
                                         {isSelf && (
                                             <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">

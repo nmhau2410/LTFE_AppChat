@@ -209,6 +209,20 @@ export const chatSlice = createSlice({
             state.messagesError = null
             state.messagesPage = 1
             state.hasMoreMessages = true
+            if (action.payload?.name) {
+                const targetName = action.payload.name.trim()
+                const targetType = action.payload.type
+                const exists = state.conversations.some(
+                    (c) => c.name.toLowerCase() === targetName.toLowerCase() && c.type === targetType,
+                )
+                if (!exists) {
+                    state.conversations.unshift({
+                        name: targetName,
+                        type: targetType,
+                        actionTime: '',
+                    })
+                }
+            }
         },
         clearMessages: (state) => {
             state.messages = []

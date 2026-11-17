@@ -29,9 +29,13 @@ export interface GetPeopleChatMesPayload {
     page?: number
 }
 export interface RoomChatMesResponseData {
+    id?: number
     name: string
-    user: RoomUser[]
-    chatMess: ChatMessageItem[]
+    own?: string
+    user?: RoomUser[]
+    userList?: RoomUser[]
+    chatMess?: ChatMessageItem[]
+    chatData?: ChatMessageItem[]
 }
 export type UserOnlineMap = Record<string, boolean>
 

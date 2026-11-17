@@ -40,6 +40,7 @@ export default function GroupInfo({
 }: GroupInfoProps) {
     const dispatch = useAppDispatch()
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
+    const roomOwner = useAppSelector((state) => state.chat.roomOwner)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const messagesError = useAppSelector((state) => state.chat.messagesError)
@@ -60,13 +61,19 @@ export default function GroupInfo({
     }, [isNotInRoom, roomUsers, dispatch])
 
     const displayMembers: Member[] = !isNotInRoom && roomUsers.length > 0
-        ? roomUsers.map((u, index) => ({
-            id: String(u.id),
-            name: u.name,
-            role: (index === 0 ? 'Trưởng nhóm' : 'Thành viên') as 'Trưởng nhóm' | 'Thành viên',
-            avatar: '',
-            isYou: currentUser ? u.name === currentUser : false,
-        }))
+        ? [...roomUsers]
+            .map((u) => {
+                const isOwner = Boolean(
+                    roomOwner && u.name?.trim().toLowerCase() === roomOwner.trim().toLowerCase(),)
+                return {
+                    id: String(u.id),
+                    name: u.name,
+                    role: (isOwner ? 'Trưởng nhóm' : 'Thành viên') as 'Trưởng nhóm' | 'Thành viên',
+                    avatar: '',
+                    isYou: currentUser ? u.name?.trim().toLowerCase() === currentUser.trim().toLowerCase() : false,
+                }
+            })
+            .sort((a, b) => (a.role === 'Trưởng nhóm' ? -1 : b.role === 'Trưởng nhóm' ? 1 : 0))
         : []
     const displayMemberCount = !isNotInRoom && roomUsers.length > 0 ? roomUsers.length : 0
     const handleCopyLink = () => {

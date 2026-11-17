@@ -110,6 +110,7 @@ export const getUserList = createAsyncThunk<
 export const getRoomChatMes = createAsyncThunk<
     {
         name: string
+        own: string
         user: RoomUser[]
         chatMess: ChatMessageItem[]
         page: number
@@ -126,10 +127,11 @@ export const getRoomChatMes = createAsyncThunk<
         const rawData = (res.data ?? {}) as Record<string, unknown>
         const rawUsers = (rawData.user ?? rawData.userList ?? []) as Array<{ id: number; name: string }>
         const rawMess = (rawData.chatMess ?? rawData.chatData ?? []) as Array<Record<string, unknown>>
-
         const users: RoomUser[] = Array.isArray(rawUsers)
             ? rawUsers.map((u) => ({ id: Number(u.id), name: String(u.name ?? '') }))
             : []
+
+        const rawOwn = String(rawData.own ?? rawData.owner ?? (users.length > 0 ? users[0].name : ''))
 
         const messages: ChatMessageItem[] = Array.isArray(rawMess)
             ? rawMess.map((m, idx) => ({
@@ -143,6 +145,7 @@ export const getRoomChatMes = createAsyncThunk<
             : []
         return {
             name: String(rawData.name ?? name),
+            own: rawOwn,
             user: users,
             chatMess: messages,
             page,
@@ -198,7 +201,7 @@ export const getPeopleChatMes = createAsyncThunk<
     }
 })
 export const createRoom = createAsyncThunk<
-    { name: string; actionTime: string }, string,
+    { name: string; own?: string; actionTime: string }, string,
     { rejectValue: string }
 >('chat/createRoom', async (roomName: string, { rejectWithValue }) => {
     try {
@@ -217,6 +220,7 @@ export const createRoom = createAsyncThunk<
         `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
         return {
             name: res.data?.name ?? roomName,
+            own: res.data?.own ? String(res.data.own) : undefined,
             actionTime,
         }
     } catch (e) {
@@ -225,13 +229,17 @@ export const createRoom = createAsyncThunk<
     }
 })
 export const joinRoom = createAsyncThunk<
-    { name: string; actionTime: string },string,
-    { rejectValue: string } >('chat/joinRoom', async (roomName: string, { rejectWithValue }) => {
+    { name: string; own?: string; actionTime: string }, string,
+    { rejectValue: string }
+>('chat/joinRoom', async (roomName: string, { rejectWithValue }) => {
     try {
         await ws.connect()
         const res = await ws.request<{
+            id?: number
             name: string
+            own?: string
             user?: Array<{ id: number; name: string }>
+            userList?: Array<{ id: number; name: string }>
             chatMess?: unknown[]
             createTime?: string
         }>(WsEvent.JOIN_ROOM, { name: roomName })
@@ -240,6 +248,7 @@ export const joinRoom = createAsyncThunk<
             res.data?.createTime ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
         return {
             name: res.data?.name ?? roomName,
+            own: res.data?.own ? String(res.data.own) : undefined,
             actionTime,
         }
     } catch (e) {
@@ -319,6 +328,7 @@ interface ChatState {
     error: string | null
     messages: ChatMessageItem[]
     roomUsers: RoomUser[]
+    roomOwner: string | null
     messagesStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
     messagesError: string | null
     messagesPage: number
@@ -334,6 +344,7 @@ const initialState: ChatState = {
     error: null,
     messages: [],
     roomUsers: [],
+    roomOwner: null,
     messagesStatus: 'idle',
     messagesError: null,
     messagesPage: 1,
@@ -349,6 +360,7 @@ export const chatSlice = createSlice({
             state.currentChatTarget = action.payload
             state.messages = []
             state.roomUsers = []
+            state.roomOwner = null
             state.messagesStatus = 'idle'
             state.messagesError = null
             state.messagesPage = 1
@@ -373,6 +385,7 @@ export const chatSlice = createSlice({
         clearMessages: (state) => {
             state.messages = []
             state.roomUsers = []
+            state.roomOwner = null
             state.messagesStatus = 'idle'
             state.messagesError = null
             state.messagesPage = 1
@@ -462,11 +475,13 @@ export const chatSlice = createSlice({
                 state.messagesError = null
                 state.messages = []
                 state.roomUsers = []
+                state.roomOwner = null
             })
             .addCase(getRoomChatMes.fulfilled, (state, action) => {
                 state.messagesStatus = 'succeeded'
                 state.messagesError = null
                 state.roomUsers = action.payload.user
+                state.roomOwner = action.payload.own || null
                 const incoming = action.payload.chatMess
                 if (action.payload.page === 1) {
                     state.messages = sortChatMessages(incoming)
@@ -481,17 +496,20 @@ export const chatSlice = createSlice({
                 state.messagesError = action.payload ?? 'Room not found or You not in room'
                 state.messages = []
                 state.roomUsers = []
+                state.roomOwner = null
             })
             .addCase(getPeopleChatMes.pending, (state) => {
                 state.messagesStatus = 'loading'
                 state.messagesError = null
                 state.messages = []
                 state.roomUsers = []
+                state.roomOwner = null
             })
             .addCase(getPeopleChatMes.fulfilled, (state, action) => {
                 state.messagesStatus = 'succeeded'
                 state.messagesError = null
                 state.roomUsers = []
+                state.roomOwner = null
                 const incoming = action.payload.chatMess
                 if (action.payload.page === 1) {
                     state.messages = sortChatMessages(incoming)
@@ -506,6 +524,7 @@ export const chatSlice = createSlice({
                 state.messagesError = action.payload ?? 'Không thể tải tin nhắn trò chuyện'
                 state.messages = []
                 state.roomUsers = []
+                state.roomOwner = null
             })
             .addCase(createRoom.fulfilled, (state, action) => {
                 const newRoom: ConversationItem = {
@@ -516,6 +535,7 @@ export const chatSlice = createSlice({
                     ...state.conversations.filter((c) => c.name !== action.payload.name),]
                 state.currentChatTarget = {
                     name: action.payload.name, type: 1,}
+                state.roomOwner = action.payload.own || loadSession()?.user || null
                 state.messages = []
                 state.roomUsers = []
                 state.messagesStatus = 'idle'
@@ -540,6 +560,7 @@ export const chatSlice = createSlice({
                 state.currentChatTarget = {
                     name: targetName,
                     type: 1,}
+                state.roomOwner = action.payload.own || null
                 state.error = null
                 state.messages = []
                 state.roomUsers = []

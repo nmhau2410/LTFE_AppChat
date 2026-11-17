@@ -236,6 +236,68 @@ export default function ChatArea({
             textarea.setSelectionRange(start + 2, start + 2)
         }, 0)
     }
+    const applyItalicFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            const isWrappedSingle = selectedText.startsWith('*') && selectedText.endsWith('*') &&
+                !selectedText.startsWith('**') && !selectedText.endsWith('**') && selectedText.length >= 2
+            if (isWrappedSingle) {
+                const unwrapped = selectedText.slice(1, -1)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)
+                }, 0)
+                return
+            }
+            const hasOuterSingle = start >= 1 && end < text.length &&
+                text[start - 1] === '*' && text[end] === '*' &&
+                (start < 2 || text[start - 2] !== '*') &&
+                (end + 1 >= text.length || text[end + 1] !== '*')
+            if (hasOuterSingle) {
+                const newValue = text.slice(0, start - 1) + selectedText + text.slice(end + 1)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 1, end - 1)
+                }, 0)
+                return
+            }
+            const wrapped = `*${selectedText}*`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)
+            }, 0)
+            return
+        }
+        const isBetweenSingle = start >= 1 && start < text.length &&
+            text[start - 1] === '*' && text[start] === '*' &&
+            (start < 2 || text[start - 2] !== '*') &&
+            (start + 1 >= text.length || text[start + 1] !== '*')
+        if (isBetweenSingle) {
+            const newValue = text.slice(0, start - 1) + text.slice(start + 1)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 1, start - 1)
+            }, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '**' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 1, start + 1)
+        }, 0)
+    }
     const toggleFormat = (key: string) => {
         if (key === 'h') {
             applyHeadingFormat()
@@ -243,6 +305,10 @@ export default function ChatArea({
         }
         if (key === 'b') {
             applyBoldFormat()
+            return
+        }
+        if (key === 'i') {
+            applyItalicFormat()
             return
         }
         setActiveFormats((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -443,6 +509,7 @@ export default function ChatArea({
                                                     h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
                                                     h3: ({ children }) => <h3 className="text-lg font-bold my-1 text-inherit">{children}</h3>,
                                                     strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
+                                                    em: ({ children }) => <em className="italic text-inherit">{children}</em>,
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>
                                             {msg.mes}

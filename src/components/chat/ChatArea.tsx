@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
-import {useAppDispatch, useAppSelector } from '@/store/hooks'
-import {getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener,} from '@/store/slices/chatSlice'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
+import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
@@ -55,9 +56,13 @@ export default function ChatArea({
     const messagesPage = useAppSelector((state) => state.chat.messagesPage)
     const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
+    const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const activeName = currentChatTarget?.name ?? conversationName
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const isNotInRoom = isGroupChat && messagesError === 'Room not found or You not in room'
+    const isOnline = !isGroupChat && activeName ? Boolean(userOnlineMap[activeName.trim()]) : false
+    const headerPalette = getAvatarPalette(activeName)
+    const headerInitial = getInitial(activeName)
     const [inputValue, setInputValue] = useState('')
     const [isSending, setIsSending] = useState(false)
     const [loadingMore, setLoadingMore] = useState(false)
@@ -73,11 +78,12 @@ export default function ChatArea({
     useEffect(() => {
         const trimmed = activeName?.trim()
         if (trimmed) {
-        if (isGroupChat) {
-            dispatch(getRoomChatMes({ name: trimmed, page: 1 }))
-        } else {
-            dispatch(getPeopleChatMes({ name: trimmed, page: 1 }))
-        }
+            if (isGroupChat) {
+                dispatch(getRoomChatMes({ name: trimmed, page: 1 }))
+            } else {
+                dispatch(getPeopleChatMes({ name: trimmed, page: 1 }))
+                dispatch(checkUserOnline(trimmed))
+            }
         }
     }, [dispatch, isGroupChat, activeName])
     const scrollToBottom = () => {
@@ -151,8 +157,39 @@ export default function ChatArea({
     return (
         <section className="flex-1 flex flex-col h-screen bg-white min-w-0 relative select-none" aria-label="Khu vực trò chuyện">
             <header className="[height:4.25rem] [padding:0_1.25rem] flex items-center justify-between [border-bottom:1px_solid_var(--palette-e2e8f0)] bg-white shrink-0 [z-index:10]">
-                <div className="flex items-center gap-2 min-w-0 overflow-hidden">
-                    <span className="[font-size:1.0625rem] font-bold text-slate-900 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{activeName}</span>
+                <div className="flex items-center gap-3 min-w-0 overflow-hidden">
+                    {!isGroupChat && (
+                        <div className="relative shrink-0">
+                            <div
+                                className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm"
+                                style={{
+                                    backgroundColor: `var(--palette-${headerPalette.bg})`,
+                                    color: `var(--palette-${headerPalette.color})`,
+                                }}
+                            >
+                                {headerInitial}
+                            </div>
+                            <span
+                                className="absolute [bottom:0] [right:0] w-3 h-3 rounded-full bg-white flex items-center justify-center shadow-sm"
+                                title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                            >
+                                <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                            </span>
+                        </div>
+                    )}
+                    <div className="flex flex-col min-w-0">
+                        <span className="[font-size:1.0625rem] font-bold text-slate-900 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
+                            {activeName}
+                        </span>
+                        {!isGroupChat && (
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                <span className={`text-xs ${isOnline ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
+                                    {isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                                </span>
+                            </div>
+                        )}
+                    </div>
                 </div>
                 <div className="flex items-center [gap:0.2rem] shrink-0">
                     <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Gọi thoại" aria-label="Gọi thoại">                        <i className="fa-solid fa-phone" aria-hidden="true" />

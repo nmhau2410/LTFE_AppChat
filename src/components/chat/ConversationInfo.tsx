@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { useAppSelector } from '@/store/hooks'
+import { useState, useEffect } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { checkUserOnline } from '@/store/slices/userSlice'
 import GroupInfo from './GroupInfo'
 export { default as GroupInfo } from './GroupInfo'
 const AVATAR_PALETTES = [
@@ -27,16 +28,27 @@ export default function ConversationInfo({
     isGroup = true,
     name = 'Project Team',
 }: ConversationInfoProps) {
+    const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
+    const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const activeName = currentChatTarget?.name ?? name
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const [isMuted, setIsMuted] = useState(false)
     const [isPinned, setIsPinned] = useState(false)
+
+    useEffect(() => {
+        if (!isGroupChat && activeName) {
+            dispatch(checkUserOnline(activeName.trim()))
+        }
+    }, [isGroupChat, activeName, dispatch])
+
     if (isGroupChat) {
         return (
             <GroupInfo onClose={onClose} groupName={activeName}/>
         )
     }
+
+    const isOnline = Boolean(userOnlineMap[activeName.trim()])
     const palette = getAvatarPalette(activeName)
     const initial = activeName.trim().charAt(0).toUpperCase() || 'U'
     return (
@@ -61,10 +73,21 @@ export default function ConversationInfo({
                         >
                             {initial}
                         </div>
-                        <span className="absolute [bottom:2px] [right:2px] w-3.5 h-3.5 rounded-full bg-green-600 [box-shadow:0_0_0_2px_var(--palette-ffffff)]" title="Đang hoạt động" />
+                        <span
+                            className={`absolute [bottom:2px] [right:2px] w-3.5 h-3.5 rounded-full ${
+                                isOnline ? 'bg-emerald-500' : 'bg-slate-300'
+                            } [box-shadow:0_0_0_2px_var(--palette-ffffff)]`}
+                            title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                        />
                     </div>
-                    <div className="flex items-center gap-1.5 mb-5">
+                    <div className="flex flex-col items-center gap-1 mb-5">
                         <span className="text-base font-bold text-slate-900">{activeName}</span>
+                        <div className="flex items-center gap-1.5">
+                            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                            <span className={`text-xs ${isOnline ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
+                                {isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                            </span>
+                        </div>
                     </div>
                     <div className="flex items-center justify-around w-full mb-3">
                         <button type="button" onClick={() => setIsMuted(!isMuted)} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">

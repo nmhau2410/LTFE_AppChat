@@ -7,6 +7,7 @@ class WebSocketInstance {
     private listeners = new Map<string, Set<Listener>>()
     private intentionalClosures = new WeakSet<WebSocket>()
     private chatListener: Listener | null = null
+    private requestQueues = new Map<string, Promise<unknown>>()
     onClose: (() => void) | null = null
     connect(): Promise<void> {
         if (this.socket?.readyState === WebSocket.OPEN) return Promise.resolve()
@@ -92,6 +93,15 @@ class WebSocketInstance {
         this.socket.send(JSON.stringify({ action: 'onchat', data: { event, data } }))}
 
     request<T = unknown>(event: WsEventName, data?: unknown, timeout = 10000): Promise<WsResponse<T>> {
+        if (event === WsEvent.CHECK_USER_ONLINE) {
+            const prev = this.requestQueues.get(event) ?? Promise.resolve()
+            const current = prev.catch(() => {}).then(() => this.executeRequest<T>(event, data, timeout))
+            this.requestQueues.set(event, current)
+            return current
+        }
+        return this.executeRequest<T>(event, data, timeout)
+    }
+    private executeRequest<T = unknown>(event: WsEventName, data?: unknown, timeout = 10000): Promise<WsResponse<T>> {
         return new Promise((resolve, reject) => {
             let off = () => {}
             let offAuth = () => {}
@@ -125,6 +135,7 @@ class WebSocketInstance {
 
     disconnect() {
         this.setChatListener(null)
+        this.requestQueues.clear()
         const socket = this.socket
         this.socket = null
         this.connecting = null

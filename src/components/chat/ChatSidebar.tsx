@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { setCurrentChatTarget } from '@/store/slices/chatSlice'
+import { setCurrentChatTarget, getUserList } from '@/store/slices/chatSlice'
 import { checkMultipleUsersOnline } from '@/store/slices/userSlice'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
@@ -151,9 +151,15 @@ export default function ChatSidebar({
                         <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
                     </div>
                     <div className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
-                        {status === 'loading' && conversations.length === 0 ? (
-                            <div className="flex items-center justify-center p-8 text-sm text-slate-400">
-                                <i className="fa-solid fa-spinner fa-spin mr-2" aria-hidden="true" />
+                        {(status === 'loading' || status === 'idle') && conversations.length === 0 ? (
+                            <div className="flex items-center justify-center p-8 text-sm text-slate-400 gap-2">
+                                <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                                <span>Đang tải</span>
+                            </div>) : status === 'failed' && conversations.length === 0 ? (
+                            <div className="text-center p-8 text-sm text-slate-500 flex flex-col items-center gap-2.5">
+                                <i className="fa-solid fa-circle-exclamation text-amber-500 text-lg" aria-hidden="true" />
+                                <span>Không thể tải danh sách cuộc trò chuyện</span>
+                                <button type="button" onClick={() => dispatch(getUserList())} className="text-xs bg-blue-600 text-white px-3.5 py-1.5 rounded-full cursor-pointer border-0 hover:bg-blue-700 transition">Thử lại</button>
                             </div>
                         ) : filteredConversations.length === 0 ? (
                             <div className="text-center p-8 text-sm text-slate-400">

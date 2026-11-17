@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAppDispatch } from '@/store/hooks'
-import { joinRoom } from '@/store/slices/chatSlice'
+import { joinRoom, getRoomChatMes } from '@/store/slices/chatSlice'
 
 interface JoinRoomModalProps {
     isOpen: boolean
@@ -33,7 +33,8 @@ export default function JoinRoomModal({
         setError('')
         setIsLoading(true)
         try {
-            await dispatch(joinRoom(trimmedName)).unwrap()
+            const result = await dispatch(joinRoom(trimmedName)).unwrap()
+            dispatch(getRoomChatMes({ name: result.name || trimmedName, page: 1 }))
             onJoinRoom?.(trimmedName)
             handleClose()
         } catch (err) {

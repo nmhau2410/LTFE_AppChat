@@ -168,6 +168,7 @@ export const logoutUser = createAsyncThunk<boolean, void, UserThunkConfig>(
             // Still clear the local session if the server cannot be reached.
         } finally {
             clearSession()
+            try { localStorage.removeItem('yumechat_cached_conversations') } catch {}
             ws.disconnect()
         }
         return serverNotified

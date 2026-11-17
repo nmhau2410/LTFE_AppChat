@@ -15,6 +15,44 @@ export function isWithinTimeWindow(timeAStr: string, timeBStr: string, windowMs 
     }
     return timeAStr === timeBStr
 }
+export function parseDateSafe(timeStr?: string): number {
+    if (!timeStr) return 0
+    const parsed = new Date(timeStr.replace(' ', 'T')).getTime()
+    if (!Number.isNaN(parsed)) return parsed
+    const fallback = new Date(timeStr).getTime()
+    return Number.isNaN(fallback) ? 0 : fallback
+}
+export function sortConversations(conversations: ConversationItem[]): ConversationItem[] {
+    return [...conversations].sort((a, b) => {
+        const timeA = parseDateSafe(a.actionTime)
+        const timeB = parseDateSafe(b.actionTime)
+        if (timeA !== timeB) {
+            return timeB - timeA
+        }
+        return a.name.localeCompare(b.name)
+    })
+}
+const CACHED_CONVERSATIONS_KEY = 'yumechat_cached_conversations'
+export function loadCachedConversations(): ConversationItem[] {
+    try {
+        const raw = localStorage.getItem(CACHED_CONVERSATIONS_KEY)
+        if (raw) {
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed
+        }
+    } catch {}
+    return []
+}
+export function saveCachedConversations(conversations: ConversationItem[]): void {
+    try {
+        localStorage.setItem(CACHED_CONVERSATIONS_KEY, JSON.stringify(conversations))
+    } catch {}
+}
+export function clearCachedConversations(): void {
+    try {
+        localStorage.removeItem(CACHED_CONVERSATIONS_KEY)
+    } catch {}
+}
 export function updateConversationList(conversations: ConversationItem[], targetName: string, targetType: 0 | 1, lastMessage: string, actionTime: string,): ConversationItem[] {
     const trimmedTarget = targetName.trim()
     if (!trimmedTarget) return conversations
@@ -46,7 +84,7 @@ export function mergeChatMessages(
     return sortChatMessages(Array.from(map.values()))
 }
 export const getUserList = createAsyncThunk<
-    ConversationItem[], void, { rejectValue: string }
+    ConversationItem[], void, { rejectValue: string; state: { chat: ChatState } }
 >('chat/getUserList', async (_, { rejectWithValue }) => {
     try {
         await ws.connect()
@@ -61,6 +99,13 @@ export const getUserList = createAsyncThunk<
     } catch (e) {
         return rejectWithValue(e instanceof Error ? e.message : 'Không thể lấy danh sách hội thoại')
     }
+}, {
+        condition: (_, {getState}) => {
+            const {chat} = getState()
+            if (chat.status === 'loading') {
+                return false
+            }
+        }
 })
 export const getRoomChatMes = createAsyncThunk<
     {
@@ -252,14 +297,13 @@ export const sendChat = createAsyncThunk<
             to: sendTo,
             mes: trimmed,
         }
-        const res = await ws.request<Record<string, unknown>>(WsEvent.SEND_CHAT, payload)
-        const rawData = (res.data ?? {}) as Record<string, unknown>
+        ws.send(WsEvent.SEND_CHAT, payload)
         const messageItem: ChatMessageItem = {
-            id: Number(rawData.id ?? Date.now()),
-            name: String(rawData.name ?? currentUser),
-            to: String(rawData.to ?? sendTo),
-            mes: String(rawData.mes ?? trimmed),
-            createAt: String(rawData.createAt ?? rawData.createTime ?? nowFormatted),
+            id: Date.now(),
+            name: currentUser,
+            to: sendTo,
+            mes: trimmed,
+            createAt: nowFormatted,
             type: target.type,
         }
         return { message: messageItem, tempId }
@@ -282,10 +326,11 @@ interface ChatState {
     sendingStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
     sendingError: string | null
 }
+const cachedConversations = loadCachedConversations()
 const initialState: ChatState = {
-    conversations: [],
-    currentChatTarget: null,
-    status: 'idle',
+    conversations: cachedConversations,
+    currentChatTarget: cachedConversations.length > 0 ? { name: cachedConversations[0].name, type: cachedConversations[0].type } : null,
+    status: cachedConversations.length > 0 ? 'succeeded' : 'idle',
     error: null,
     messages: [],
     roomUsers: [],
@@ -358,6 +403,7 @@ export const chatSlice = createSlice({
                 targetConversationName = isSelf ? incoming.to.trim() : incoming.name.trim()
             }
             state.conversations = updateConversationList(state.conversations, targetConversationName, incoming.type, incoming.mes, incoming.createAt,)
+            saveCachedConversations(state.conversations)
             const target = state.currentChatTarget
             if (!target || target.type !== incoming.type || target.name.trim().toLowerCase() !== targetConversationName.toLowerCase()) {
                 return
@@ -388,13 +434,17 @@ export const chatSlice = createSlice({
             .addCase(getUserList.fulfilled, (state, action) => {
                 state.status = 'succeeded'
                 const existingMap = new Map(state.conversations.map((c) => [`${c.type}-${c.name.toLowerCase()}`, c]),)
-                const mergedList = action.payload.map((item) => {
+                const incoming = action.payload
+                const sourceList = incoming.length > 0 ? incoming : state.conversations
+                const mergedList = sourceList.map((item) => {
                     const existing = existingMap.get(`${item.type}-${item.name.toLowerCase()}`)
                     return {...item, lastMessage: item.lastMessage || existing?.lastMessage,}
                 })
-                state.conversations = mergedList
-                if (!state.currentChatTarget && mergedList.length > 0) {
-                    const firstValid = mergedList.find((c) => c.name && c.name.trim().length > 0) ?? mergedList[0]
+                const sortedList = sortConversations(mergedList)
+                state.conversations = sortedList
+                saveCachedConversations(sortedList)
+                if (!state.currentChatTarget && sortedList.length > 0) {
+                    const firstValid = sortedList.find((c) => c.name && c.name.trim().length > 0) ?? sortedList[0]
                     if (firstValid && firstValid.name?.trim()) {
                         state.currentChatTarget = {
                             name: firstValid.name,
@@ -525,6 +575,7 @@ export const chatSlice = createSlice({
                     }
                 }
                 state.conversations = updateConversationList(state.conversations, message.to, message.type, message.mes, message.createAt,)
+                saveCachedConversations(state.conversations)
             })
             .addCase(sendChat.rejected, (state, action) => {
                 state.sendingStatus = 'failed'

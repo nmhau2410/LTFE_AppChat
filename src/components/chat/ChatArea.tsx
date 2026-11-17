@@ -45,8 +45,8 @@ function formatMessageTime(timeStr?: string): string {
 export default function ChatArea({
                                      isSidebarOpen = true,
                                      onToggleSidebar,
-                                     conversationName = 'Project Team',
-                                     isGroup = true,
+                                     conversationName = '',
+                                     isGroup = false,
                                  }: ChatAreaProps) {
     const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)

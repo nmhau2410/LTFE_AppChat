@@ -9,6 +9,7 @@ export const WsEvent = {
     GET_ROOM_CHAT_MES: 'GET_ROOM_CHAT_MES',
     GET_PEOPLE_CHAT_MES: 'GET_PEOPLE_CHAT_MES',
     CHECK_USER_EXIST: 'CHECK_USER_EXIST',
+    CHECK_USER_ONLINE: 'CHECK_USER_ONLINE',
     SEND_CHAT: 'SEND_CHAT',
 } as const
 export type WsEventName = typeof WsEvent[keyof typeof WsEvent]

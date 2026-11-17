@@ -33,3 +33,5 @@ export interface RoomChatMesResponseData {
     user: RoomUser[]
     chatMess: ChatMessageItem[]
 }
+export type UserOnlineMap = Record<string, boolean>
+

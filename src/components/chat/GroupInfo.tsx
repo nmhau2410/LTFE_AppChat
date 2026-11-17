@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { useAppSelector } from '@/store/hooks'
+import { useState, useEffect } from 'react'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { checkMultipleUsersOnline } from '@/store/slices/userSlice'
 interface Member {
     id: string
     name: string
@@ -37,8 +38,10 @@ export default function GroupInfo({
     groupName = 'Project Team',
     inviteLink = 'longchat.io/join/nlu-web-group',
 }: GroupInfoProps) {
+    const dispatch = useAppDispatch()
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
     const currentUser = useAppSelector((state) => state.user.currentUser)
+    const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const messagesError = useAppSelector((state) => state.chat.messagesError)
     const isNotInRoom = messagesError === 'Room not found or You not in room'
     const [isMembersOpen, setIsMembersOpen] = useState(true)
@@ -46,6 +49,16 @@ export default function GroupInfo({
     const [isPinned, setIsPinned] = useState(false)
     const [copied, setCopied] = useState(false)
     const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
+
+    useEffect(() => {
+        if (!isNotInRoom && roomUsers.length > 0) {
+            const memberNames = roomUsers.map((u) => u.name?.trim()).filter(Boolean)
+            if (memberNames.length > 0) {
+                dispatch(checkMultipleUsersOnline(memberNames))
+            }
+        }
+    }, [isNotInRoom, roomUsers, dispatch])
+
     const displayMembers: Member[] = !isNotInRoom && roomUsers.length > 0
         ? roomUsers.map((u, index) => ({
             id: String(u.id),
@@ -146,23 +159,36 @@ export default function GroupInfo({
                                         displayMembers.map((member) => {
                                             const palette = getAvatarPalette(member.name)
                                             const initial = getInitial(member.name)
+                                            const isOnline = member.isYou ? true : Boolean(userOnlineMap[member.name.trim()])
                                             return (
                                                 <div key={member.id} className="flex items-center gap-2.5 [padding:0.375rem_0.375rem] [border-radius:0.5rem] [transition:background-color_0.15s] hover:bg-slate-50">
-                                                    <div
-                                                        className="w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center font-bold text-xs"
-                                                        style={{
-                                                            backgroundColor: `var(--palette-${palette.bg})`,
-                                                            color: `var(--palette-${palette.color})`,
-                                                        }}
-                                                    >
-                                                        {initial}
+                                                    <div className="relative shrink-0">
+                                                        <div
+                                                            className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs"
+                                                            style={{
+                                                                backgroundColor: `var(--palette-${palette.bg})`,
+                                                                color: `var(--palette-${palette.color})`,
+                                                            }}
+                                                        >
+                                                            {initial}
+                                                        </div>
+                                                        <span
+                                                            className="absolute [bottom:0] [right:0] w-3 h-3 rounded-full bg-white flex items-center justify-center shadow-sm"
+                                                            title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                                                        >
+                                                            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                                        </span>
                                                     </div>
                                                     <div className="flex flex-col flex-1 min-w-0">
-                                                        <span className="[font-size:0.8125rem] font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{member.name}</span>
-                                                        <span className={`[font-size:0.6875rem] text-slate-500 [&.admin]:text-blue-600 [&.admin]:font-semibold ${member.role === 'Trưởng nhóm' ? 'admin' : ''
-                                                        }`}>
-                                                            {member.role}
-                                                        </span>
+                                                        <div className="flex items-center gap-1.5 min-w-0">
+                                                            <span className="[font-size:0.8125rem] font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{member.name}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5 [font-size:0.6875rem]">
+                                                            <span className={`text-slate-500 [&.admin]:text-blue-600 [&.admin]:font-semibold ${member.role === 'Trưởng nhóm' ? 'admin' : ''
+                                                            }`}>
+                                                                {member.role}
+                                                            </span>
+                                                        </div>
                                                     </div>
                                                     <div className="flex items-center gap-1.5">
                                                         {member.isYou && (

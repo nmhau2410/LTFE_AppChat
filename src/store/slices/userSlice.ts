@@ -1,15 +1,18 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
 import { clearSession, isSessionValid, loadSession, saveSession } from '@/utils/session'
 
 type AuthStatus = 'checking' | 'restoring' | 'authenticated' | 'loggingOut' | 'unauthenticated'
 
-interface UserState {
+export type UserOnlineMap = Record<string, boolean>
+
+export interface UserState {
     currentUser: string | null
     status: 'idle' | 'loading'
     authStatus: AuthStatus
     error: string | null
+    userOnlineMap: UserOnlineMap
 }
 
 interface UserThunkState {
@@ -48,6 +51,47 @@ export const checkUserExist = createAsyncThunk<
     } catch (e) {
         return rejectWithValue(e instanceof Error ? e.message : 'Không thể kiểm tra tài khoản')
     }
+})
+
+export const checkUserOnline = createAsyncThunk<
+    boolean,
+    string,
+    { rejectValue: string }
+>('user/checkUserOnline', async (user: string, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        const res = await ws.request<{ status: boolean }>(WsEvent.CHECK_USER_ONLINE, { user })
+        return Boolean(res.data?.status)
+    } catch (e) {
+        return rejectWithValue(e instanceof Error ? e.message : 'Không thể kiểm tra trạng thái online')
+    }
+})
+
+export const checkMultipleUsersOnline = createAsyncThunk<
+    Record<string, boolean>,
+    string[],
+    UserThunkConfig
+>('user/checkMultipleUsersOnline', async (usernames: string[], { getState, dispatch }) => {
+    const cached = getState().user.userOnlineMap
+    const toCheck = Array.from(new Set(usernames))
+        .map((u) => u.trim())
+        .filter((u) => Boolean(u) && cached[u] === undefined)
+
+    if (toCheck.length === 0) {
+        return {}
+    }
+
+    const results: Record<string, boolean> = {}
+    for (const user of toCheck) {
+        try {
+            const isOnline = await dispatch(checkUserOnline(user)).unwrap()
+            results[user] = isOnline
+        } catch {
+            results[user] = false
+        }
+    }
+
+    return results
 })
 
 export const register = createAsyncThunk<
@@ -138,16 +182,37 @@ const initialState: UserState = {
     status: 'idle',
     authStatus: 'checking',
     error: null,
+    userOnlineMap: {},
 }
 
 const userSlice = createSlice({
-    name: 'user', initialState,
-    reducers: {},
+    name: 'user',
+    initialState,
+    reducers: {
+        setUserOnline: (state, action: PayloadAction<{ user: string; online: boolean }>) => {
+            const username = action.payload.user.trim()
+            if (username) {
+                state.userOnlineMap[username] = action.payload.online
+            }
+        },
+        clearUserOnlineMap: (state) => {
+            state.userOnlineMap = {}
+        },
+    },
     extraReducers: (b) => {
-        b.addCase(login.pending, (s) => {
-            s.status = 'loading'
-            s.error = null
+        b.addCase(checkUserOnline.fulfilled, (s, a) => {
+            const username = a.meta.arg.trim()
+            if (username) {
+                s.userOnlineMap[username] = a.payload
+            }
         })
+            .addCase(checkMultipleUsersOnline.fulfilled, (s, a) => {
+                Object.assign(s.userOnlineMap, a.payload)
+            })
+            .addCase(login.pending, (s) => {
+                s.status = 'loading'
+                s.error = null
+            })
             .addCase(login.fulfilled, (s, a) => {
                 s.status = 'idle'
                 s.currentUser = a.payload.user
@@ -189,12 +254,15 @@ const userSlice = createSlice({
             .addCase(logoutUser.fulfilled, (s) => {
                 s.currentUser = null
                 s.authStatus = 'unauthenticated'
+                s.userOnlineMap = {}
             })
             .addCase(logoutUser.rejected, (s) => {
                 s.currentUser = null
                 s.authStatus = 'unauthenticated'
+                s.userOnlineMap = {}
             })
     },
 })
 
+export const { setUserOnline, clearUserOnlineMap } = userSlice.actions
 export default userSlice.reducer

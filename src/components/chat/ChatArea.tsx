@@ -8,6 +8,7 @@ import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { createMessagePayload, extractMessageContent } from '@/utils/messageUtil'
 import { uploadMultipleImages } from '@/services/upload/uploadService'
+import ImageModal from '@/components/common/ImageModal.tsx'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
@@ -100,6 +101,14 @@ export default function ChatArea({
     const [selectedFiles, setSelectedFiles] = useState<File[]>([])
     const [previewUrls, setPreviewUrls] = useState<string[]>([])
     const [isUploadingImages, setIsUploadingImages] = useState(false)
+    const [lightboxOpen, setLightboxOpen] = useState(false)
+    const [lightboxImages, setLightboxImages] = useState<string[]>([])
+    const [lightboxIndex, setLightboxIndex] = useState(0)
+    const handleOpenLightbox = (images: string[], index = 0) => {
+        setLightboxImages(images)
+        setLightboxIndex(index)
+        setLightboxOpen(true)
+    }
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
@@ -1034,7 +1043,7 @@ export default function ChatArea({
                                         >
                                             {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text ? 'mb-2' : ''}`}>
                                                     {imageAttachments.map((img, imgIdx) => (
-                                                        <div key={imgIdx} className="relative rounded-lg overflow-hidden bg-black/5 group cursor-pointer">
+                                                        <div key={imgIdx} onClick={() => handleOpenLightbox(imageAttachments.map((a) => a.url), imgIdx)} className="relative rounded-lg overflow-hidden bg-black/5 group cursor-pointer" title="Bấm để xem ảnh phóng to">
                                                             <img src={img.url} alt="Ảnh đính kèm" loading="lazy" className={`w-full object-cover rounded-lg transition duration-150 group-hover:opacity-95 ${imageAttachments.length === 1 ? 'max-h-80 w-auto' : 'h-32 sm:h-36'}`}/>
                                                         </div>
                                                     ))}
@@ -1178,6 +1187,12 @@ export default function ChatArea({
                     </>
                 )}
             </footer>
+            <ImageModal
+                isOpen={lightboxOpen}
+                images={lightboxImages}
+                initialIndex={lightboxIndex}
+                onClose={() => setLightboxOpen(false)}
+            />
         </section>
     )
 }

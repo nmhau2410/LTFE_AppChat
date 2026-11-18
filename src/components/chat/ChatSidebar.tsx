@@ -36,6 +36,22 @@ function formatActionTime(actionTime?: string): string {
         return actionTime
     }
 }
+function formatPreviewMessage(mes?: string): string {
+    if (!mes) return ''
+    return mes
+        .replace(/\[([^\]]+)\]\s*url\(([^)]*)\)/gi, '$1')
+        .replace(/url\(([^)]*)\)/gi, '$1')
+        .replace(/\[([^\]]+)\]\(([^)]*)\)/g, '$1')
+        .replace(/<\/?(?:center|div|u|s|del)(?:\s+[^>]*)?>/gi, '')
+        .replace(/```([\s\S]*?)```/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\*([^*]+)\*/g, '$1')
+        .replace(/~~([^~]+)~~/g, '$1')
+        .replace(/^(?:#{1,6}|>|-)\s+/gm, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+}
 interface ChatSidebarProps {
     selectedName?: string
     selectedId?: string
@@ -230,7 +246,7 @@ export default function ChatSidebar({
                                                 </span>
                                             </div>
                                             <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
-                                                {item.lastMessage || (item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng')}
+                                                {formatPreviewMessage(item.lastMessage) || (item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng')}
                                             </span>
                                         </div>
                                     </button>

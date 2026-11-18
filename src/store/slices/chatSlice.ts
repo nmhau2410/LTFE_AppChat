@@ -126,10 +126,21 @@ export const getRoomChatMes = createAsyncThunk<
         const rawData = (res.data ?? {}) as Record<string, unknown>
         const rawUsers = (rawData.user ?? rawData.userList ?? []) as Array<{ id: number; name: string }>
         const rawMess = (rawData.chatMess ?? rawData.chatData ?? []) as Array<Record<string, unknown>>
+        const ownerName = typeof rawData.own === 'string' ? rawData.own.trim() : ''
 
-        const users: RoomUser[] = Array.isArray(rawUsers)
-            ? rawUsers.map((u) => ({ id: Number(u.id), name: String(u.name ?? '') }))
+        let users: RoomUser[] = Array.isArray(rawUsers)
+            ? rawUsers.map((u) => ({ id: Number(u.id), name: String(u.name ?? '') })).reverse()
             : []
+
+        if (ownerName && users.length > 1) {
+            const ownerIdx = users.findIndex(
+                (u) => u.name.trim().toLowerCase() === ownerName.toLowerCase(),
+            )
+            if (ownerIdx > 0) {
+                const [ownerUser] = users.splice(ownerIdx, 1)
+                users = [ownerUser, ...users]
+            }
+        }
 
         const messages: ChatMessageItem[] = Array.isArray(rawMess)
             ? rawMess.map((m, idx) => ({

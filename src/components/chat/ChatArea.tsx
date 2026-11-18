@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import rehypeRaw from 'rehype-raw'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
 import { checkUserOnline } from '@/store/slices/userSlice'
@@ -42,6 +45,30 @@ function formatMessageTime(timeStr?: string): string {
         return timeStr
     }
 }
+function getShortUrlLabel(href: string, rawUrl: string): string {
+    try {
+        const parsed = new URL(href)
+        return parsed.hostname.replace(/^www\./i, '')
+    } catch {
+        return rawUrl.length > 28 ? `${rawUrl.slice(0, 25)}...` : rawUrl
+    }
+}
+function formatMessageLinks(mes: string): string {
+    const withNamedUrl = mes.replace(/\[([^\]]+)\]\s*url\(([^)]+)\)/gi, (_, label: string, rawUrl: string) => {
+        const trimmedUrl = rawUrl.trim()
+        const trimmedLabel = label.trim()
+        if (!trimmedUrl) return `[${trimmedLabel}]url()`
+        const href = /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`
+        return `[${trimmedLabel || trimmedUrl}](${href})`
+    })
+    return withNamedUrl.replace(/url\(([^)]+)\)/gi, (_, rawUrl: string) => {
+        const trimmedUrl = rawUrl.trim()
+        if (!trimmedUrl) return 'url()'
+        const href = /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`
+        const shortLabel = getShortUrlLabel(href, trimmedUrl)
+        return `[${shortLabel}](${href})`
+    })
+}
 export default function ChatArea({
                                      isSidebarOpen = true,
                                      onToggleSidebar,
@@ -66,6 +93,7 @@ export default function ChatArea({
     const [inputValue, setInputValue] = useState('')
     const [isSending, setIsSending] = useState(false)
     const [loadingMore, setLoadingMore] = useState(false)
+    const [alignMode, setAlignMode] = useState<'left' | 'center' | 'right'>('left')
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -143,6 +171,24 @@ export default function ChatArea({
         if (e.nativeEvent.isComposing || (e as unknown as { keyCode?: number }).keyCode === 229) {
             return
         }
+        if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+            const key = e.key.toLowerCase()
+            if (key === 'b') {
+                e.preventDefault()
+                applyBoldFormat()
+                return
+            }
+            if (key === 'i') {
+                e.preventDefault()
+                applyItalicFormat()
+                return
+            }
+            if (key === 'u') {
+                e.preventDefault()
+                applyUnderlineFormat()
+                return
+            }
+        }
         if (e.key === 'Enter') {
             if (e.shiftKey) {
                 return
@@ -151,7 +197,562 @@ export default function ChatArea({
             handleSendMessage()
         }
     }
+    const applyHeadingFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const selectedLines = text.slice(lineStart, lineEnd).split('\n')
+        const allHaveHeading = selectedLines.every((line) => line.startsWith('### '))
+        let newLines: string[]
+        if (allHaveHeading) {
+            newLines = selectedLines.map((line) => (line.startsWith('### ') ? line.slice(4) : line))
+        } else {
+            newLines = selectedLines.map((line) => (line.startsWith('### ') ? line : `### ${line}`))
+        }
+        const newText = newLines.join('\n')
+        const newValue = text.slice(0, lineStart) + newText + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            if (start === end) {
+                const diff = allHaveHeading ? -4 : 4
+                const newCursor = Math.max(lineStart, Math.min(start + diff, lineStart + newText.length))
+                textarea.setSelectionRange(newCursor, newCursor)
+            } else {
+                textarea.setSelectionRange(lineStart, lineStart + newText.length)
+            }
+        }, 0)
+    }
+    const applyBoldFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            if (selectedText.startsWith('**') && selectedText.endsWith('**') && selectedText.length >= 4) {
+                const unwrapped = selectedText.slice(2, -2)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)
+                }, 0)
+                return
+            }
+            if (start >= 2 && text.slice(start - 2, start) === '**' && text.slice(end, end + 2) === '**') {
+                const newValue = text.slice(0, start - 2) + selectedText + text.slice(end + 2)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 2, end - 2)
+                }, 0)
+                return
+            }
+            const wrapped = `**${selectedText}**`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)
+            }, 0)
+            return
+        }
+        if (start >= 2 && text.slice(start - 2, start) === '**' && text.slice(start, start + 2) === '**') {
+            const newValue = text.slice(0, start - 2) + text.slice(start + 2)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 2, start - 2)
+            }, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '****' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 2, start + 2)
+        }, 0)
+    }
+    const applyItalicFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            const isWrappedSingle = selectedText.startsWith('*') && selectedText.endsWith('*') &&
+                !selectedText.startsWith('**') && !selectedText.endsWith('**') && selectedText.length >= 2
+            if (isWrappedSingle) {
+                const unwrapped = selectedText.slice(1, -1)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)
+                }, 0)
+                return
+            }
+            const hasOuterSingle = start >= 1 && end < text.length &&
+                text[start - 1] === '*' && text[end] === '*' &&
+                (start < 2 || text[start - 2] !== '*') &&
+                (end + 1 >= text.length || text[end + 1] !== '*')
+            if (hasOuterSingle) {
+                const newValue = text.slice(0, start - 1) + selectedText + text.slice(end + 1)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 1, end - 1)
+                }, 0)
+                return
+            }
+            const wrapped = `*${selectedText}*`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)
+            }, 0)
+            return
+        }
+        const isBetweenSingle = start >= 1 && start < text.length &&
+            text[start - 1] === '*' && text[start] === '*' &&
+            (start < 2 || text[start - 2] !== '*') &&
+            (start + 1 >= text.length || text[start + 1] !== '*')
+        if (isBetweenSingle) {
+            const newValue = text.slice(0, start - 1) + text.slice(start + 1)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 1, start - 1)
+            }, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '**' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 1, start + 1)
+        }, 0)
+    }
+    const applyUnderlineFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            if (selectedText.startsWith('<u>') && selectedText.endsWith('</u>') && selectedText.length >= 7) {
+                const unwrapped = selectedText.slice(3, -4)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)
+                }, 0)
+                return
+            }
+            if (start >= 3 && text.slice(start - 3, start) === '<u>' && text.slice(end, end + 4) === '</u>') {
+                const newValue = text.slice(0, start - 3) + selectedText + text.slice(end + 4)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 3, end - 3)
+                }, 0)
+                return
+            }
+            const wrapped = `<u>${selectedText}</u>`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)
+            }, 0)
+            return
+        }
+        if (start >= 3 && text.slice(start - 3, start) === '<u>' && text.slice(start, start + 4) === '</u>') {
+            const newValue = text.slice(0, start - 3) + text.slice(start + 4)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 3, start - 3)
+            }, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '<u></u>' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 3, start + 3)
+        }, 0)
+    }
+    const applyStrikethroughFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            if (selectedText.startsWith('~~') && selectedText.endsWith('~~') && selectedText.length >= 4) {
+                const unwrapped = selectedText.slice(2, -2)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                return
+            }
+            if (start >= 2 && text.slice(start - 2, start) === '~~' && text.slice(end, end + 2) === '~~') {
+                const newValue = text.slice(0, start - 2) + selectedText + text.slice(end + 2)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 2, end - 2)}, 0)
+                return
+            }
+            const wrapped = `~~${selectedText}~~`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)}, 0)
+            return
+        }
+        if (start >= 2 && text.slice(start - 2, start) === '~~' && text.slice(start, start + 2) === '~~') {
+            const newValue = text.slice(0, start - 2) + text.slice(start + 2)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 2, start - 2)}, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '~~~~' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 2, start + 2)}, 0)
+    }
+    const applyAlignFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const currentLine = text.slice(lineStart, lineEnd)
+        const centerMatch = currentLine.match(/^<center>(.*?)<\/center>$/s)
+        const rightMatch = currentLine.match(/^<div align="right">(.*?)<\/div>$/s)
+        let newLine = ''
+        let nextMode: 'left' | 'center' | 'right' = 'center'
+        if (centerMatch) {
+            const inner = centerMatch[1]
+            newLine = `<div align="right">${inner}</div>`
+            nextMode = 'right'
+        } else if (rightMatch) {
+            const inner = rightMatch[1]
+            newLine = inner
+            nextMode = 'left'
+        } else {
+            newLine = `<center>${currentLine}</center>`
+            nextMode = 'center'
+        }
+        setAlignMode(nextMode)
+        const newValue = text.slice(0, lineStart) + newLine + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(lineStart, lineStart + newLine.length)
+        }, 0)
+    }
+    const applyLinkFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            const namedUrlMatch = selectedText.match(/^\[([^\]]+)\]url\(([^)]*)\)$/is)
+            if (namedUrlMatch) {
+                const unwrapped = namedUrlMatch[1]
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                return
+            }
+            if (selectedText.startsWith('url(') && selectedText.endsWith(')') && selectedText.length >= 5) {
+                const unwrapped = selectedText.slice(4, -1)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                return
+            }
+            if (start >= 4 && text.slice(start - 4, start) === 'url(' && text.slice(end, end + 1) === ')') {
+                const newValue = text.slice(0, start - 4) + selectedText + text.slice(end + 1)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 4, end - 4)}, 0)
+                return
+            }
+            const isUrl = /^(https?:\/\/|www\.)\S+$/i.test(selectedText.trim())
+            if (isUrl) {
+                const wrapped = `url(${selectedText.trim()})`
+                const newValue = text.slice(0, start) + wrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + wrapped.length)}, 0)
+                return
+            }
+            const wrapped = `[${selectedText}]url()`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                const cursor = start + selectedText.length + 6
+                textarea.setSelectionRange(cursor, cursor)}, 0)
+            return
+        }
+        if (start >= 4 && text.slice(start - 4, start) === 'url(' && text.slice(start, start + 1) === ')') {
+            const newValue = text.slice(0, start - 4) + text.slice(start + 1)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 4, start - 4)}, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + 'url()' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 4, start + 4)}, 0)
+    }
+    const applyCodeFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            if (selectedText.includes('\n')) {
+                if (selectedText.startsWith('```\n') && selectedText.endsWith('\n```') && selectedText.length >= 8) {
+                    const unwrapped = selectedText.slice(4, -4)
+                    const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                    setInputValue(newValue)
+                    setTimeout(() => {
+                        textarea.focus()
+                        textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                    return
+                }
+                const wrapped = `\`\`\`\n${selectedText}\n\`\`\``
+                const newValue = text.slice(0, start) + wrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + wrapped.length)}, 0)
+                return
+            }
+            if (selectedText.startsWith('`') && selectedText.endsWith('`') && selectedText.length >= 2) {
+                const unwrapped = selectedText.slice(1, -1)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                return
+            }
+            if (start >= 1 && text[start - 1] === '`' && text[end] === '`') {
+                const newValue = text.slice(0, start - 1) + selectedText + text.slice(end + 1)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 1, end - 1)}, 0)
+                return
+            }
+            const wrapped = `\`${selectedText}\``
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)}, 0)
+            return
+        }
+        if (start >= 1 && text[start - 1] === '`' && text[start] === '`') {
+            const newValue = text.slice(0, start - 1) + text.slice(start + 1)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 1, start - 1)}, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '``' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 1, start + 1)}, 0)
+    }
+    const applyBulletListFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const selectedLines = text.slice(lineStart, lineEnd).split('\n')
+        const allHaveBullet = selectedLines.every((line) => line.startsWith('- '))
+        let newLines: string[]
+        if (allHaveBullet) {
+            newLines = selectedLines.map((line) => (line.startsWith('- ') ? line.slice(2) : line))
+        } else {
+            newLines = selectedLines.map((line) => (line.startsWith('- ') ? line : `- ${line}`))
+        }
+        const newText = newLines.join('\n')
+        const newValue = text.slice(0, lineStart) + newText + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            if (start === end) {
+                const diff = allHaveBullet ? -2 : 2
+                const newCursor = Math.max(lineStart, Math.min(start + diff, lineStart + newText.length))
+                textarea.setSelectionRange(newCursor, newCursor)
+            } else {
+                textarea.setSelectionRange(lineStart, lineStart + newText.length)
+            }
+        }, 0)
+    }
+    const applyOrderedListFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const selectedLines = text.slice(lineStart, lineEnd).split('\n')
+        const allHaveNumber = selectedLines.every((line) => /^\d+\.\s/.test(line))
+        let newLines: string[]
+        if (allHaveNumber) {
+            newLines = selectedLines.map((line) => line.replace(/^\d+\.\s/, ''))
+        } else {
+            let startNum = 1
+            if (selectedLines.length === 1 && lineStart > 0) {
+                const prevLineStart = text.lastIndexOf('\n', lineStart - 2) + 1
+                const prevLine = text.slice(prevLineStart, lineStart - 1)
+                const prevMatch = prevLine.match(/^(\d+)\.\s/)
+                if (prevMatch) {
+                    startNum = Number(prevMatch[1]) + 1
+                }
+            }
+            newLines = selectedLines.map((line, idx) => `${startNum + idx}. ${line.replace(/^\d+\.\s/, '')}`)
+        }
+        const newText = newLines.join('\n')
+        const newValue = text.slice(0, lineStart) + newText + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            if (start === end) {
+                const diff = newText.length - (lineEnd - lineStart)
+                const newCursor = Math.max(lineStart, Math.min(start + diff, lineStart + newText.length))
+                textarea.setSelectionRange(newCursor, newCursor)
+            } else {
+                textarea.setSelectionRange(lineStart, lineStart + newText.length)
+            }
+        }, 0)
+    }
+    const applyQuoteFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const selectedLines = text.slice(lineStart, lineEnd).split('\n')
+        const allHaveQuote = selectedLines.every((line) => line.startsWith('> '))
+        let newLines: string[]
+        if (allHaveQuote) {
+            newLines = selectedLines.map((line) => (line.startsWith('> ') ? line.slice(2) : line))
+        } else {
+            newLines = selectedLines.map((line) => (line.startsWith('> ') ? line : `> ${line}`))
+        }
+        const newText = newLines.join('\n')
+        const newValue = text.slice(0, lineStart) + newText + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            if (start === end) {
+                const diff = allHaveQuote ? -2 : 2
+                const newCursor = Math.max(lineStart, Math.min(start + diff, lineStart + newText.length))
+                textarea.setSelectionRange(newCursor, newCursor)
+            } else {
+                textarea.setSelectionRange(lineStart, lineStart + newText.length)}}, 0)
+    }
     const toggleFormat = (key: string) => {
+        if (key === 'h') {
+            applyHeadingFormat()
+            return
+        }
+        if (key === 'b') {
+            applyBoldFormat()
+            return
+        }
+        if (key === 'i') {
+            applyItalicFormat()
+            return
+        }
+        if (key === 'u') {
+            applyUnderlineFormat()
+            return
+        }
+        if (key === 's') {
+            applyStrikethroughFormat()
+            return
+        }
+        if (key === 'align') {
+            applyAlignFormat()
+            return
+        }
+        if (key === 'link') {
+            applyLinkFormat()
+            return
+        }
+        if (key === 'code') {
+            applyCodeFormat()
+            return
+        }
+        if (key === 'quote') {
+            applyQuoteFormat()
+            return
+        }
+        if (key === 'ul') {
+            applyBulletListFormat()
+            return
+        }
+        if (key === 'ol') {
+            applyOrderedListFormat()
+            return
+        }
         setActiveFormats((prev) => ({ ...prev, [key]: !prev[key] }))
     }
     return (
@@ -338,12 +939,54 @@ export default function ChatArea({
                                             </div>
                                         )}
                                         <div
-                                            className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] whitespace-pre-wrap ${isSelf
+                                            className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                 ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                 : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                             }`}
                                         >
-                                            {msg.mes}
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                                rehypePlugins={[rehypeRaw]}
+                                                components={{
+                                                    h1: ({ children }) => <h1 className="text-2xl font-bold my-1.5 text-inherit">{children}</h1>,
+                                                    h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
+                                                    h3: ({ children }) => <h3 className="text-lg font-bold my-1 text-inherit">{children}</h3>,
+                                                    strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
+                                                    em: ({ children }) => <em className="italic text-inherit">{children}</em>,
+                                                    u: ({ children }) => <u className="underline underline-offset-2 text-inherit">{children}</u>,
+                                                    del: ({ children }) => <del className="line-through text-inherit">{children}</del>,
+                                                    s: ({ children }) => <s className="line-through text-inherit">{children}</s>,
+                                                    ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
+                                                    ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
+                                                    li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
+                                                    a: ({ href, children }) => (
+                                                        <a href={href} target="_blank" rel="noopener noreferrer"
+                                                            className={`underline underline-offset-2 font-medium break-all ${
+                                                                isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 hover:text-blue-800'}`}>
+                                                            <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
+                                                            {children}
+                                                        </a>
+                                                    ),
+                                                    code: ({ className, children }) => {
+                                                        const isBlock = Boolean(className) || String(children).includes('\n')
+                                                        if (isBlock) {
+                                                            return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-slate-800'}`}>{children}</code>)}
+                                                        return (
+                                                            <code
+                                                                className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
+                                                            </code>
+                                                        )
+                                                    },
+                                                    pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
+                                                    blockquote: ({ children }) => (
+                                                        <blockquote
+                                                            className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 text-slate-700'}`}>{children}
+                                                        </blockquote>
+                                                    ),
+                                                    p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
+                                                }}>
+                                            {formatMessageLinks(msg.mes)}
+                                            </ReactMarkdown>
                                         </div>
                                         {isSelf && (
                                             <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">
@@ -367,14 +1010,28 @@ export default function ChatArea({
                     <>
                         <div className="flex items-center gap-2 [padding:0.45rem_1.25rem] [border-bottom:1px_solid_var(--palette-f1f5f9)]" role="toolbar" aria-label="Công cụ soạn thảo">
                             <button type="button" onClick={() => toggleFormat('h')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] font-extrabold ${activeFormats['h'] ? 'active' : ''}`} title="Tiêu đề (Heading)">H</button>
-                            <button type="button" onClick={() => toggleFormat('b')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-weight:900] ${activeFormats['b'] ? 'active' : ''}`} title="In đậm (Bold)">B</button>
-                            <button type="button" onClick={() => toggleFormat('i')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-style:italic] [font-family:Georgia,_'Times_New_Roman',_serif] font-semibold ${activeFormats['i'] ? 'active' : ''}`} title="In nghiêng (Italic)">I</button>
-                            <button type="button" onClick={() => toggleFormat('u')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [text-decoration:underline] [text-underline-offset:2px] font-bold ${activeFormats['u'] ? 'active' : ''}`} title="Gạch chân (Underline)">U</button>
-                            <button type="button" onClick={() => toggleFormat('align')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['align'] ? 'active' : ''}`} title="Căn lề">
-                                <i className="fa-solid fa-align-left" aria-hidden="true" />
+                            <button type="button" onClick={() => toggleFormat('b')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-weight:900] ${activeFormats['b'] ? 'active' : ''}`} title="In đậm (Ctrl + B)">B</button>
+                            <button type="button" onClick={() => toggleFormat('i')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-style:italic] [font-family:Georgia,_'Times_New_Roman',_serif] font-semibold ${activeFormats['i'] ? 'active' : ''}`} title="In nghiêng (Ctrl + I)">I</button>
+                            <button type="button" onClick={() => toggleFormat('u')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [text-decoration:underline] [text-underline-offset:2px] font-bold ${activeFormats['u'] ? 'active' : ''}`} title="Gạch chân (Ctrl + U)">U</button>
+                            <button type="button" onClick={() => toggleFormat('s')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [text-decoration:line-through] font-bold ${activeFormats['s'] ? 'active' : ''}`} title="Gạch ngang (Strikethrough)">S</button>
+                            <button
+                                type="button"
+                                onClick={() => toggleFormat('align')}
+                                className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 ${alignMode !== 'left' ? 'bg-blue-50 text-blue-600' : ''}`}
+                                title={`Căn lề (Hiện tại: ${
+                                alignMode === 'center' ? 'Giữa' : alignMode === 'right' ? 'Phải' : 'Trái'} - Bấm để chuyển tiếp)`}>
+                                {alignMode === 'center' && <i className="fa-solid fa-align-center" aria-hidden="true" />}
+                                {alignMode === 'right' && <i className="fa-solid fa-align-right" aria-hidden="true" />}
+                                {alignMode === 'left' && <i className="fa-solid fa-align-left" aria-hidden="true" />}
                             </button>
                             <button type="button" onClick={() => toggleFormat('link')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['link'] ? 'active' : ''}`} title="Chèn liên kết">
                                 <i className="fa-solid fa-link" aria-hidden="true" />
+                            </button>
+                            <button type="button" onClick={() => toggleFormat('code')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['code'] ? 'active' : ''}`} title="Chèn mã">
+                                <i className="fa-solid fa-code" aria-hidden="true" />
+                            </button>
+                            <button type="button" onClick={() => toggleFormat('quote')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['quote'] ? 'active' : ''}`} title="Trích dẫn (Quote)">
+                                <i className="fa-solid fa-quote-left" aria-hidden="true" />
                             </button>
                             <div className="[width:1px] [height:1.125rem] bg-slate-300 [margin:0_0.375rem]" />
                             <button type="button" onClick={() => toggleFormat('ul')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['ul'] ? 'active' : ''}`} title="Danh sách dấu đầu dòng">
@@ -386,7 +1043,7 @@ export default function ChatArea({
                         </div>
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem]">
                             <div className="flex-1 relative flex items-center min-w-0">
-                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder="Nhập tin nhắn..." rows={1} className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
+                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder="Nhập tin nhắn..." rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
                             </div>
                             <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
                                 <i className="fa-regular fa-image" aria-hidden="true" />

@@ -386,6 +386,37 @@ export default function ChatArea({
             textarea.setSelectionRange(lineStart, lineStart + newLine.length)
         }, 0)
     }
+    const applyBulletListFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const selectedLines = text.slice(lineStart, lineEnd).split('\n')
+        const allHaveBullet = selectedLines.every((line) => line.startsWith('- '))
+        let newLines: string[]
+        if (allHaveBullet) {
+            newLines = selectedLines.map((line) => (line.startsWith('- ') ? line.slice(2) : line))
+        } else {
+            newLines = selectedLines.map((line) => (line.startsWith('- ') ? line : `- ${line}`))
+        }
+        const newText = newLines.join('\n')
+        const newValue = text.slice(0, lineStart) + newText + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            if (start === end) {
+                const diff = allHaveBullet ? -2 : 2
+                const newCursor = Math.max(lineStart, Math.min(start + diff, lineStart + newText.length))
+                textarea.setSelectionRange(newCursor, newCursor)
+            } else {
+                textarea.setSelectionRange(lineStart, lineStart + newText.length)
+            }
+        }, 0)
+    }
     const toggleFormat = (key: string) => {
         if (key === 'h') {
             applyHeadingFormat()
@@ -405,6 +436,10 @@ export default function ChatArea({
         }
         if (key === 'align') {
             applyAlignFormat()
+            return
+        }
+        if (key === 'ul') {
+            applyBulletListFormat()
             return
         }
         setActiveFormats((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -608,6 +643,8 @@ export default function ChatArea({
                                                     strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
                                                     em: ({ children }) => <em className="italic text-inherit">{children}</em>,
                                                     u: ({ children }) => <u className="underline underline-offset-2 text-inherit">{children}</u>,
+                                                    ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
+                                                    li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>
                                             {msg.mes}

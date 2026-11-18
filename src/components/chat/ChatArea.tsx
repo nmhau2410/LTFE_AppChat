@@ -45,6 +45,30 @@ function formatMessageTime(timeStr?: string): string {
         return timeStr
     }
 }
+function getShortUrlLabel(href: string, rawUrl: string): string {
+    try {
+        const parsed = new URL(href)
+        return parsed.hostname.replace(/^www\./i, '')
+    } catch {
+        return rawUrl.length > 28 ? `${rawUrl.slice(0, 25)}...` : rawUrl
+    }
+}
+function formatMessageLinks(mes: string): string {
+    const withNamedUrl = mes.replace(/\[([^\]]+)\]\s*url\(([^)]+)\)/gi, (_, label: string, rawUrl: string) => {
+        const trimmedUrl = rawUrl.trim()
+        const trimmedLabel = label.trim()
+        if (!trimmedUrl) return `[${trimmedLabel}]url()`
+        const href = /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`
+        return `[${trimmedLabel || trimmedUrl}](${href})`
+    })
+    return withNamedUrl.replace(/url\(([^)]+)\)/gi, (_, rawUrl: string) => {
+        const trimmedUrl = rawUrl.trim()
+        if (!trimmedUrl) return 'url()'
+        const href = /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`
+        const shortLabel = getShortUrlLabel(href, trimmedUrl)
+        return `[${shortLabel}](${href})`
+    })
+}
 export default function ChatArea({
                                      isSidebarOpen = true,
                                      onToggleSidebar,
@@ -386,6 +410,74 @@ export default function ChatArea({
             textarea.setSelectionRange(lineStart, lineStart + newLine.length)
         }, 0)
     }
+    const applyLinkFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            const namedUrlMatch = selectedText.match(/^\[([^\]]+)\]url\(([^)]*)\)$/is)
+            if (namedUrlMatch) {
+                const unwrapped = namedUrlMatch[1]
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                return
+            }
+            if (selectedText.startsWith('url(') && selectedText.endsWith(')') && selectedText.length >= 5) {
+                const unwrapped = selectedText.slice(4, -1)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                return
+            }
+            if (start >= 4 && text.slice(start - 4, start) === 'url(' && text.slice(end, end + 1) === ')') {
+                const newValue = text.slice(0, start - 4) + selectedText + text.slice(end + 1)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 4, end - 4)}, 0)
+                return
+            }
+            const isUrl = /^(https?:\/\/|www\.)\S+$/i.test(selectedText.trim())
+            if (isUrl) {
+                const wrapped = `url(${selectedText.trim()})`
+                const newValue = text.slice(0, start) + wrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + wrapped.length)}, 0)
+                return
+            }
+            const wrapped = `[${selectedText}]url()`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                const cursor = start + selectedText.length + 6
+                textarea.setSelectionRange(cursor, cursor)}, 0)
+            return
+        }
+        if (start >= 4 && text.slice(start - 4, start) === 'url(' && text.slice(start, start + 1) === ')') {
+            const newValue = text.slice(0, start - 4) + text.slice(start + 1)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 4, start - 4)}, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + 'url()' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 4, start + 4)}, 0)
+    }
     const applyBulletListFormat = () => {
         const textarea = textareaRef.current
         if (!textarea) return
@@ -476,6 +568,10 @@ export default function ChatArea({
         }
         if (key === 'align') {
             applyAlignFormat()
+            return
+        }
+        if (key === 'link') {
+            applyLinkFormat()
             return
         }
         if (key === 'ul') {
@@ -690,9 +786,17 @@ export default function ChatArea({
                                                     ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
                                                     ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
                                                     li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
+                                                    a: ({ href, children }) => (
+                                                        <a href={href} target="_blank" rel="noopener noreferrer"
+                                                            className={`underline underline-offset-2 font-medium break-all ${
+                                                                isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 hover:text-blue-800'}`}>
+                                                            <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
+                                                            {children}
+                                                        </a>
+                                                    ),
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>
-                                            {msg.mes}
+                                            {formatMessageLinks(msg.mes)}
                                             </ReactMarkdown>
                                         </div>
                                         {isSelf && (

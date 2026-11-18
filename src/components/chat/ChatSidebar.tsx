@@ -6,6 +6,7 @@ import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
+import { extractMessageContent } from '@/utils/messageUtil'
 export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -38,7 +39,9 @@ function formatActionTime(actionTime?: string): string {
 }
 function formatPreviewMessage(mes?: string): string {
     if (!mes) return ''
-    return mes
+    const extracted = extractMessageContent(mes)
+    const textToClean = extracted.hasAttachments ? extracted.text : mes
+    const cleanText = textToClean
         .replace(/\[([^\]]+)\]\s*url\(([^)]*)\)/gi, '$1')
         .replace(/url\(([^)]*)\)/gi, '$1')
         .replace(/\[([^\]]+)\]\(([^)]*)\)/g, '$1')
@@ -51,6 +54,10 @@ function formatPreviewMessage(mes?: string): string {
         .replace(/^(?:#{1,6}|>|-)\s+/gm, '')
         .replace(/\s+/g, ' ')
         .trim()
+    if (extracted.isImageMessage) {
+        return cleanText ? `[Hình ảnh] ${cleanText}` : '[Hình ảnh]'
+    }
+    return cleanText
 }
 interface ChatSidebarProps {
     selectedName?: string

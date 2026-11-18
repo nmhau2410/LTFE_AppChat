@@ -1,0 +1,83 @@
+export interface MessageAttachment {
+    type: 'image' | 'file'
+    url: string
+    name?: string
+}
+export interface ExtractedMessage {
+    text: string
+    attachments: MessageAttachment[]
+    hasAttachments: boolean
+    isImageMessage: boolean
+}
+export function createMessagePayload(text: string, attachments?: Array<string | MessageAttachment>): string {
+    const trimmedText = text.trim()
+    if (!attachments || attachments.length === 0) {
+        return trimmedText
+    }
+    const normalizedAttachments: MessageAttachment[] = attachments.map((att) => {
+        if (typeof att === 'string') {
+            return {
+                type: 'image',
+                url: att,
+            }
+        }
+        return att
+    })
+    return JSON.stringify({
+        text: trimmedText,
+        attachments: normalizedAttachments,
+    })
+}
+export function extractMessageContent(rawMessage?: string): ExtractedMessage {
+    if (!rawMessage || typeof rawMessage !== 'string') {
+        return {
+            text: '',
+            attachments: [],
+            hasAttachments: false,
+            isImageMessage: false,
+        }
+    }
+    const trimmed = rawMessage.trim()
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+        try {
+            const parsed = JSON.parse(trimmed)
+            if (parsed && typeof parsed === 'object') {
+                const text = typeof parsed.text === 'string' ? parsed.text : typeof parsed.content === 'string' ? parsed.content : typeof parsed.mes === 'string' ? parsed.mes : ''
+                let attachments: MessageAttachment[] = []
+                if (Array.isArray(parsed.attachments)) {
+                    const rawAttachments: unknown[] = parsed.attachments
+                    attachments = rawAttachments.map((item: unknown): MessageAttachment | null => {
+                        if (typeof item === 'string' && item.trim()) {
+                            return { type: 'image', url: item.trim() }
+                        }
+                        if (item && typeof item === 'object' && 'url' in item) {
+                            const obj = item as { type?: string; url: string; name?: string }
+                            return {
+                                type: (obj.type === 'file' ? 'file' : 'image') as 'image' | 'file',
+                                url: String(obj.url),
+                                name: obj.name ? String(obj.name) : undefined,
+                            }
+                        }
+                        return null
+                    }).filter((a: MessageAttachment | null): a is MessageAttachment => a !== null && Boolean(a.url))
+                } else if (Array.isArray(parsed.images)) {
+                    const rawImages: unknown[] = parsed.images
+                    attachments = rawImages.filter((url: unknown): url is string => typeof url === 'string' && Boolean(url.trim())).map((url: string) => ({ type: 'image' as const, url: url.trim() }))
+                } else if (parsed.url && typeof parsed.url === 'string') {
+                    attachments = [
+                        {
+                            type: (parsed.type === 'file' ? 'file' : 'image') as 'image' | 'file',
+                            url: parsed.url.trim(),
+                            name: parsed.name ? String(parsed.name) : undefined,
+                        },
+                    ]
+                }
+                if (attachments.length > 0) {
+                    return {text, attachments, hasAttachments: true, isImageMessage: attachments.some((a) => a.type === 'image'),}
+                }
+            }
+        } catch {
+        }
+    }
+    return {text: rawMessage, attachments: [], hasAttachments: false, isImageMessage: false,}
+}

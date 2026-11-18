@@ -417,6 +417,46 @@ export default function ChatArea({
             }
         }, 0)
     }
+    const applyOrderedListFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const selectedLines = text.slice(lineStart, lineEnd).split('\n')
+        const allHaveNumber = selectedLines.every((line) => /^\d+\.\s/.test(line))
+        let newLines: string[]
+        if (allHaveNumber) {
+            newLines = selectedLines.map((line) => line.replace(/^\d+\.\s/, ''))
+        } else {
+            let startNum = 1
+            if (selectedLines.length === 1 && lineStart > 0) {
+                const prevLineStart = text.lastIndexOf('\n', lineStart - 2) + 1
+                const prevLine = text.slice(prevLineStart, lineStart - 1)
+                const prevMatch = prevLine.match(/^(\d+)\.\s/)
+                if (prevMatch) {
+                    startNum = Number(prevMatch[1]) + 1
+                }
+            }
+            newLines = selectedLines.map((line, idx) => `${startNum + idx}. ${line.replace(/^\d+\.\s/, '')}`)
+        }
+        const newText = newLines.join('\n')
+        const newValue = text.slice(0, lineStart) + newText + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            if (start === end) {
+                const diff = newText.length - (lineEnd - lineStart)
+                const newCursor = Math.max(lineStart, Math.min(start + diff, lineStart + newText.length))
+                textarea.setSelectionRange(newCursor, newCursor)
+            } else {
+                textarea.setSelectionRange(lineStart, lineStart + newText.length)
+            }
+        }, 0)
+    }
     const toggleFormat = (key: string) => {
         if (key === 'h') {
             applyHeadingFormat()
@@ -440,6 +480,10 @@ export default function ChatArea({
         }
         if (key === 'ul') {
             applyBulletListFormat()
+            return
+        }
+        if (key === 'ol') {
+            applyOrderedListFormat()
             return
         }
         setActiveFormats((prev) => ({ ...prev, [key]: !prev[key] }))
@@ -644,6 +688,7 @@ export default function ChatArea({
                                                     em: ({ children }) => <em className="italic text-inherit">{children}</em>,
                                                     u: ({ children }) => <u className="underline underline-offset-2 text-inherit">{children}</u>,
                                                     ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
+                                                    ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
                                                     li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>

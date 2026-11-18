@@ -661,6 +661,35 @@ export default function ChatArea({
             }
         }, 0)
     }
+    const applyQuoteFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        const lineStart = text.lastIndexOf('\n', start - 1) + 1
+        let lineEnd = text.indexOf('\n', end)
+        if (lineEnd === -1) lineEnd = text.length
+        const selectedLines = text.slice(lineStart, lineEnd).split('\n')
+        const allHaveQuote = selectedLines.every((line) => line.startsWith('> '))
+        let newLines: string[]
+        if (allHaveQuote) {
+            newLines = selectedLines.map((line) => (line.startsWith('> ') ? line.slice(2) : line))
+        } else {
+            newLines = selectedLines.map((line) => (line.startsWith('> ') ? line : `> ${line}`))
+        }
+        const newText = newLines.join('\n')
+        const newValue = text.slice(0, lineStart) + newText + text.slice(lineEnd)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            if (start === end) {
+                const diff = allHaveQuote ? -2 : 2
+                const newCursor = Math.max(lineStart, Math.min(start + diff, lineStart + newText.length))
+                textarea.setSelectionRange(newCursor, newCursor)
+            } else {
+                textarea.setSelectionRange(lineStart, lineStart + newText.length)}}, 0)
+    }
     const toggleFormat = (key: string) => {
         if (key === 'h') {
             applyHeadingFormat()
@@ -692,6 +721,10 @@ export default function ChatArea({
         }
         if (key === 'code') {
             applyCodeFormat()
+            return
+        }
+        if (key === 'quote') {
+            applyQuoteFormat()
             return
         }
         if (key === 'ul') {
@@ -919,14 +952,19 @@ export default function ChatArea({
                                                     code: ({ className, children }) => {
                                                         const isBlock = Boolean(className) || String(children).includes('\n')
                                                         if (isBlock) {
-                                                            return (<code className="block font-mono text-xs p-2.5 my-1.5 rounded-lg bg-slate-900 text-slate-100 overflow-x-auto whitespace-pre">{children}</code>)}
+                                                            return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-slate-800'}`}>{children}</code>)}
                                                         return (
                                                             <code
-                                                                className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-blue-800/80 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
+                                                                className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
                                                             </code>
                                                         )
                                                     },
                                                     pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
+                                                    blockquote: ({ children }) => (
+                                                        <blockquote
+                                                            className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 text-slate-700'}`}>{children}
+                                                        </blockquote>
+                                                    ),
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>
                                             {formatMessageLinks(msg.mes)}
@@ -973,6 +1011,9 @@ export default function ChatArea({
                             </button>
                             <button type="button" onClick={() => toggleFormat('code')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['code'] ? 'active' : ''}`} title="Chèn mã">
                                 <i className="fa-solid fa-code" aria-hidden="true" />
+                            </button>
+                            <button type="button" onClick={() => toggleFormat('quote')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['quote'] ? 'active' : ''}`} title="Trích dẫn (Quote)">
+                                <i className="fa-solid fa-quote-left" aria-hidden="true" />
                             </button>
                             <div className="[width:1px] [height:1.125rem] bg-slate-300 [margin:0_0.375rem]" />
                             <button type="button" onClick={() => toggleFormat('ul')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['ul'] ? 'active' : ''}`} title="Danh sách dấu đầu dòng">

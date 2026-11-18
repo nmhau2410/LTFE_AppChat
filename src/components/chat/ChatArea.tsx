@@ -45,12 +45,37 @@ function formatMessageTime(timeStr?: string): string {
         return timeStr
     }
 }
+function getShortUrlLabel(href: string, rawUrl: string): string {
+    try {
+        const parsed = new URL(href)
+        const host = parsed.hostname.replace(/^www\./i, '')
+        return host
+    } catch {
+        return rawUrl.length > 28 ? `${rawUrl.slice(0, 25)}...` : rawUrl
+    }
+}
+function formatMessageLinks(mes: string): string {
+    const withNamedUrl = mes.replace(/\[([^\]]+)\]\s*url\(([^)]+)\)/gi, (_, label: string, rawUrl: string) => {
+        const trimmedUrl = rawUrl.trim()
+        const trimmedLabel = label.trim()
+        if (!trimmedUrl) return `[${trimmedLabel}]url()`
+        const href = /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`
+        return `[${trimmedLabel || trimmedUrl}](${href})`
+    })
+    return withNamedUrl.replace(/url\(([^)]+)\)/gi, (_, rawUrl: string) => {
+        const trimmedUrl = rawUrl.trim()
+        if (!trimmedUrl) return 'url()'
+        const href = /^https?:\/\//i.test(trimmedUrl) ? trimmedUrl : `https://${trimmedUrl}`
+        const shortLabel = getShortUrlLabel(href, trimmedUrl)
+        return `[${shortLabel}](${href})`
+    })
+}
 export default function ChatArea({
-                                     isSidebarOpen = true,
-                                     onToggleSidebar,
-                                     conversationName = '',
-                                     isGroup = false,
-                                 }: ChatAreaProps) {
+    isSidebarOpen = true,
+    onToggleSidebar,
+    conversationName = '',
+    isGroup = false,
+}: ChatAreaProps) {
     const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const roomMessages = useAppSelector((state) => state.chat.messages)
@@ -102,7 +127,7 @@ export default function ChatArea({
         setLoadingMore(true)
         try {
             if (isGroupChat) {
-            await dispatch(getRoomChatMes({ name: trimmed, page: messagesPage + 1 })).unwrap()
+                await dispatch(getRoomChatMes({ name: trimmed, page: messagesPage + 1 })).unwrap()
             } else {
                 await dispatch(getPeopleChatMes({ name: trimmed, page: messagesPage + 1 })).unwrap()
             }
@@ -386,6 +411,81 @@ export default function ChatArea({
             textarea.setSelectionRange(lineStart, lineStart + newLine.length)
         }, 0)
     }
+    const applyLinkFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            const namedUrlMatch = selectedText.match(/^\[([^\]]+)\]url\(([^)]*)\)$/is)
+            if (namedUrlMatch) {
+                const unwrapped = namedUrlMatch[1]
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)
+                }, 0)
+                return
+            }
+            if (selectedText.startsWith('url(') && selectedText.endsWith(')') && selectedText.length >= 5) {
+                const unwrapped = selectedText.slice(4, -1)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)
+                }, 0)
+                return
+            }
+            if (start >= 4 && text.slice(start - 4, start) === 'url(' && text.slice(end, end + 1) === ')') {
+                const newValue = text.slice(0, start - 4) + selectedText + text.slice(end + 1)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 4, end - 4)
+                }, 0)
+                return
+            }
+            const isUrl = /^(https?:\/\/|www\.)\S+$/i.test(selectedText.trim())
+            if (isUrl) {
+                const wrapped = `url(${selectedText.trim()})`
+                const newValue = text.slice(0, start) + wrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + wrapped.length)
+                }, 0)
+                return
+            }
+            const wrapped = `[${selectedText}]url()`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                const cursor = start + selectedText.length + 6
+                textarea.setSelectionRange(cursor, cursor)
+            }, 0)
+            return
+        }
+        if (start >= 4 && text.slice(start - 4, start) === 'url(' && text.slice(start, start + 1) === ')') {
+            const newValue = text.slice(0, start - 4) + text.slice(start + 1)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 4, start - 4)
+            }, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + 'url()' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 4, start + 4)
+        }, 0)
+    }
     const applyBulletListFormat = () => {
         const textarea = textareaRef.current
         if (!textarea) return
@@ -476,6 +576,10 @@ export default function ChatArea({
         }
         if (key === 'align') {
             applyAlignFormat()
+            return
+        }
+        if (key === 'link') {
+            applyLinkFormat()
             return
         }
         if (key === 'ul') {
@@ -626,7 +730,7 @@ export default function ChatArea({
                             </div>
                         )}
 
-                        { messagesStatus === 'loading' && roomMessages.length === 0 && (
+                        {messagesStatus === 'loading' && roomMessages.length === 0 && (
                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
                                 <i className="fa-solid fa-spinner fa-spin text-2xl text-blue-600" aria-hidden="true" />
                                 <span className="text-sm">Đang tải lịch sử tin nhắn...</span>
@@ -650,7 +754,7 @@ export default function ChatArea({
                                 <div
                                     key={msg.id}
                                     className={`chat-message-row flex items-start gap-3 [max-width:70%] ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
-                                    }`}
+                                        }`}
                                 >
                                     {!isSelf && (
                                         <div
@@ -675,7 +779,7 @@ export default function ChatArea({
                                             className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                 ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                 : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
-                                            }`}
+                                                }`}
                                         >
                                             <ReactMarkdown
                                                 remarkPlugins={[remarkGfm]}
@@ -690,9 +794,16 @@ export default function ChatArea({
                                                     ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
                                                     ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
                                                     li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
+                                                    a: ({ href, children }) => (
+                                                        <a href={href} target="_blank" rel="noopener noreferrer"
+                                                            className={`underline underline-offset-2 font-medium break-all ${isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 hover:text-blue-800'}`}>
+                                                            <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
+                                                            {children}
+                                                        </a>
+                                                    ),
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>
-                                            {msg.mes}
+                                                {formatMessageLinks(msg.mes)}
                                             </ReactMarkdown>
                                         </div>
                                         {isSelf && (
@@ -713,7 +824,7 @@ export default function ChatArea({
                     <div className="p-4 bg-slate-50 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
                         <i className="fa-solid fa-lock text-slate-400" aria-hidden="true" />
                         <span>Bạn cần tham gia phòng để gửi tin nhắn</span>
-                    </div> ) : (
+                    </div>) : (
                     <>
                         <div className="flex items-center gap-2 [padding:0.45rem_1.25rem] [border-bottom:1px_solid_var(--palette-f1f5f9)]" role="toolbar" aria-label="Công cụ soạn thảo">
                             <button type="button" onClick={() => toggleFormat('h')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] font-extrabold ${activeFormats['h'] ? 'active' : ''}`} title="Tiêu đề (Heading)">H</button>
@@ -724,8 +835,7 @@ export default function ChatArea({
                                 type="button"
                                 onClick={() => toggleFormat('align')}
                                 className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 ${alignMode !== 'left' ? 'bg-blue-50 text-blue-600' : ''}`}
-                                title={`Căn lề (Hiện tại: ${
-                                alignMode === 'center' ? 'Giữa' : alignMode === 'right' ? 'Phải' : 'Trái'} - Bấm để chuyển tiếp)`}>
+                                title={`Căn lề (Hiện tại: ${alignMode === 'center' ? 'Giữa' : alignMode === 'right' ? 'Phải' : 'Trái'} - Bấm để chuyển tiếp)`}>
                                 {alignMode === 'center' && <i className="fa-solid fa-align-center" aria-hidden="true" />}
                                 {alignMode === 'right' && <i className="fa-solid fa-align-right" aria-hidden="true" />}
                                 {alignMode === 'left' && <i className="fa-solid fa-align-left" aria-hidden="true" />}
@@ -743,7 +853,7 @@ export default function ChatArea({
                         </div>
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem]">
                             <div className="flex-1 relative flex items-center min-w-0">
-                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder="Nhập tin nhắn..." rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
+                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder="Nhập tin nhắn..." rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn" />
                             </div>
                             <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
                                 <i className="fa-regular fa-image" aria-hidden="true" />

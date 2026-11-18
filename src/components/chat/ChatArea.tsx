@@ -525,6 +525,71 @@ export default function ChatArea({
             textarea.focus()
             textarea.setSelectionRange(start + 4, start + 4)}, 0)
     }
+    const applyCodeFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            if (selectedText.includes('\n')) {
+                if (selectedText.startsWith('```\n') && selectedText.endsWith('\n```') && selectedText.length >= 8) {
+                    const unwrapped = selectedText.slice(4, -4)
+                    const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                    setInputValue(newValue)
+                    setTimeout(() => {
+                        textarea.focus()
+                        textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                    return
+                }
+                const wrapped = `\`\`\`\n${selectedText}\n\`\`\``
+                const newValue = text.slice(0, start) + wrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + wrapped.length)}, 0)
+                return
+            }
+            if (selectedText.startsWith('`') && selectedText.endsWith('`') && selectedText.length >= 2) {
+                const unwrapped = selectedText.slice(1, -1)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                return
+            }
+            if (start >= 1 && text[start - 1] === '`' && text[end] === '`') {
+                const newValue = text.slice(0, start - 1) + selectedText + text.slice(end + 1)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 1, end - 1)}, 0)
+                return
+            }
+            const wrapped = `\`${selectedText}\``
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)}, 0)
+            return
+        }
+        if (start >= 1 && text[start - 1] === '`' && text[start] === '`') {
+            const newValue = text.slice(0, start - 1) + text.slice(start + 1)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 1, start - 1)}, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '``' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 1, start + 1)}, 0)
+    }
     const applyBulletListFormat = () => {
         const textarea = textareaRef.current
         if (!textarea) return
@@ -623,6 +688,10 @@ export default function ChatArea({
         }
         if (key === 'link') {
             applyLinkFormat()
+            return
+        }
+        if (key === 'code') {
+            applyCodeFormat()
             return
         }
         if (key === 'ul') {
@@ -847,6 +916,17 @@ export default function ChatArea({
                                                             {children}
                                                         </a>
                                                     ),
+                                                    code: ({ className, children }) => {
+                                                        const isBlock = Boolean(className) || String(children).includes('\n')
+                                                        if (isBlock) {
+                                                            return (<code className="block font-mono text-xs p-2.5 my-1.5 rounded-lg bg-slate-900 text-slate-100 overflow-x-auto whitespace-pre">{children}</code>)}
+                                                        return (
+                                                            <code
+                                                                className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-blue-800/80 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
+                                                            </code>
+                                                        )
+                                                    },
+                                                    pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>
                                             {formatMessageLinks(msg.mes)}
@@ -890,6 +970,9 @@ export default function ChatArea({
                             </button>
                             <button type="button" onClick={() => toggleFormat('link')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['link'] ? 'active' : ''}`} title="Chèn liên kết">
                                 <i className="fa-solid fa-link" aria-hidden="true" />
+                            </button>
+                            <button type="button" onClick={() => toggleFormat('code')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['code'] ? 'active' : ''}`} title="Chèn mã">
+                                <i className="fa-solid fa-code" aria-hidden="true" />
                             </button>
                             <div className="[width:1px] [height:1.125rem] bg-slate-300 [margin:0_0.375rem]" />
                             <button type="button" onClick={() => toggleFormat('ul')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['ul'] ? 'active' : ''}`} title="Danh sách dấu đầu dòng">

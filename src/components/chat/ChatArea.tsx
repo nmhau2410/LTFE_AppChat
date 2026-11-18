@@ -376,6 +376,53 @@ export default function ChatArea({
             textarea.setSelectionRange(start + 3, start + 3)
         }, 0)
     }
+    const applyStrikethroughFormat = () => {
+        const textarea = textareaRef.current
+        if (!textarea) return
+        const start = textarea.selectionStart
+        const end = textarea.selectionEnd
+        const text = inputValue
+        if (start !== end) {
+            const selectedText = text.slice(start, end)
+            if (selectedText.startsWith('~~') && selectedText.endsWith('~~') && selectedText.length >= 4) {
+                const unwrapped = selectedText.slice(2, -2)
+                const newValue = text.slice(0, start) + unwrapped + text.slice(end)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start, start + unwrapped.length)}, 0)
+                return
+            }
+            if (start >= 2 && text.slice(start - 2, start) === '~~' && text.slice(end, end + 2) === '~~') {
+                const newValue = text.slice(0, start - 2) + selectedText + text.slice(end + 2)
+                setInputValue(newValue)
+                setTimeout(() => {
+                    textarea.focus()
+                    textarea.setSelectionRange(start - 2, end - 2)}, 0)
+                return
+            }
+            const wrapped = `~~${selectedText}~~`
+            const newValue = text.slice(0, start) + wrapped + text.slice(end)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start, start + wrapped.length)}, 0)
+            return
+        }
+        if (start >= 2 && text.slice(start - 2, start) === '~~' && text.slice(start, start + 2) === '~~') {
+            const newValue = text.slice(0, start - 2) + text.slice(start + 2)
+            setInputValue(newValue)
+            setTimeout(() => {
+                textarea.focus()
+                textarea.setSelectionRange(start - 2, start - 2)}, 0)
+            return
+        }
+        const newValue = text.slice(0, start) + '~~~~' + text.slice(start)
+        setInputValue(newValue)
+        setTimeout(() => {
+            textarea.focus()
+            textarea.setSelectionRange(start + 2, start + 2)}, 0)
+    }
     const applyAlignFormat = () => {
         const textarea = textareaRef.current
         if (!textarea) return
@@ -564,6 +611,10 @@ export default function ChatArea({
         }
         if (key === 'u') {
             applyUnderlineFormat()
+            return
+        }
+        if (key === 's') {
+            applyStrikethroughFormat()
             return
         }
         if (key === 'align') {
@@ -783,6 +834,8 @@ export default function ChatArea({
                                                     strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
                                                     em: ({ children }) => <em className="italic text-inherit">{children}</em>,
                                                     u: ({ children }) => <u className="underline underline-offset-2 text-inherit">{children}</u>,
+                                                    del: ({ children }) => <del className="line-through text-inherit">{children}</del>,
+                                                    s: ({ children }) => <s className="line-through text-inherit">{children}</s>,
                                                     ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
                                                     ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
                                                     li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
@@ -824,6 +877,7 @@ export default function ChatArea({
                             <button type="button" onClick={() => toggleFormat('b')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-weight:900] ${activeFormats['b'] ? 'active' : ''}`} title="In đậm (Bold)">B</button>
                             <button type="button" onClick={() => toggleFormat('i')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-style:italic] [font-family:Georgia,_'Times_New_Roman',_serif] font-semibold ${activeFormats['i'] ? 'active' : ''}`} title="In nghiêng (Italic)">I</button>
                             <button type="button" onClick={() => toggleFormat('u')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [text-decoration:underline] [text-underline-offset:2px] font-bold ${activeFormats['u'] ? 'active' : ''}`} title="Gạch chân (Underline)">U</button>
+                            <button type="button" onClick={() => toggleFormat('s')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [text-decoration:line-through] font-bold ${activeFormats['s'] ? 'active' : ''}`} title="Gạch ngang (Strikethrough)">S</button>
                             <button
                                 type="button"
                                 onClick={() => toggleFormat('align')}

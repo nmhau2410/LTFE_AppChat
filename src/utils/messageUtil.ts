@@ -1,5 +1,5 @@
 export interface MessageAttachment {
-    type: 'image' | 'file'
+    type: 'image' | 'file' | 'sticker'
     url: string
     name?: string
 }
@@ -8,6 +8,7 @@ export interface ExtractedMessage {
     attachments: MessageAttachment[]
     hasAttachments: boolean
     isImageMessage: boolean
+    isStickerMessage: boolean
 }
 export function createMessagePayload(text: string, attachments?: Array<string | MessageAttachment>): string {
     const trimmedText = text.trim()
@@ -28,6 +29,20 @@ export function createMessagePayload(text: string, attachments?: Array<string | 
         attachments: normalizedAttachments,
     })
 }
+
+export function createStickerPayload(stickerUrl: string, stickerName?: string): string {
+    return JSON.stringify({
+        text: '',
+        attachments: [
+            {
+                type: 'sticker',
+                url: stickerUrl,
+                name: stickerName,
+            },
+        ],
+    })
+}
+
 export function extractMessageContent(rawMessage?: string): ExtractedMessage {
     if (!rawMessage || typeof rawMessage !== 'string') {
         return {
@@ -35,6 +50,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
             attachments: [],
             hasAttachments: false,
             isImageMessage: false,
+            isStickerMessage: false,
         }
     }
     const trimmed = rawMessage.trim()
@@ -52,8 +68,9 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                         }
                         if (item && typeof item === 'object' && 'url' in item) {
                             const obj = item as { type?: string; url: string; name?: string }
+                            const type = obj.type === 'sticker' ? 'sticker' : obj.type === 'file' ? 'file' : 'image'
                             return {
-                                type: (obj.type === 'file' ? 'file' : 'image') as 'image' | 'file',
+                                type,
                                 url: String(obj.url),
                                 name: obj.name ? String(obj.name) : undefined,
                             }
@@ -64,22 +81,35 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                     const rawImages: unknown[] = parsed.images
                     attachments = rawImages.filter((url: unknown): url is string => typeof url === 'string' && Boolean(url.trim())).map((url: string) => ({ type: 'image' as const, url: url.trim() }))
                 } else if (parsed.url && typeof parsed.url === 'string') {
+                    const type = parsed.type === 'sticker' ? 'sticker' : parsed.type === 'file' ? 'file' : 'image'
                     attachments = [
                         {
-                            type: (parsed.type === 'file' ? 'file' : 'image') as 'image' | 'file',
+                            type,
                             url: parsed.url.trim(),
                             name: parsed.name ? String(parsed.name) : undefined,
                         },
                     ]
                 }
                 if (attachments.length > 0) {
-                    return {text, attachments, hasAttachments: true, isImageMessage: attachments.some((a) => a.type === 'image'),}
+                    return {
+                        text,
+                        attachments,
+                        hasAttachments: true,
+                        isImageMessage: attachments.some((a) => a.type === 'image'),
+                        isStickerMessage: attachments.some((a) => a.type === 'sticker'),
+                    }
                 }
             }
         } catch {
         }
     }
-    return {text: rawMessage, attachments: [], hasAttachments: false, isImageMessage: false,}
+    return {
+        text: rawMessage,
+        attachments: [],
+        hasAttachments: false,
+        isImageMessage: false,
+        isStickerMessage: false,
+    }
 }
 export function getMediaFromMessages(messages: Array<{ mes: string } | string>, options?: { reverse?: boolean }): string[] {
     const urls: string[] = []

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { STICKER_PACKS, type StickerItem, getAllStickers } from '@/data/stickers'
 
 interface StickerPickerPopoverProps {
@@ -6,6 +6,14 @@ interface StickerPickerPopoverProps {
     onClose: () => void
     onStickerSelect: (sticker: StickerItem) => void
     triggerRef?: React.RefObject<HTMLElement | null>
+}
+
+function removeVietnameseTones(str: string): string {
+    return str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
 }
 
 export default function StickerPickerPopover({
@@ -16,12 +24,32 @@ export default function StickerPickerPopover({
 }: StickerPickerPopoverProps) {
     const popoverRef = useRef<HTMLDivElement>(null)
     const scrollContainerRef = useRef<HTMLDivElement>(null)
+    const navContainerRef = useRef<HTMLDivElement>(null)
+    const activePackButtonRef = useRef<HTMLButtonElement>(null)
+
     const [activePackId, setActivePackId] = useState<string>(STICKER_PACKS[0]?.id || '')
     const [searchQuery, setSearchQuery] = useState('')
+    const [canScrollLeft, setCanScrollLeft] = useState(false)
+    const [canScrollRight, setCanScrollRight] = useState(false)
 
     const handleClose = () => {
         setSearchQuery('')
         onClose()
+    }
+
+    const checkNavScroll = useCallback(() => {
+        if (navContainerRef.current) {
+            const { scrollLeft, scrollWidth, clientWidth } = navContainerRef.current
+            setCanScrollLeft(scrollLeft > 4)
+            setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 4)
+        }
+    }, [])
+
+    const scrollNav = (direction: 'left' | 'right') => {
+        if (navContainerRef.current) {
+            const offset = direction === 'left' ? -140 : 140
+            navContainerRef.current.scrollBy({ left: offset, behavior: 'smooth' })
+        }
     }
 
     useEffect(() => {
@@ -29,7 +57,22 @@ export default function StickerPickerPopover({
     }, [activePackId])
 
     useEffect(() => {
+        if (activePackButtonRef.current && navContainerRef.current) {
+            activePackButtonRef.current.scrollIntoView({
+                behavior: 'smooth',
+                block: 'nearest',
+                inline: 'center',
+            })
+        }
+        checkNavScroll()
+    }, [activePackId, checkNavScroll])
+
+    useEffect(() => {
         if (!isOpen) return
+
+        // Delay checking scroll until after render
+        const timer = setTimeout(checkNavScroll, 100)
+        window.addEventListener('resize', checkNavScroll)
 
         const handleClickOutside = (event: MouseEvent) => {
             const target = event.target as Node
@@ -53,18 +96,36 @@ export default function StickerPickerPopover({
         document.addEventListener('mousedown', handleClickOutside)
         document.addEventListener('keydown', handleKeyDown)
         return () => {
+            clearTimeout(timer)
+            window.removeEventListener('resize', checkNavScroll)
             document.removeEventListener('mousedown', handleClickOutside)
             document.removeEventListener('keydown', handleKeyDown)
         }
-    }, [isOpen, onClose, triggerRef])
+    }, [isOpen, onClose, triggerRef, checkNavScroll])
 
     const displayedStickers = useMemo(() => {
-        const query = searchQuery.trim().toLowerCase()
-        if (query) {
-            return getAllStickers().filter((s) => s.name.toLowerCase().includes(query))
+        const query = searchQuery.trim().toLowerCase().normalize('NFC')
+        if (!query) {
+            const activePack = STICKER_PACKS.find((p) => p.id === activePackId)
+            return activePack ? activePack.stickers : []
         }
-        const activePack = STICKER_PACKS.find((p) => p.id === activePackId)
-        return activePack ? activePack.stickers : []
+
+        const noToneQuery = removeVietnameseTones(query)
+
+        const checkMatch = (target: string): boolean => {
+            const targetNFC = target.toLowerCase().normalize('NFC')
+            if (targetNFC.includes(query)) return true
+            const targetNoTone = removeVietnameseTones(targetNFC)
+            return targetNoTone.includes(noToneQuery)
+        }
+
+        return getAllStickers().filter((sticker) => {
+            if (checkMatch(sticker.name)) return true
+            if (sticker.keywords && sticker.keywords.length > 0) {
+                return sticker.keywords.some((k) => checkMatch(k))
+            }
+            return false
+        })
     }, [searchQuery, activePackId])
 
     if (!isOpen) return null
@@ -88,7 +149,7 @@ export default function StickerPickerPopover({
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Tìm kiếm nhãn dán..."
+                        placeholder="Tìm kiếm nhãn dán (ví dụ: mèo, giận, cười)"
                         className="w-full bg-slate-100 dark:bg-slate-800 text-xs rounded-xl pl-8 pr-3 py-1.5 text-slate-800 dark:text-slate-100 outline-none border border-transparent focus:border-blue-400 dark:focus:border-blue-500 transition"
                     />
                     {searchQuery && (
@@ -147,28 +208,66 @@ export default function StickerPickerPopover({
             </div>
 
             {!searchQuery && (
-                <div className="px-2 py-1.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 flex items-center gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-                    {STICKER_PACKS.map((pack) => {
-                        const isActive = pack.id === activePackId
-                        return (
-                            <button
-                                key={pack.id}
-                                type="button"
-                                onClick={() => setActivePackId(pack.id)}
-                                className={`w-9 h-9 p-1 rounded-xl flex items-center justify-center shrink-0 border-0 cursor-pointer transition ${isActive
-                                    ? 'bg-white dark:bg-slate-700 shadow-sm ring-1 ring-blue-500'
-                                    : 'bg-transparent hover:bg-slate-200/60 dark:hover:bg-slate-700/60 opacity-60 hover:opacity-100'
-                                    }`}
-                                title={pack.name}
-                            >
-                                <img
-                                    src={pack.icon}
-                                    alt={pack.name}
-                                    className="w-6 h-6 object-contain"
-                                />
-                            </button>
-                        )
-                    })}
+                <div className="relative border-t border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/60 px-1 py-1.5 flex items-center">
+                    {canScrollLeft && (
+                        <button
+                            type="button"
+                            onClick={() => scrollNav('left')}
+                            className="absolute left-1 z-10 w-6 h-6 rounded-full bg-white/95 dark:bg-slate-700/95 shadow-md border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition cursor-pointer"
+                            title="Xem các bộ trước"
+                            aria-label="Xem các bộ trước"
+                        >
+                            <i className="fa-solid fa-chevron-left text-[10px]" />
+                        </button>
+                    )}
+
+                    <div
+                        ref={navContainerRef}
+                        onScroll={checkNavScroll}
+                        onWheel={(e) => {
+                            if (e.deltaY !== 0 && navContainerRef.current) {
+                                navContainerRef.current.scrollLeft += e.deltaY
+                            }
+                        }}
+                        className="flex-1 flex items-center gap-1.5 overflow-x-auto px-2 py-0.5 scroll-smooth [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full"
+                    >
+                        {STICKER_PACKS.map((pack) => {
+                            const isActive = pack.id === activePackId
+                            return (
+                                <button
+                                    key={pack.id}
+                                    ref={isActive ? activePackButtonRef : undefined}
+                                    type="button"
+                                    onClick={() => {
+                                        setActivePackId(pack.id)
+                                    }}
+                                    className={`w-9 h-9 p-1 rounded-xl flex items-center justify-center shrink-0 border-0 cursor-pointer transition ${isActive
+                                        ? 'bg-white dark:bg-slate-700 shadow-sm ring-2 ring-blue-500 scale-105'
+                                        : 'bg-transparent hover:bg-slate-200/60 dark:hover:bg-slate-700/60 opacity-60 hover:opacity-100'
+                                        }`}
+                                    title={pack.name}
+                                >
+                                    <img
+                                        src={pack.icon}
+                                        alt={pack.name}
+                                        className="w-6 h-6 object-contain"
+                                    />
+                                </button>
+                            )
+                        })}
+                    </div>
+
+                    {canScrollRight && (
+                        <button
+                            type="button"
+                            onClick={() => scrollNav('right')}
+                            className="absolute right-1 z-10 w-6 h-6 rounded-full bg-white/95 dark:bg-slate-700/95 shadow-md border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white transition cursor-pointer"
+                            title="Xem các bộ tiếp theo"
+                            aria-label="Xem các bộ tiếp theo"
+                        >
+                            <i className="fa-solid fa-chevron-right text-[10px]" />
+                        </button>
+                    )}
                 </div>
             )}
         </div>

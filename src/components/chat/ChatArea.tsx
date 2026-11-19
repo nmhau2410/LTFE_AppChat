@@ -6,7 +6,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
-import { createMessagePayload, createStickerPayload, extractMessageContent } from '@/utils/messageUtil'
+import { createMessagePayload, createStickerPayload, extractMessageContent, isOnlyEmojiMessage } from '@/utils/messageUtil'
 import { uploadMultipleImages } from '@/services/upload/uploadService'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
@@ -1053,7 +1053,12 @@ export default function ChatArea({
                             const initial = getInitial(msg.name)
                             const extracted = extractMessageContent(msg.mes)
                             const imageAttachments = extracted.attachments.filter((a) => a.type === 'image')
+                            const stickerAttachments = extracted.attachments.filter((a) => a.type === 'sticker')
                             const hasImages = imageAttachments.length > 0
+                            const hasStickers = stickerAttachments.length > 0
+                            const isStickerOnly = hasStickers && !extracted.text && !hasImages
+                            const emojiInfo = !hasImages && !hasStickers ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
+                            const isOnlyEmoji = emojiInfo.isOnlyEmoji
                             return (
                                 <div
                                     key={msg.id}
@@ -1079,66 +1084,103 @@ export default function ChatArea({
                                                 <span className="[font-size:0.6875rem] text-slate-400">{formatMessageTime(msg.createAt)}</span>
                                             </div>
                                         )}
-                                        <div
-                                            className={`${!extracted.text && hasImages ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
-                                                ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
-                                                : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
-                                            }`}
-                                        >
-                                            {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text ? 'mb-2' : ''}`}>
+                                        {isStickerOnly ? (
+                                            <div className="flex flex-col items-center select-none py-0.5">
+                                                {stickerAttachments.map((stk, stkIdx) => (
+                                                    <div
+                                                        key={stkIdx}
+                                                        className="w-32 h-32 sm:w-36 sm:h-36 p-1 flex items-center justify-center transition-transform hover:scale-105 duration-150 cursor-default"
+                                                        title={stk.name || 'Nhãn dán'}
+                                                    >
+                                                        <img
+                                                            src={stk.url}
+                                                            alt={stk.name || 'Nhãn dán'}
+                                                            loading="lazy"
+                                                            className="w-full h-full object-contain pointer-events-none drop-shadow-md"
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : isOnlyEmoji ? (
+                                            <div
+                                                className={`select-none transition-transform hover:scale-110 duration-150 leading-none py-1.5 cursor-default ${
+                                                    emojiInfo.count === 1 ? 'text-5xl' : emojiInfo.count === 2 ? 'text-4xl' : 'text-3xl'
+                                                }`}
+                                                title={extracted.text}
+                                            >
+                                                {extracted.text}
+                                            </div>
+                                        ) : (
+                                            <div
+                                                className={`${!extracted.text && hasImages ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
+                                                    ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
+                                                    : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
+                                                    }`}
+                                            >
+                                                {hasStickers && (
+                                                    <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text ? 'border-b border-white/20 pb-2' : ''}`}>
+                                                        {stickerAttachments.map((stk, stkIdx) => (
+                                                            <div key={stkIdx} className="w-24 h-24 p-1">
+                                                                <img src={stk.url} alt={stk.name || 'Nhãn dán'} loading="lazy" className="w-full h-full object-contain" />
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text ? 'mb-2' : ''}`}>
                                                     {imageAttachments.map((img, imgIdx) => (
                                                         <div key={imgIdx} onClick={() => handleOpenLightbox(imageAttachments.map((a) => a.url), imgIdx)} className="relative rounded-lg overflow-hidden bg-black/5 group cursor-pointer" title="Bấm để xem ảnh phóng to">
                                                             <img src={img.url} alt="Ảnh đính kèm" loading="lazy" className={`w-full object-cover rounded-lg transition duration-150 group-hover:opacity-95 ${imageAttachments.length === 1 ? 'max-h-80 w-auto' : 'h-32 sm:h-36'}`}/>
                                                         </div>
                                                     ))}
                                                 </div>
-                                            )}
-                                            {extracted.text && (
-                                            <ReactMarkdown
-                                                remarkPlugins={[remarkGfm]}
-                                                rehypePlugins={[rehypeRaw]}
-                                                components={{
-                                                    h1: ({ children }) => <h1 className="text-2xl font-bold my-1.5 text-inherit">{children}</h1>,
-                                                    h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
-                                                    h3: ({ children }) => <h3 className="text-lg font-bold my-1 text-inherit">{children}</h3>,
-                                                    strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
-                                                    em: ({ children }) => <em className="italic text-inherit">{children}</em>,
-                                                    u: ({ children }) => <u className="underline underline-offset-2 text-inherit">{children}</u>,
-                                                    del: ({ children }) => <del className="line-through text-inherit">{children}</del>,
-                                                    s: ({ children }) => <s className="line-through text-inherit">{children}</s>,
-                                                    ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
-                                                    ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
-                                                    li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
-                                                    a: ({ href, children }) => (
-                                                        <a href={href} target="_blank" rel="noopener noreferrer"
-                                                            className={`underline underline-offset-2 font-medium break-all ${
-                                                                isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 hover:text-blue-800'}`}>
-                                                            <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
-                                                            {children}
-                                                        </a>
-                                                    ),
-                                                    code: ({ className, children }) => {
-                                                        const isBlock = Boolean(className) || String(children).includes('\n')
-                                                        if (isBlock) {
-                                                            return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-slate-800'}`}>{children}</code>)}
-                                                        return (
-                                                            <code
-                                                                className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
-                                                            </code>
-                                                        )
-                                                    },
-                                                    pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
-                                                    blockquote: ({ children }) => (
-                                                        <blockquote
-                                                            className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 text-slate-700'}`}>{children}
-                                                        </blockquote>
-                                                    ),
-                                                    p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
-                                                }}>
-                                            {formatMessageLinks(extracted.text)}
-                                            </ReactMarkdown>
-                                            )}
-                                        </div>
+                                                )}
+                                                {extracted.text && (
+                                                    <ReactMarkdown
+                                                        remarkPlugins={[remarkGfm]}
+                                                        rehypePlugins={[rehypeRaw]}
+                                                        components={{
+                                                            h1: ({ children }) => <h1 className="text-2xl font-bold my-1.5 text-inherit">{children}</h1>,
+                                                            h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
+                                                            h3: ({ children }) => <h3 className="text-lg font-bold my-1 text-inherit">{children}</h3>,
+                                                            strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
+                                                            em: ({ children }) => <em className="italic text-inherit">{children}</em>,
+                                                            u: ({ children }) => <u className="underline underline-offset-2 text-inherit">{children}</u>,
+                                                            del: ({ children }) => <del className="line-through text-inherit">{children}</del>,
+                                                            s: ({ children }) => <s className="line-through text-inherit">{children}</s>,
+                                                            ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
+                                                            ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
+                                                            li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
+                                                            a: ({ href, children }) => (
+                                                                <a href={href} target="_blank" rel="noopener noreferrer"
+                                                                    className={`underline underline-offset-2 font-medium break-all ${isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 hover:text-blue-800'}`}>
+                                                                    <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
+                                                                    {children}
+                                                                </a>
+                                                            ),
+                                                            code: ({ className, children }) => {
+                                                                const isBlock = Boolean(className) || String(children).includes('\n')
+                                                                if (isBlock) {
+                                                                    return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-slate-800'}`}>{children}</code>)
+                                                                }
+                                                                return (
+                                                                    <code
+                                                                        className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
+                                                                    </code>
+                                                                )
+                                                            },
+                                                            pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
+                                                            blockquote: ({ children }) => (
+                                                                <blockquote
+                                                                    className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 text-slate-700'}`}>{children}
+                                                                </blockquote>
+                                                            ),
+                                                            p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
+                                                        }}>
+                                                        {formatMessageLinks(extracted.text)}
+                                                    </ReactMarkdown>
+                                                )}
+                                            </div>
+                                        )}
                                         {isSelf && (
                                             <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">
                                                 {formatMessageTime(msg.createAt)}

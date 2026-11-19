@@ -43,6 +43,21 @@ export function createStickerPayload(stickerUrl: string, stickerName?: string): 
     })
 }
 
+export function isOnlyEmojiMessage(text?: string): { isOnlyEmoji: boolean; count: number } {
+    if (!text) return { isOnlyEmoji: false, count: 0 }
+    const trimmed = text.trim()
+    if (!trimmed) return { isOnlyEmoji: false, count: 0 }
+    const withoutEmojis = trimmed.replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '').trim()
+    if (withoutEmojis.length > 0) {
+        return { isOnlyEmoji: false, count: 0 }
+    }
+    const emojis = trimmed.match(/\p{Extended_Pictographic}/gu) || []
+    return {
+        isOnlyEmoji: emojis.length > 0 && emojis.length <= 3,
+        count: emojis.length,
+    }
+}
+
 export function extractMessageContent(rawMessage?: string): ExtractedMessage {
     if (!rawMessage || typeof rawMessage !== 'string') {
         return {

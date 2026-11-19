@@ -6,11 +6,13 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
-import { createMessagePayload, createStickerPayload, extractMessageContent, isOnlyEmojiMessage } from '@/utils/messageUtil'
+import { createMessagePayload, createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage } from '@/utils/messageUtil'
 import { uploadMultipleImages } from '@/services/upload/uploadService'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
+import { Emoji, EmojiStyle } from 'emoji-picker-react'
+import { LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
@@ -260,6 +262,25 @@ export default function ChatArea({
             setIsJoining(false)
         }
     }
+    const hasContent = inputValue.trim().length > 0 || selectedFiles.length > 0
+
+    const handleSendLike = async () => {
+        if (isSending || isUploadingImages) return
+        setIsEmojiPickerOpen(false)
+        setIsStickerPickerOpen(false)
+        setIsSending(true)
+        const payload = createEmojiPayload(LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED)
+        try {
+            await dispatch(sendChat(payload)).unwrap()
+            textareaRef.current?.focus()
+        } catch (err) {
+            const errorMsg = typeof err === 'string' ? err : 'Gửi biểu cảm thích thất bại'
+            toast.error(errorMsg)
+        } finally {
+            setIsSending(false)
+        }
+    }
+
     const handleSendMessage = async () => {
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
@@ -1058,7 +1079,7 @@ export default function ChatArea({
                             const hasStickers = stickerAttachments.length > 0
                             const isStickerOnly = hasStickers && !extracted.text && !hasImages
                             const emojiInfo = !hasImages && !hasStickers ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
-                            const isOnlyEmoji = emojiInfo.isOnlyEmoji
+                            const isOnlyEmoji = !hasImages && !hasStickers && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
                             return (
                                 <div
                                     key={msg.id}
@@ -1104,11 +1125,19 @@ export default function ChatArea({
                                         ) : isOnlyEmoji ? (
                                             <div
                                                 className={`select-none transition-transform hover:scale-110 duration-150 leading-none py-1.5 cursor-default ${
-                                                    emojiInfo.count === 1 ? 'text-5xl' : emojiInfo.count === 2 ? 'text-4xl' : 'text-3xl'
+                                                    emojiInfo.count === 1 || extracted.isEmojiMessage ? 'text-5xl' : emojiInfo.count === 2 ? 'text-4xl' : 'text-3xl'
                                                 }`}
                                                 title={extracted.text}
                                             >
-                                                {extracted.text}
+                                                {extracted.unifiedEmoji ? (
+                                                    <Emoji
+                                                        unified={extracted.unifiedEmoji}
+                                                        size={emojiInfo.count === 1 || extracted.isEmojiMessage ? 56 : 40}
+                                                        emojiStyle={EmojiStyle.FACEBOOK}
+                                                    />
+                                                ) : (
+                                                    extracted.text
+                                                )}
                                             </div>
                                         ) : (
                                             <div
@@ -1286,8 +1315,28 @@ export default function ChatArea({
                             >
                                 <i className="fa-regular fa-face-smile" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={handleSendMessage} disabled={(!inputValue.trim() && selectedFiles.length === 0) || isSending || isUploadingImages} className="w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.04)] active:[transform:scale(0.96)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 [&_i]:[transform:translate(-1px,_1px)]" title="Gửi tin nhắn" aria-label="Gửi tin nhắn">
-                                <i className={`fa-solid ${isSending || isUploadingImages ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`} aria-hidden="true" />
+                            <button
+                                type="button"
+                                onClick={hasContent ? handleSendMessage : handleSendLike}
+                                disabled={isSending || isUploadingImages}
+                                className={
+                                    hasContent
+                                        ? "w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.08)] active:[transform:scale(0.92)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                                        : "w-8 h-8 rounded-full border-0 bg-transparent text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 flex items-center justify-center text-[1.25rem] cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/40 [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[transform:scale(1.15)] active:[transform:scale(0.88)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                                }
+                                title={hasContent ? 'Gửi tin nhắn' : LIKE_EMOJI_LABEL}
+                                aria-label={hasContent ? 'Gửi tin nhắn' : LIKE_EMOJI_LABEL}
+                            >
+                                <i
+                                    className={`fa-solid ${
+                                        isSending || isUploadingImages
+                                            ? 'fa-spinner fa-spin text-sm'
+                                            : hasContent
+                                            ? 'fa-paper-plane [transform:translate(-1px,_1px)]'
+                                            : 'fa-thumbs-up'
+                                    }`}
+                                    aria-hidden="true"
+                                />
                             </button>
 
                             <EmojiPickerPopover isOpen={isEmojiPickerOpen} onClose={() => setIsEmojiPickerOpen(false)} onEmojiSelect={handleEmojiSelect} triggerRef={emojiButtonRef}/>

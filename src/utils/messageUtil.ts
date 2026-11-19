@@ -1,3 +1,5 @@
+import { LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED } from '@/constants/chatConstants'
+
 export interface MessageAttachment {
     type: 'image' | 'file' | 'sticker'
     url: string
@@ -9,6 +11,8 @@ export interface ExtractedMessage {
     hasAttachments: boolean
     isImageMessage: boolean
     isStickerMessage: boolean
+    isEmojiMessage: boolean
+    unifiedEmoji?: string
 }
 export function createMessagePayload(text: string, attachments?: Array<string | MessageAttachment>): string {
     const trimmedText = text.trim()
@@ -43,6 +47,18 @@ export function createStickerPayload(stickerUrl: string, stickerName?: string): 
     })
 }
 
+export function createEmojiPayload(
+    emoji: string = LIKE_EMOJI_CHAR,
+    unified: string = LIKE_EMOJI_UNIFIED
+): string {
+    return JSON.stringify({
+        text: emoji.trim(),
+        type: 'emoji',
+        emoji: emoji.trim(),
+        unified: unified || '',
+    })
+}
+
 export function isOnlyEmojiMessage(text?: string): { isOnlyEmoji: boolean; count: number } {
     if (!text) return { isOnlyEmoji: false, count: 0 }
     const trimmed = text.trim()
@@ -66,6 +82,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
             hasAttachments: false,
             isImageMessage: false,
             isStickerMessage: false,
+            isEmojiMessage: false,
         }
     }
     const trimmed = rawMessage.trim()
@@ -74,6 +91,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
             const parsed = JSON.parse(trimmed)
             if (parsed && typeof parsed === 'object') {
                 const text = typeof parsed.text === 'string' ? parsed.text : typeof parsed.content === 'string' ? parsed.content : typeof parsed.mes === 'string' ? parsed.mes : ''
+                const isEmoji = parsed.type === 'emoji' || Boolean(parsed.emoji)
                 let attachments: MessageAttachment[] = []
                 if (Array.isArray(parsed.attachments)) {
                     const rawAttachments: unknown[] = parsed.attachments
@@ -112,18 +130,38 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                         hasAttachments: true,
                         isImageMessage: attachments.some((a) => a.type === 'image'),
                         isStickerMessage: attachments.some((a) => a.type === 'sticker'),
+                        isEmojiMessage: false,
+                    }
+                }
+                if (isEmoji) {
+                    const emojiChar = text || String(parsed.emoji || LIKE_EMOJI_CHAR)
+                    const unified = typeof parsed.unified === 'string' && parsed.unified
+                        ? parsed.unified
+                        : (emojiChar === LIKE_EMOJI_CHAR ? LIKE_EMOJI_UNIFIED : undefined)
+                    return {
+                        text: emojiChar,
+                        attachments: [],
+                        hasAttachments: false,
+                        isImageMessage: false,
+                        isStickerMessage: false,
+                        isEmojiMessage: true,
+                        unifiedEmoji: unified,
                     }
                 }
             }
         } catch {
         }
     }
+    const emojiCheck = isOnlyEmojiMessage(rawMessage)
+    const isLikeEmoji = trimmed === LIKE_EMOJI_CHAR
     return {
         text: rawMessage,
         attachments: [],
         hasAttachments: false,
         isImageMessage: false,
         isStickerMessage: false,
+        isEmojiMessage: emojiCheck.isOnlyEmoji || isLikeEmoji,
+        unifiedEmoji: isLikeEmoji ? LIKE_EMOJI_UNIFIED : undefined,
     }
 }
 export function getMediaFromMessages(messages: Array<{ mes: string } | string>, options?: { reverse?: boolean }): string[] {

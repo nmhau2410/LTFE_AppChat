@@ -18,6 +18,7 @@ export default function ProfileTab() {
     const [avatarUrl, setAvatarUrl] = useState<string>(DEFAULT_AVATAR)
     const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
     const [coverUrl, setCoverUrl] = useState<string>(DEFAULT_COVER)
+    const [isUploadingCover, setIsUploadingCover] = useState(false)
 
     const avatarInputRef = useRef<HTMLInputElement>(null)
     const coverInputRef = useRef<HTMLInputElement>(null)
@@ -50,12 +51,31 @@ export default function ProfileTab() {
         }
     }
 
-    const handleCoverChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleCoverChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
-        if (file) {
-            const url = URL.createObjectURL(file)
+        if (!file) return
+        if (!file.type.startsWith('image/')) {
+            toast.error('Vui lòng chọn file hình ảnh')
+            return
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            toast.error('Kích thước ảnh tối đa là 10MB')
+            return
+        }
+        setIsUploadingCover(true)
+        const toastId = toast.loading('Đang tải ảnh bìa lên')
+        try {
+            const url = await uploadImageToCloudinary(file, { maxWidth: 1920, maxHeight: 1080, quality: 0.85 })
             setCoverUrl(url)
-            toast.success('Đã tải ảnh bìa mới!')
+            toast.success('Đã tải ảnh bìa mới lên!', { id: toastId })
+        } catch (error) {
+            console.error('Lỗi tải ảnh bìa:', error)
+            toast.error(error instanceof Error ? error.message : 'Tải ảnh bìa thất bại', { id: toastId })
+        } finally {
+            setIsUploadingCover(false)
+            if (e.target) {
+                e.target.value = ''
+            }
         }
     }
 
@@ -136,11 +156,18 @@ export default function ProfileTab() {
                         Ảnh bìa
                     </label>
                     <div className="[height:8.5rem] w-full [border-radius:0.75rem] overflow-hidden relative bg-slate-100 [border:1px_solid_var(--border,_var(--palette-e2e8f0))]">
-                        <img src={coverUrl} alt="Ảnh bìa" className="w-full h-full [object-fit:cover]" />
+                        <img src={coverUrl} alt="Ảnh bìa" className={`w-full h-full [object-fit:cover] ${isUploadingCover ? 'opacity-50' : ''}`} />
+                        {isUploadingCover && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+                                <i className="fa-solid fa-spinner fa-spin text-white text-xl" aria-hidden="true" />
+                            </div>
+                        )}
                         <input type="file" ref={coverInputRef} onChange={handleCoverChange} accept="image/*" className="hidden" />
-                        <button type="button" onClick={() => coverInputRef.current?.click()} className="absolute bottom-3 right-3 [background-color:rgba(255,_255,_255,_0.9)] [backdrop-filter:blur(4px)] [border:1px_solid_rgba(226,_232,_240,_0.9)] text-slate-800 [padding:0.4rem_0.75rem] [border-radius:0.5rem] text-xs font-semibold [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.05)] flex items-center gap-1.5 cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-white hover:[box-shadow:0_2px_4px_rgba(0,_0,_0,_0.08)] dark:[background-color:rgba(15,_23,_42,_0.9)] dark:border-slate-700 dark:text-slate-200" >
-                            <i className="fa-solid fa-pen" aria-hidden="true" />
-                            Đổi ảnh
+                        <button type="button" disabled={isUploadingCover} onClick={() => coverInputRef.current?.click()} className="absolute bottom-3 right-3 [background-color:rgba(255,_255,_255,_0.9)] [backdrop-filter:blur(4px)] [border:1px_solid_rgba(226,_232,_240,_0.9)] text-slate-800 [padding:0.4rem_0.75rem] [border-radius:0.5rem] text-xs font-semibold [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.05)] flex items-center gap-1.5 cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-white hover:[box-shadow:0_2px_4px_rgba(0,_0,_0,_0.08)] disabled:opacity-50 disabled:cursor-not-allowed dark:[background-color:rgba(15,_23,_42,_0.9)] dark:border-slate-700 dark:text-slate-200">
+                            {isUploadingCover ? (
+                                <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />Đang tải</>) : (
+                                    <><i className="fa-solid fa-pen" aria-hidden="true" />Đổi ảnh</>)
+                            }
                         </button>
                     </div>
                 </div>

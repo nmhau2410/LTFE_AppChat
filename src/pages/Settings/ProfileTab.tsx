@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react'
 import toast from 'react-hot-toast'
 import ProfilePreviewCard from './ProfilePreviewCard'
+import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 const DEFAULT_AVATAR = 'https://i.pinimg.com/736x/20/ef/6b/20ef6b554ea249790281e6677abc4160.jpg'
 const DEFAULT_COVER = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80'
 
@@ -15,17 +16,37 @@ const INITIAL_PROFILE = {
 export default function ProfileTab() {
     const [formData, setFormData] = useState(INITIAL_PROFILE)
     const [avatarUrl, setAvatarUrl] = useState<string>(DEFAULT_AVATAR)
+    const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
     const [coverUrl, setCoverUrl] = useState<string>(DEFAULT_COVER)
 
     const avatarInputRef = useRef<HTMLInputElement>(null)
     const coverInputRef = useRef<HTMLInputElement>(null)
 
-    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
-        if (file) {
-            const url = URL.createObjectURL(file)
+        if (!file) return
+        if (!file.type.startsWith('image/')) {
+            toast.error('Vui lòng chọn file hình ảnh')
+            return
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            toast.error('Kích thước ảnh tối đa là 10MB')
+            return
+        }
+        setIsUploadingAvatar(true)
+        const toastId = toast.loading('Đang tải ảnh đại diện lên')
+        try {
+            const url = await uploadImageToCloudinary(file, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
             setAvatarUrl(url)
-            toast.success('Đã tải ảnh đại diện mới!')
+            toast.success('Đã tải ảnh đại diện mới lên!', { id: toastId })
+        } catch (error) {
+            console.error('Lỗi tải ảnh avatar:', error)
+            toast.error(error instanceof Error ? error.message : 'Tải ảnh đại diện thất bại', { id: toastId })
+        } finally {
+            setIsUploadingAvatar(false)
+            if (e.target) {
+                e.target.value = ''
+            }
         }
     }
 
@@ -80,8 +101,14 @@ export default function ProfileTab() {
 
                 <div className="flex items-center gap-5 mb-6">
                     <div className="relative shrink-0">
-                        <img src={avatarUrl} alt={formData.displayName} className="[width:4.25rem] [height:4.25rem] rounded-full [object-fit:cover] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] bg-slate-100" />
+                        <img src={avatarUrl} alt={formData.displayName} className={`[width:4.25rem] [height:4.25rem] rounded-full [object-fit:cover] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] bg-slate-100 ${isUploadingAvatar ? 'opacity-50' : ''}`}/>
+                        {isUploadingAvatar ? (
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/20 rounded-full">
+                                <i className="fa-solid fa-spinner fa-spin text-white text-lg" aria-hidden="true" />
+                            </div>
+                        ) : (
                         <span className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-emerald-500 [border:2px_solid_var(--card,_var(--palette-ffffff))] dark:border-slate-900" aria-label="Trực tuyến" />
+                        )}
                     </div>
                     <div className="flex flex-col">
                         <span className="[font-size:0.9375rem] font-bold [color:var(--foreground,_var(--palette-0f172a))] mb-1.5 dark:text-slate-50">
@@ -89,10 +116,15 @@ export default function ProfileTab() {
                         </span>
                         <div className="flex items-center gap-2.5">
                             <input type="file" ref={avatarInputRef} onChange={handleAvatarChange} accept="image/*" className="hidden" />
-                            <button type="button" onClick={() => avatarInputRef.current?.click()} className="[padding:0.375rem_0.875rem] text-xs font-semibold [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:0.5rem] text-slate-700 bg-white cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-slate-50 hover:border-slate-300 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700" >
-                                Đổi ảnh
+                            <button type="button" disabled={isUploadingAvatar} onClick={() => avatarInputRef.current?.click()} className="[padding:0.375rem_0.875rem] text-xs font-semibold [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:0.5rem] text-slate-700 bg-white cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700">
+                                {isUploadingAvatar ? (
+                                    <span className="flex items-center gap-1.5">
+                                        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                                        Đang tải
+                                    </span>
+                                ) : ('Đổi ảnh')}
                             </button>
-                            <button type="button" onClick={handleRemoveAvatar} className="bg-transparent border-0 [padding:0.375rem_0.5rem] text-xs font-semibold text-red-500 cursor-pointer [transition:color_0.15s_ease-in-out] hover:text-red-600" >
+                            <button type="button" disabled={isUploadingAvatar} onClick={handleRemoveAvatar} className="bg-transparent border-0 [padding:0.375rem_0.5rem] text-xs font-semibold text-red-500 cursor-pointer [transition:color_0.15s_ease-in-out] hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed">
                                 Xóa ảnh
                             </button>
                         </div>

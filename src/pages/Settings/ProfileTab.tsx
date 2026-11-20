@@ -1,7 +1,9 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import toast from 'react-hot-toast'
 import ProfilePreviewCard from './ProfilePreviewCard'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { updateProfile } from '@/store/slices/userSlice'
 const DEFAULT_AVATAR = 'https://i.pinimg.com/736x/20/ef/6b/20ef6b554ea249790281e6677abc4160.jpg'
 const DEFAULT_COVER = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80'
 
@@ -14,11 +16,32 @@ const INITIAL_PROFILE = {
 }
 
 export default function ProfileTab() {
-    const [formData, setFormData] = useState(INITIAL_PROFILE)
-    const [avatarUrl, setAvatarUrl] = useState<string>(DEFAULT_AVATAR)
+    const dispatch = useAppDispatch()
+    const reduxProfile = useAppSelector((state) => state.user.profile)
+    const [formData, setFormData] = useState({
+        displayName: reduxProfile?.displayName ?? INITIAL_PROFILE.displayName,
+        bio: reduxProfile?.bio ?? INITIAL_PROFILE.bio,
+        gender: reduxProfile?.gender ?? INITIAL_PROFILE.gender,
+        birthday: reduxProfile?.birthday ?? INITIAL_PROFILE.birthday,
+        phone: reduxProfile?.phone ?? INITIAL_PROFILE.phone,
+    })
+    const [avatarUrl, setAvatarUrl] = useState<string>(reduxProfile?.avatarUrl ?? DEFAULT_AVATAR)
     const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
-    const [coverUrl, setCoverUrl] = useState<string>(DEFAULT_COVER)
+    const [coverUrl, setCoverUrl] = useState<string>(reduxProfile?.coverUrl ?? DEFAULT_COVER)
     const [isUploadingCover, setIsUploadingCover] = useState(false)
+    useEffect(() => {
+        if (reduxProfile) {
+            setFormData({
+                displayName: reduxProfile.displayName,
+                bio: reduxProfile.bio,
+                gender: reduxProfile.gender,
+                birthday: reduxProfile.birthday,
+                phone: reduxProfile.phone,
+            })
+            setAvatarUrl(reduxProfile.avatarUrl)
+            setCoverUrl(reduxProfile.coverUrl)
+        }
+    }, [reduxProfile])
 
     const avatarInputRef = useRef<HTMLInputElement>(null)
     const coverInputRef = useRef<HTMLInputElement>(null)
@@ -85,14 +108,35 @@ export default function ProfileTab() {
     }
 
     const handleReset = () => {
+        if (reduxProfile) {
+            setFormData({
+                displayName: reduxProfile.displayName,
+                bio: reduxProfile.bio,
+                gender: reduxProfile.gender,
+                birthday: reduxProfile.birthday,
+                phone: reduxProfile.phone,
+            })
+            setAvatarUrl(reduxProfile.avatarUrl)
+            setCoverUrl(reduxProfile.coverUrl)
+        } else {
         setFormData(INITIAL_PROFILE)
         setAvatarUrl(DEFAULT_AVATAR)
         setCoverUrl(DEFAULT_COVER)
+        }
         toast('Đã hủy các thay đổi')
     }
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        dispatch(updateProfile({
+                displayName: formData.displayName,
+                bio: formData.bio,
+                gender: formData.gender,
+                birthday: formData.birthday,
+                phone: formData.phone,
+                avatarUrl,
+                coverUrl,
+            }))
         toast.success('Cập nhật hồ sơ thành công!')
     }
 

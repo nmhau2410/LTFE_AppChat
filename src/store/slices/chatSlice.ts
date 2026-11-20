@@ -33,6 +33,22 @@ export function sortConversations(conversations: ConversationItem[]): Conversati
     })
 }
 const CACHED_CONVERSATIONS_KEY = 'yumechat_cached_conversations'
+const CACHED_GROUP_AVATARS_KEY = 'yumechat_group_avatars'
+export function loadCachedGroupAvatars(): Record<string, string> {
+    try {
+        const raw = localStorage.getItem(CACHED_GROUP_AVATARS_KEY)
+        if (raw) {
+            const parsed = JSON.parse(raw)
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
+        }
+    } catch {}
+    return {}
+}
+export function saveCachedGroupAvatars(avatars: Record<string, string>): void {
+    try {
+        localStorage.setItem(CACHED_GROUP_AVATARS_KEY, JSON.stringify(avatars))
+    } catch {}
+}
 export function loadCachedConversations(): ConversationItem[] {
     try {
         const raw = localStorage.getItem(CACHED_CONVERSATIONS_KEY)
@@ -336,6 +352,7 @@ interface ChatState {
     hasMoreMessages: boolean
     sendingStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
     sendingError: string | null
+    groupAvatars: Record<string, string>
 }
 const cachedConversations = loadCachedConversations()
 const initialState: ChatState = {
@@ -351,6 +368,7 @@ const initialState: ChatState = {
     hasMoreMessages: true,
     sendingStatus: 'idle',
     sendingError: null,
+    groupAvatars: loadCachedGroupAvatars(),
 }
 export const chatSlice = createSlice({
     name: 'chat',
@@ -403,13 +421,29 @@ export const chatSlice = createSlice({
         removeOptimisticMessage: (state, action: PayloadAction<number>) => {
             state.messages = state.messages.filter((m) => m.id !== action.payload)
         },
-        receiveChatMessage: (state, action: PayloadAction<ChatMessageItem | { message: ChatMessageItem; currentUser?: string | null }>,) => {
+        receiveChatMessage: (state, action: PayloadAction<ChatMessageItem | {
+            message: ChatMessageItem;
+            currentUser?: string | null
+        }>,) => {
             const incoming = 'message' in action.payload ? action.payload.message : action.payload
             const currentLoggedInUser = 'currentUser' in action.payload && action.payload.currentUser ? action.payload.currentUser : loadSession()?.user ?? null
             const isSelf = Boolean(currentLoggedInUser && incoming.name.trim().toLowerCase() === currentLoggedInUser.trim().toLowerCase(),)
             let targetConversationName = ''
             if (incoming.type === 1) {
                 targetConversationName = incoming.to.trim()
+                if (incoming.mes) {
+                    try {
+                        const trimmedMes = incoming.mes.trim()
+                        if (trimmedMes.startsWith('{') && trimmedMes.endsWith('}')) {
+                            const parsed = JSON.parse(trimmedMes)
+                            if (parsed.avatarUrl && (parsed.systemAction === 'update_group_avatar' || parsed.text?.includes('đã cập nhật ảnh đại diện nhóm'))) {
+                                state.groupAvatars[targetConversationName] = parsed.avatarUrl
+                                saveCachedGroupAvatars(state.groupAvatars)
+                            }
+                        }
+                    } catch {
+                    }
+                }
             } else {
                 targetConversationName = isSelf ? incoming.to.trim() : incoming.name.trim()
             }
@@ -434,6 +468,15 @@ export const chatSlice = createSlice({
             if (!isDuplicate) {
                 state.messages.push(incoming)
             }
+        },
+        setGroupAvatar: (state, action: PayloadAction<{ groupName: string; avatarUrl: string }>,) => {
+            const {groupName, avatarUrl} = action.payload
+            state.groupAvatars[groupName] = avatarUrl
+            saveCachedGroupAvatars(state.groupAvatars)
+        },
+        removeGroupAvatar: (state, action: PayloadAction<string>) => {
+            delete state.groupAvatars[action.payload]
+            saveCachedGroupAvatars(state.groupAvatars)
         },
     },
     extraReducers: (builder) => {
@@ -621,5 +664,5 @@ export const initChatWebSocketListener = (dispatch: (action: unknown) => void) =
         dispatch(receiveChatMessage({ message: messageItem, currentUser }))
     })
 }
-export const {setCurrentChatTarget, clearMessages, addOptimisticMessage, removeOptimisticMessage, receiveChatMessage,} = chatSlice.actions
+export const {setCurrentChatTarget, clearMessages, addOptimisticMessage, removeOptimisticMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar,} = chatSlice.actions
 export default chatSlice.reducer

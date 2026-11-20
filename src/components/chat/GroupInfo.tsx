@@ -1,8 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { checkMultipleUsersOnline } from '@/store/slices/userSlice'
 import { getMediaFromMessages } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
+import toast from 'react-hot-toast'
+import { setGroupAvatar, removeGroupAvatar, sendChat } from '@/store/slices/chatSlice'
+import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
     name: string
@@ -46,6 +49,11 @@ export default function GroupInfo({
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const messagesError = useAppSelector((state) => state.chat.messagesError)
     const isNotInRoom = messagesError === 'Room not found or You not in room'
+    const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
+    const currentAvatar = groupAvatars[groupName]
+    const [isUploading, setIsUploading] = useState(false)
+    const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false)
+    const fileInputRef = useRef<HTMLInputElement>(null)
     const [isMembersOpen, setIsMembersOpen] = useState(true)
     const [isMediaOpen, setIsMediaOpen] = useState(true)
     const [showAllMedia, setShowAllMedia] = useState(false)
@@ -88,6 +96,54 @@ export default function GroupInfo({
     const toggleMemberMenu = (id: string) => {
         setActiveMenuMemberId((prev) => (prev === id ? null : id))
     }
+    const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (!file) return
+        if (!file.type.startsWith('image/')) {
+            toast.error('Vui lòng chọn file hình ảnh')
+            return
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            toast.error('Kích thước ảnh tối đa là 10MB')
+            return
+        }
+        setIsUploading(true)
+        const toastId = toast.loading('Đang tải ảnh đại diện nhóm')
+        try {
+            let url = ''
+            try {
+                url = await uploadImageToCloudinary(file, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
+            } catch (uploadErr) {
+                console.warn('Cập nhật thất bại:', uploadErr)
+                url = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader()
+                    reader.onload = () => resolve(reader.result as string)
+                    reader.onerror = reject
+                    reader.readAsDataURL(file)
+                })
+            }
+            dispatch(setGroupAvatar({ groupName, avatarUrl: url }))
+            toast.success('Đã cập nhật ảnh đại diện nhóm!', { id: toastId })
+            try {
+                const senderName = currentUser?.trim() || 'Người dùng'
+                const payload = JSON.stringify({
+                    text: `${senderName} đã cập nhật ảnh đại diện nhóm`,
+                    avatarUrl: url,
+                    systemAction: 'update_group_avatar',
+                })
+                dispatch(sendChat(payload))
+            } catch {}
+        } catch (err) {
+            toast.error('Không thể cập nhật ảnh nhóm: ' + (err instanceof Error ? err.message : 'Có lỗi xảy ra'), { id: toastId })
+        } finally {
+            setIsUploading(false)
+            if (fileInputRef.current) fileInputRef.current.value = ''
+        }
+    }
+    const handleRemoveAvatar = () => {
+        dispatch(removeGroupAvatar(groupName))
+        toast.success('Đã xóa ảnh đại diện nhóm')
+    }
     const groupInitial = groupName.trim().charAt(0).toUpperCase() || 'P'
     return (
         <aside className="[width:21.5rem] h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin nhóm hội thoại">            <div className="flex items-center justify-between [padding:1rem_1.125rem_0.875rem_1.125rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
@@ -112,14 +168,37 @@ export default function GroupInfo({
                     </div> ) : (
                     <>
                     <div className="flex flex-col items-center [padding:1.25rem_1rem_1rem_1rem]">
-                        <div className="relative mb-3">
-                            <div className="[width:4.75rem] [height:4.75rem] rounded-full bg-blue-100 [color:var(--palette-1e40af)] font-bold text-2xl flex items-center justify-center [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]">
+                        <input type="file" ref={fileInputRef} onChange={handleAvatarChange} accept="image/*" className="hidden"/>
+                        <div className="relative mb-3 group/avatar">
+                            <div className="[width:4.75rem] [height:4.75rem] rounded-full overflow-hidden flex items-center justify-center [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)] relative cursor-pointer" onClick={() => {
+                                    if (currentAvatar) {
+                                        setAvatarLightboxOpen(true)
+                                    } else {
+                                        fileInputRef.current?.click()
+                                    }
+                                }} title={currentAvatar ? 'Xem ảnh đại diện nhóm' : 'Thay đổi ảnh nhóm'}>
+                                {currentAvatar ? (
+                                    <img src={currentAvatar} alt={groupName} className="w-full h-full object-cover [transition:transform_0.2s] group-hover/avatar:scale-105"/>) : (
+                                    <div className="w-full h-full bg-blue-100 [color:var(--palette-1e40af)] font-bold text-2xl flex items-center justify-center">
                                 <span>{groupInitial}</span>
                             </div>
-                            <button type="button" className="absolute [bottom:0] [right:0] [width:1.625rem] [height:1.625rem] rounded-full bg-slate-100 text-slate-600 [border:2px_solid_var(--palette-ffffff)] flex items-center justify-center [font-size:0.6875rem] cursor-pointer [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.1)] [transition:all_0.15s] hover:bg-slate-200 hover:text-slate-900" title="Thay đổi ảnh nhóm" aria-label="Thay đổi ảnh nhóm">
+                                )}
+                                {isUploading && (<div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white rounded-full"><i className="fa-solid fa-spinner fa-spin text-xl" /></div>)}
+                            </div>
+                            <button type="button" onClick={(e) => {
+                                    e.stopPropagation()
+                                    fileInputRef.current?.click()
+                                }} disabled={isUploading} className="absolute [bottom:0] [right:0] [width:1.625rem] [height:1.625rem] rounded-full bg-slate-100 text-slate-600 [border:2px_solid_var(--palette-ffffff)] flex items-center justify-center [font-size:0.6875rem] cursor-pointer [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.1)] [transition:all_0.15s] hover:bg-slate-200 hover:text-slate-900 disabled:opacity-50" title="Thay đổi ảnh nhóm" aria-label="Thay đổi ảnh nhóm">
+                                {isUploading ? (<i className="fa-solid fa-spinner fa-spin text-[10px]" aria-hidden="true" />) : (
                                 <i className="fa-solid fa-camera" aria-hidden="true" />
+                                )}
                             </button>
                             </div>
+                        {currentAvatar && (<div className="flex items-center gap-2 mb-3">
+                                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="text-xs text-blue-600 hover:underline bg-transparent border-0 cursor-pointer font-medium p-0">Đổi ảnh</button>
+                                <span className="text-slate-300">•</span>
+                                <button type="button" onClick={handleRemoveAvatar} disabled={isUploading} className="text-xs text-red-500 hover:underline bg-transparent border-0 cursor-pointer font-medium p-0">Gỡ ảnh</button>
+                            </div>)}
                         <div className="flex items-center [gap:0.45rem] mb-5">
                             <span className="[font-size:1.05rem] font-bold text-slate-900">{groupName}</span>
                             <button type="button" className="bg-transparent text-slate-500 border-0 w-6 h-6 rounded-full flex items-center justify-center [font-size:0.8125rem] cursor-pointer [transition:all_0.15s] hover:bg-slate-100 hover:text-slate-900" title="Đổi tên nhóm" aria-label="Đổi tên nhóm">
@@ -313,6 +392,14 @@ export default function GroupInfo({
                 initialIndex={lightboxIndex}
                 onClose={() => setLightboxOpen(false)}
             />
+            {currentAvatar && (
+                <ImageModal
+                    isOpen={avatarLightboxOpen}
+                    images={[currentAvatar]}
+                    initialIndex={0}
+                    onClose={() => setAvatarLightboxOpen(false)}
+                />
+            )}
         </aside>
     )
 }

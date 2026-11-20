@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useAppDispatch } from '@/store/hooks'
-import { createRoom } from '@/store/slices/chatSlice'
+import { createRoom, setGroupAvatar } from '@/store/slices/chatSlice'
+import { uploadImageToCloudinary } from '@/services/upload/uploadService'
+import toast from 'react-hot-toast'
 
 interface CreateRoomModalProps {
     isOpen: boolean
@@ -14,13 +16,29 @@ export default function CreateRoomModal({
 }: CreateRoomModalProps) {
     const dispatch = useAppDispatch()
     const [roomName, setRoomName] = useState('')
+    const [avatarFile, setAvatarFile] = useState<File | null>(null)
+    const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
     const [error, setError] = useState('')
     const [isLoading, setIsLoading] = useState(false)
+    const fileInputRef = useRef<HTMLInputElement>(null)
     if (!isOpen) return null
     const handleClose = () => {
         setRoomName('')
+        setAvatarFile(null)
+        setAvatarPreview(null)
         setError('')
         onClose()
+    }
+    const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (!file) return
+        if (!file.type.startsWith('image/')) {
+            toast.error('Vui lòng chọn file hình ảnh')
+            return
+        }
+        setAvatarFile(file)
+        const previewUrl = URL.createObjectURL(file)
+        setAvatarPreview(previewUrl)
     }
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -32,6 +50,24 @@ export default function CreateRoomModal({
         setIsLoading(true)
         try {
             await dispatch(createRoom(trimmedName)).unwrap()
+            if (avatarFile) {
+                try {
+                    let url = ''
+                    try {
+                        url = await uploadImageToCloudinary(avatarFile, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
+                    } catch {
+                        url = await new Promise<string>((resolve, reject) => {
+                            const reader = new FileReader()
+                            reader.onload = () => resolve(reader.result as string)
+                            reader.onerror = reject
+                            reader.readAsDataURL(avatarFile)
+                        })
+                    }
+                    dispatch(setGroupAvatar({ groupName: trimmedName, avatarUrl: url }))
+                } catch {
+                    console.warn('Không thể cập nhật ảnh đại diện nhóm')
+                }
+            }
             onCreateRoom?.(trimmedName)
             handleClose()
         } catch (err) {
@@ -54,6 +90,24 @@ export default function CreateRoomModal({
                     </button>
                 </div>
                 <form onSubmit={handleSubmit}>
+                    <div className="flex flex-col items-center mb-5">
+                        <input type="file" ref={fileInputRef} onChange={handleAvatarSelect} accept="image/*" className="hidden"/>
+                        <div onClick={() => fileInputRef.current?.click()} className="relative w-20 h-20 rounded-full border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition group" title="Chọn ảnh đại diện cho nhóm">
+                            {avatarPreview ? (<img src={avatarPreview} alt="Xem trước ảnh nhóm" className="w-full h-full object-cover" />) : (
+                                <>
+                                    <i className="fa-solid fa-camera text-slate-400 group-hover:text-blue-500 text-xl mb-1 transition" />
+                                    <span className="text-[10px] text-slate-400 group-hover:text-blue-500 font-medium">Ảnh nhóm</span>
+                                </>
+                            )}
+                            <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs transition font-medium">Đổi ảnh</div>
+                        </div>
+                        {avatarPreview && (<button type="button" onClick={(e) => {
+                                    e.stopPropagation()
+                                    setAvatarFile(null)
+                                    setAvatarPreview(null)
+                                    if (fileInputRef.current) fileInputRef.current.value = ''
+                                }} className="mt-1.5 text-xs text-red-500 hover:underline bg-transparent border-0 cursor-pointer font-medium">Xóa ảnh</button>)}
+                    </div>
                     <div className="mb-4">
                         <label className="block text-sm font-semibold text-slate-700 mb-1.5">Tên nhóm
                         </label>

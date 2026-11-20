@@ -74,6 +74,7 @@ export default function ChatSidebar({
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const status = useAppSelector((state) => state.chat.status)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
+    const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
     const [searchQuery, setSearchQuery] = useState('')
     const [isSearching, setIsSearching] = useState(false)
     const [currentFilter, setCurrentFilter] = useState<'all' | 'group' | 'direct'>('all')
@@ -195,6 +196,8 @@ export default function ChatSidebar({
                                 const palette = getAvatarPalette(displayName)
                                 const initial = getInitial(displayName)
                                 const isOnline = item.type === 0 ? Boolean(userOnlineMap[item.name.trim()]) : false
+                                const isGroup = item.type === 1
+                                const groupAvatar = isGroup ? groupAvatars[item.name] : undefined
                                 return (
                                     <button
                                         key={`${item.type}-${item.name}`}
@@ -208,6 +211,8 @@ export default function ChatSidebar({
                                         }`}
                                     >
                                         <div className="relative shrink-0">
+                                            {isGroup && groupAvatar ? (
+                                                <img src={groupAvatar} alt={displayName} className="w-11 h-11 rounded-full object-cover shrink-0"/>) : (
                                             <div
                                                 className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.875rem]"
                                                 style={{
@@ -217,6 +222,7 @@ export default function ChatSidebar({
                                             >
                                                 {initial}
                                             </div>
+                                            )}
                                             {item.type === 1 ? (
                                                 <span
                                                     className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]"

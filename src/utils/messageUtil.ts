@@ -4,12 +4,14 @@ export interface MessageAttachment {
     type: 'image' | 'file' | 'sticker'
     url: string
     name?: string
+    size?: number
 }
 export interface ExtractedMessage {
     text: string
     attachments: MessageAttachment[]
     hasAttachments: boolean
     isImageMessage: boolean
+    isFileMessage: boolean
     isStickerMessage: boolean
     isEmojiMessage: boolean
     unifiedEmoji?: string
@@ -81,6 +83,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
             attachments: [],
             hasAttachments: false,
             isImageMessage: false,
+            isFileMessage: false,
             isStickerMessage: false,
             isEmojiMessage: false,
         }
@@ -100,12 +103,13 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                             return { type: 'image', url: item.trim() }
                         }
                         if (item && typeof item === 'object' && 'url' in item) {
-                            const obj = item as { type?: string; url: string; name?: string }
+                            const obj = item as { type?: string; url: string; name?: string; size?: number }
                             const type = obj.type === 'sticker' ? 'sticker' : obj.type === 'file' ? 'file' : 'image'
                             return {
                                 type,
                                 url: String(obj.url),
                                 name: obj.name ? String(obj.name) : undefined,
+                                size: typeof obj.size === 'number' ? obj.size : undefined,
                             }
                         }
                         return null
@@ -120,6 +124,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                             type,
                             url: parsed.url.trim(),
                             name: parsed.name ? String(parsed.name) : undefined,
+                            size: typeof parsed.size === 'number' ? parsed.size : undefined,
                         },
                     ]
                 }
@@ -129,6 +134,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                         attachments,
                         hasAttachments: true,
                         isImageMessage: attachments.some((a) => a.type === 'image'),
+                        isFileMessage: attachments.some((a) => a.type === 'file'),
                         isStickerMessage: attachments.some((a) => a.type === 'sticker'),
                         isEmojiMessage: false,
                     }
@@ -143,6 +149,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                         attachments: [],
                         hasAttachments: false,
                         isImageMessage: false,
+                        isFileMessage: false,
                         isStickerMessage: false,
                         isEmojiMessage: true,
                         unifiedEmoji: unified,
@@ -159,6 +166,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
         attachments: [],
         hasAttachments: false,
         isImageMessage: false,
+        isFileMessage: false,
         isStickerMessage: false,
         isEmojiMessage: emojiCheck.isOnlyEmoji || isLikeEmoji,
         unifiedEmoji: isLikeEmoji ? LIKE_EMOJI_UNIFIED : undefined,
@@ -178,4 +186,76 @@ export function getMediaFromMessages(messages: Array<{ mes: string } | string>, 
         }
     }
     return shouldReverse ? urls.reverse() : urls
+}
+export function formatFileSize(bytes?: number): string {
+    if (!bytes || bytes <= 0) return ''
+    const units = ['B', 'KB', 'MB', 'GB']
+    let size = bytes
+    let unitIndex = 0
+    while (size >= 1024 && unitIndex < units.length - 1) {
+        size /= 1024
+        unitIndex++
+    }
+    return `${size.toFixed(unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`
+}
+export function getFileIconInfo(fileName?: string) {
+    if (!fileName) {
+        return { icon: 'fa-solid fa-file-lines', color: 'text-slate-500', bg: 'bg-slate-100 dark:bg-slate-800' }
+    }
+    const ext = fileName.split('.').pop()?.toLowerCase() || ''
+    switch (ext) {
+        case 'pdf':
+            return { icon: 'fa-solid fa-file-pdf', color: 'text-red-500', bg: 'bg-red-50 dark:bg-red-950/30' }
+        case 'doc':
+        case 'docx':
+            return { icon: 'fa-solid fa-file-word', color: 'text-blue-500', bg: 'bg-blue-50 dark:bg-blue-950/30' }
+        case 'xls':
+        case 'xlsx':
+        case 'csv':
+            return { icon: 'fa-solid fa-file-excel', color: 'text-emerald-500', bg: 'bg-emerald-50 dark:bg-emerald-950/30' }
+        case 'ppt':
+        case 'pptx':
+            return { icon: 'fa-solid fa-file-powerpoint', color: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/30' }
+        case 'zip':
+        case 'rar':
+        case '7z':
+        case 'tar':
+        case 'gz':
+            return { icon: 'fa-solid fa-file-zipper', color: 'text-yellow-600', bg: 'bg-yellow-50 dark:bg-yellow-950/30' }
+        case 'mp3':
+        case 'wav':
+        case 'ogg':
+        case 'flac':
+            return { icon: 'fa-solid fa-file-audio', color: 'text-purple-500', bg: 'bg-purple-50 dark:bg-purple-950/30' }
+        case 'mp4':
+        case 'mov':
+        case 'avi':
+        case 'mkv':
+            return { icon: 'fa-solid fa-file-video', color: 'text-rose-500', bg: 'bg-rose-50 dark:bg-rose-950/30' }
+        case 'txt':
+        case 'json':
+        case 'js':
+        case 'ts':
+        case 'html':
+        case 'css':
+        case 'py':
+            return { icon: 'fa-solid fa-file-code', color: 'text-cyan-600', bg: 'bg-cyan-50 dark:bg-cyan-950/30' }
+        default:
+            return { icon: 'fa-solid fa-file-lines', color: 'text-slate-500', bg: 'bg-slate-100 dark:bg-slate-800' }
+    }
+}
+export function getFilesFromMessages(messages: Array<{ mes: string } | string>, options?: { reverse?: boolean }): MessageAttachment[] {
+    const files: MessageAttachment[] = []
+    const shouldReverse = options?.reverse ?? true
+    for (const item of messages) {
+        const rawMes = typeof item === 'string' ? item : item?.mes
+        if (!rawMes) continue
+        const extracted = extractMessageContent(rawMes)
+        for (const att of extracted.attachments) {
+            if (att.type === 'file' && att.url) {
+                files.push(att)
+            }
+        }
+    }
+    return shouldReverse ? files.reverse() : files
 }

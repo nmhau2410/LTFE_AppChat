@@ -1,4 +1,4 @@
-import { LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED } from '@/constants/chatConstants'
+import { LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 
 export interface MessageAttachment {
     type: 'image' | 'file' | 'sticker'
@@ -50,14 +50,13 @@ export function createStickerPayload(stickerUrl: string, stickerName?: string): 
 }
 
 export function createEmojiPayload(
-    emoji: string = LIKE_EMOJI_CHAR,
-    unified: string = LIKE_EMOJI_UNIFIED
+    unified: string = LIKE_EMOJI_UNIFIED,
+    name: string = LIKE_EMOJI_LABEL
 ): string {
     return JSON.stringify({
-        text: emoji.trim(),
         type: 'emoji',
-        emoji: emoji.trim(),
-        unified: unified || '',
+        unified: unified || LIKE_EMOJI_UNIFIED,
+        name: name || LIKE_EMOJI_LABEL,
     })
 }
 
@@ -140,12 +139,16 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                     }
                 }
                 if (isEmoji) {
-                    const emojiChar = text || String(parsed.emoji || LIKE_EMOJI_CHAR)
                     const unified = typeof parsed.unified === 'string' && parsed.unified
                         ? parsed.unified
-                        : (emojiChar === LIKE_EMOJI_CHAR ? LIKE_EMOJI_UNIFIED : undefined)
+                        : LIKE_EMOJI_UNIFIED
+                    const label = typeof parsed.name === 'string' && parsed.name
+                        ? parsed.name
+                        : typeof parsed.text === 'string' && parsed.text
+                        ? parsed.text
+                        : LIKE_EMOJI_LABEL
                     return {
-                        text: emojiChar,
+                        text: label,
                         attachments: [],
                         hasAttachments: false,
                         isImageMessage: false,

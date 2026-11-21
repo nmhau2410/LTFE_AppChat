@@ -12,7 +12,7 @@ import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
-import { LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
+import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
@@ -292,7 +292,7 @@ export default function ChatArea({
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
         setIsSending(true)
-        const payload = createEmojiPayload(LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED)
+        const payload = createEmojiPayload(LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL)
         try {
             await dispatch(sendChat(payload)).unwrap()
             textareaRef.current?.focus()

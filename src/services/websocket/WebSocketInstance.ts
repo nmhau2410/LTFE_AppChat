@@ -114,7 +114,14 @@ class WebSocketInstance {
                 offAuth()
                 if (res.status === 'success') resolve(res as WsResponse<T>)
                 else reject(new Error(res.mes ?? 'Có lỗi xảy ra'))})
-            if (event !== 'LOGIN' && event !== 'REGISTER' && event !== 'RE_LOGIN') {
+            if (event === 'LOGOUT') {
+                offAuth = this.subscribe('AUTH' as WsEventName, (res) => {
+                    clearTimeout(timer)
+                    off()
+                    offAuth()
+                    resolve({ status: 'success', event: 'LOGOUT', mes: res.mes } as WsResponse<T>)
+                })
+            } else if (event !== 'LOGIN' && event !== 'REGISTER' && event !== 'RE_LOGIN') {
                 offAuth = this.subscribe('AUTH' as WsEventName, (res) => {
                     if (res.status === 'error') {
                         clearTimeout(timer)

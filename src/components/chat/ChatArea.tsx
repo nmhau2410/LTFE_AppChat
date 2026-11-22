@@ -6,6 +6,9 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
+import { createMessagePayload, extractMessageContent } from '@/utils/messageUtil'
+import { uploadMultipleImages } from '@/services/upload/uploadService'
+import ImageModal from '@/components/common/ImageModal.tsx'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
@@ -95,8 +98,74 @@ export default function ChatArea({
     const [loadingMore, setLoadingMore] = useState(false)
     const [alignMode, setAlignMode] = useState<'left' | 'center' | 'right'>('left')
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
+    const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+    const [previewUrls, setPreviewUrls] = useState<string[]>([])
+    const [isUploadingImages, setIsUploadingImages] = useState(false)
+    const [lightboxOpen, setLightboxOpen] = useState(false)
+    const [lightboxImages, setLightboxImages] = useState<string[]>([])
+    const [lightboxIndex, setLightboxIndex] = useState(0)
+    const handleOpenLightbox = (images: string[], index = 0) => {
+        setLightboxImages(images)
+        setLightboxIndex(index)
+        setLightboxOpen(true)
+    }
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
+    const fileInputRef = useRef<HTMLInputElement>(null)
+    const previewUrlsRef = useRef<string[]>([])
+    useEffect(() => {
+        previewUrlsRef.current = previewUrls
+    }, [previewUrls])
+    useEffect(() => {
+        return () => {
+            previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+        }
+    }, [])
+    const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = Array.from(e.target.files || [])
+        if (files.length === 0) return
+        const imageFiles = files.filter((f) => f.type.startsWith('image/'))
+        if (imageFiles.length === 0) {
+            toast.error('Vui lòng chọn file hình ảnh (JPG, PNG, WEBP, GIF,...)')
+            return
+        }
+        const newPreviews = imageFiles.map((file) => URL.createObjectURL(file))
+        setSelectedFiles((prev) => [...prev, ...imageFiles])
+        setPreviewUrls((prev) => [...prev, ...newPreviews])
+        if (fileInputRef.current) {
+            fileInputRef.current.value = ''
+        }
+    }
+    const handleRemoveSelectedFile = (index: number) => {
+        if (previewUrls[index]) {
+            URL.revokeObjectURL(previewUrls[index])
+        }
+        setSelectedFiles((prev) => prev.filter((_, i) => i !== index))
+        setPreviewUrls((prev) => prev.filter((_, i) => i !== index))
+    }
+    const handleClearSelectedFiles = () => {
+        previewUrls.forEach((url) => URL.revokeObjectURL(url))
+        setSelectedFiles([])
+        setPreviewUrls([])
+    }
+    const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+        const items = e.clipboardData?.items
+        if (!items) return
+        const imageFiles: File[] = []
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].type.startsWith('image/')) {
+                const file = items[i].getAsFile()
+                if (file) {
+                    imageFiles.push(file)
+                }
+            }
+        }
+        if (imageFiles.length > 0) {
+            const newPreviews = imageFiles.map((file) => URL.createObjectURL(file))
+            setSelectedFiles((prev) => [...prev, ...imageFiles])
+            setPreviewUrls((prev) => [...prev, ...newPreviews])
+        }
+    }
     useEffect(() => {
         const unsubscribe = initChatWebSocketListener(dispatch)
         return () => {
@@ -151,15 +220,40 @@ export default function ChatArea({
     }
     const handleSendMessage = async () => {
         const trimmed = inputValue.trim()
-        if (!trimmed || isSending) return
-        const messageToSend = inputValue
-        setInputValue('')
+        const hasFiles = selectedFiles.length > 0
+        if ((!trimmed && !hasFiles) || isSending || isUploadingImages) return
         setIsSending(true)
+        let uploadedUrls: string[] = []
+        if (hasFiles) {
+            setIsUploadingImages(true)
+            try {
+                uploadedUrls = await uploadMultipleImages(selectedFiles)
+            } catch (err) {
+                const errorMsg = err instanceof Error ? err.message : 'Tải ảnh lên thất bại'
+                toast.error(errorMsg)
+                setIsUploadingImages(false)
+                setIsSending(false)
+                return
+            } finally {
+                setIsUploadingImages(false)
+            }
+        }
+        const payload = createMessagePayload(
+            inputValue,
+            uploadedUrls.map((url) => ({ type: 'image' as const, url }))
+        )
+        const savedInput = inputValue
+        const savedFiles = [...selectedFiles]
+        const savedPreviews = [...previewUrls]
+        setInputValue('')
+        handleClearSelectedFiles()
         try {
-            await dispatch(sendChat(messageToSend)).unwrap()
+            await dispatch(sendChat(payload)).unwrap()
             textareaRef.current?.focus()
         } catch (err) {
-            setInputValue(messageToSend)
+            setInputValue(savedInput)
+            setSelectedFiles(savedFiles)
+            setPreviewUrls(savedPreviews)
             const errorMsg = typeof err === 'string' ? err : 'Gửi tin nhắn thất bại'
             toast.error(errorMsg)
             textareaRef.current?.focus()
@@ -913,6 +1007,9 @@ export default function ChatArea({
                             const isSelf = currentUser ? msg.name === currentUser : false
                             const palette = getAvatarPalette(msg.name)
                             const initial = getInitial(msg.name)
+                            const extracted = extractMessageContent(msg.mes)
+                            const imageAttachments = extracted.attachments.filter((a) => a.type === 'image')
+                            const hasImages = imageAttachments.length > 0
                             return (
                                 <div
                                     key={msg.id}
@@ -939,11 +1036,20 @@ export default function ChatArea({
                                             </div>
                                         )}
                                         <div
-                                            className={`[padding:0.625rem_1.125rem] text-sm [line-height:1.45] [word-break:break-word] ${isSelf
+                                            className={`${!extracted.text && hasImages ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                 ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                 : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                             }`}
                                         >
+                                            {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text ? 'mb-2' : ''}`}>
+                                                    {imageAttachments.map((img, imgIdx) => (
+                                                        <div key={imgIdx} onClick={() => handleOpenLightbox(imageAttachments.map((a) => a.url), imgIdx)} className="relative rounded-lg overflow-hidden bg-black/5 group cursor-pointer" title="Bấm để xem ảnh phóng to">
+                                                            <img src={img.url} alt="Ảnh đính kèm" loading="lazy" className={`w-full object-cover rounded-lg transition duration-150 group-hover:opacity-95 ${imageAttachments.length === 1 ? 'max-h-80 w-auto' : 'h-32 sm:h-36'}`}/>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            {extracted.text && (
                                             <ReactMarkdown
                                                 remarkPlugins={[remarkGfm]}
                                                 rehypePlugins={[rehypeRaw]}
@@ -985,8 +1091,9 @@ export default function ChatArea({
                                                     ),
                                                     p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
                                                 }}>
-                                            {formatMessageLinks(msg.mes)}
+                                            {formatMessageLinks(extracted.text)}
                                             </ReactMarkdown>
+                                            )}
                                         </div>
                                         {isSelf && (
                                             <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">
@@ -1041,11 +1148,30 @@ export default function ChatArea({
                                 <i className="fa-solid fa-list-ol" aria-hidden="true" />
                             </button>
                         </div>
+                        {previewUrls.length > 0 && (
+                            <div className="flex items-center gap-2 p-2 px-4 bg-slate-50 border-b border-slate-200 overflow-x-auto select-none">
+                                {previewUrls.map((url, idx) => (
+                                    <div key={idx} className="relative group shrink-0 w-16 h-16 rounded-lg overflow-hidden border border-slate-300 bg-black/5">
+                                        <img src={url} alt={`Ảnh xem trước ${idx + 1}`} className="w-full h-full object-cover"/>
+                                        <button type="button" onClick={() => handleRemoveSelectedFile(idx)} disabled={isUploadingImages || isSending} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa ảnh này">
+                                            <i className="fa-solid fa-xmark" aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                ))}
+                                {isUploadingImages && (
+                                    <div className="flex items-center gap-1.5 text-xs text-blue-600 font-medium px-2.5 py-1.5 bg-blue-50 rounded-lg shrink-0">
+                                        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                                        <span>Đang tải ảnh lên</span>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem]">
                             <div className="flex-1 relative flex items-center min-w-0">
-                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} placeholder="Nhập tin nhắn..." rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
+                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} onPaste={handlePaste} placeholder={previewUrls.length > 0 ? "Thêm chú thích cho ảnh..." : "Nhập tin nhắn..."} rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
                             </div>
-                            <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
+                            <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*" multiple className="hidden"/>
+                            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isSending || isUploadingImages} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
                             </button>
                             <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Nhãn dán" aria-label="Nhãn dán">
@@ -1054,13 +1180,19 @@ export default function ChatArea({
                             <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Biểu cảm" aria-label="Biểu cảm">
                                 <i className="fa-regular fa-face-smile" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={handleSendMessage} disabled={!inputValue.trim() || isSending} className="w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.04)] active:[transform:scale(0.96)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 [&_i]:[transform:translate(-1px,_1px)]" title="Gửi tin nhắn" aria-label="Gửi tin nhắn">
-                                <i className={`fa-solid ${isSending ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`} aria-hidden="true" />
+                            <button type="button" onClick={handleSendMessage} disabled={(!inputValue.trim() && selectedFiles.length === 0) || isSending || isUploadingImages} className="w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.04)] active:[transform:scale(0.96)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 [&_i]:[transform:translate(-1px,_1px)]" title="Gửi tin nhắn" aria-label="Gửi tin nhắn">
+                                <i className={`fa-solid ${isSending || isUploadingImages ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`} aria-hidden="true" />
                             </button>
                         </div>
                     </>
                 )}
             </footer>
+            <ImageModal
+                isOpen={lightboxOpen}
+                images={lightboxImages}
+                initialIndex={lightboxIndex}
+                onClose={() => setLightboxOpen(false)}
+            />
         </section>
     )
 }

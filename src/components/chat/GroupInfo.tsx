@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { checkMultipleUsersOnline } from '@/store/slices/userSlice'
+import { getMediaFromMessages } from '@/utils/messageUtil'
+import ImageModal from '@/components/common/ImageModal'
 interface Member {
     id: string
     name: string
@@ -32,7 +34,6 @@ function getAvatarPalette(name: string) {
 function getInitial(name: string): string {
     return name.trim().charAt(0).toUpperCase() || '?'
 }
-const mediaThumbnails = ['', '', '', '', '',]
 export default function GroupInfo({
     onClose,
     groupName = 'Project Team',
@@ -40,11 +41,21 @@ export default function GroupInfo({
 }: GroupInfoProps) {
     const dispatch = useAppDispatch()
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
+    const messages = useAppSelector((state) => state.chat.messages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const messagesError = useAppSelector((state) => state.chat.messagesError)
     const isNotInRoom = messagesError === 'Room not found or You not in room'
     const [isMembersOpen, setIsMembersOpen] = useState(true)
+    const [isMediaOpen, setIsMediaOpen] = useState(true)
+    const [showAllMedia, setShowAllMedia] = useState(false)
+    const [lightboxOpen, setLightboxOpen] = useState(false)
+    const [lightboxIndex, setLightboxIndex] = useState(0)
+    const mediaList = getMediaFromMessages(messages)
+    const handleOpenLightbox = (index: number) => {
+        setLightboxIndex(index)
+        setLightboxOpen(true)
+    }
     const [isMuted, setIsMuted] = useState(false)
     const [isPinned, setIsPinned] = useState(false)
     const [copied, setCopied] = useState(false)
@@ -222,24 +233,37 @@ export default function GroupInfo({
                             )}
                         </div>
                         <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-3">
-                            <button type="button" className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
+                            <button type="button" onClick={() => setIsMediaOpen(!isMediaOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
                                 <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900">
                                     <i className="fa-regular fa-images text-slate-500 text-sm" aria-hidden="true" />
-                                    <span>Ảnh &amp; Video (6)</span>
+                                    <span>Ảnh &amp; Video ({mediaList.length})</span>
                                 </div>
-                                <i className="fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] [&.collapsed]:[transform:rotate(180deg)]" aria-hidden="true" />
+                                <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMediaOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
                             </button>
-                            <div className="grid [grid-template-columns:repeat(3,_1fr)] gap-1.5">
-                                {mediaThumbnails.map((src, index) => (
-                                    <img key={index} src={src} alt={`Ảnh ${index + 1}`} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] [object-fit:cover] bg-slate-100 [border-radius:0.4rem]" />
-                                ))}
-                                <div className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 text-blue-600 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 [border-radius:0.4rem] font-bold">
-                                    <span>+12 ảnh</span>
-                                </div>
-                            </div>
-                            <button type="button" className="text-center text-xs text-blue-600 font-medium cursor-pointer bg-transparent border-0 mt-1 [transition:color_0.15s] hover:[text-decoration:underline] font-semibold mt-0.5">
-                                Xem tất cả &gt;
-                            </button>
+                            {isMediaOpen && (
+                                mediaList.length === 0 ? (
+                                    <div className="text-center py-3 text-xs text-slate-400">
+                                        Chưa có ảnh hoặc video nào
+                                    </div>) : (
+                                    <>
+                                            <div className="grid [grid-template-columns:repeat(3,_1fr)] gap-1.5">
+                                            {(showAllMedia ? mediaList : mediaList.slice(0, mediaList.length > 6 ? 5 : 6)).map((src, index) => (
+                                                <div key={index} onClick={() => handleOpenLightbox(index)} className="relative w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] overflow-hidden bg-slate-100 cursor-pointer group" title="Bấm để xem ảnh phóng to">
+                                                    <img src={src} alt={`Ảnh ${index + 1}`} className="w-full h-full object-cover [transition:transform_0.15s] group-hover:scale-105" loading="lazy"/>
+                                                </div>
+                                            ))}
+                                            {!showAllMedia && mediaList.length > 6 && (
+                                                <div onClick={() => setShowAllMedia(true)} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 text-blue-600 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 font-bold select-none" title="Xem thêm ảnh">
+                                                    <span>+{mediaList.length - 5} ảnh</span>
+                                                </div>
+                                            )}
+                                            </div>
+                                        {mediaList.length > 6 && (
+                                            <button type="button" onClick={() => setShowAllMedia(!showAllMedia)} className="text-center text-xs text-blue-600 font-medium cursor-pointer bg-transparent border-0 mt-1 [transition:color_0.15s] hover:[text-decoration:underline] font-semibold mt-0.5">
+                                                {showAllMedia ? 'Thu gọn' : 'Xem tất cả >'}
+                                            </button>
+                                        )}
+                                    </>))}
                         </div>
                         <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))]">
                             <button type="button" className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
@@ -283,6 +307,12 @@ export default function GroupInfo({
                     </>
                 )}
             </div>
+            <ImageModal
+                isOpen={lightboxOpen}
+                images={mediaList}
+                initialIndex={lightboxIndex}
+                onClose={() => setLightboxOpen(false)}
+            />
         </aside>
     )
 }

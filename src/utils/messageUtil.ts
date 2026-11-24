@@ -81,3 +81,18 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
     }
     return {text: rawMessage, attachments: [], hasAttachments: false, isImageMessage: false,}
 }
+export function getMediaFromMessages(messages: Array<{ mes: string } | string>, options?: { reverse?: boolean }): string[] {
+    const urls: string[] = []
+    const shouldReverse = options?.reverse ?? true
+    for (const item of messages) {
+        const rawMes = typeof item === 'string' ? item : item?.mes
+        if (!rawMes) continue
+        const extracted = extractMessageContent(rawMes)
+        for (const att of extracted.attachments) {
+            if (att.type === 'image' && att.url) {
+                urls.push(att.url)
+            }
+        }
+    }
+    return shouldReverse ? urls.reverse() : urls
+}

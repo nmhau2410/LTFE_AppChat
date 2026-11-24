@@ -7,12 +7,22 @@ type AuthStatus = 'checking' | 'restoring' | 'authenticated' | 'loggingOut' | 'u
 
 export type UserOnlineMap = Record<string, boolean>
 
+export interface UserProfile {
+    displayName: string
+    bio: string
+    gender: string
+    birthday: string
+    phone: string
+    avatarUrl: string
+    coverUrl: string
+}
 export interface UserState {
     currentUser: string | null
     status: 'idle' | 'loading'
     authStatus: AuthStatus
     error: string | null
     userOnlineMap: UserOnlineMap
+    profile: UserProfile | null
 }
 
 interface UserThunkState {
@@ -184,6 +194,7 @@ const initialState: UserState = {
     authStatus: 'checking',
     error: null,
     userOnlineMap: {},
+    profile: null,
 }
 
 const userSlice = createSlice({
@@ -198,6 +209,9 @@ const userSlice = createSlice({
         },
         clearUserOnlineMap: (state) => {
             state.userOnlineMap = {}
+        },
+        updateProfile: (state, action: PayloadAction<UserProfile>) => {
+            state.profile = action.payload
         },
     },
     extraReducers: (b) => {
@@ -265,5 +279,5 @@ const userSlice = createSlice({
     },
 })
 
-export const { setUserOnline, clearUserOnlineMap } = userSlice.actions
+export const { setUserOnline, clearUserOnlineMap, updateProfile } = userSlice.actions
 export default userSlice.reducer

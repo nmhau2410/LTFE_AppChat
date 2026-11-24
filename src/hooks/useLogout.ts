@@ -13,17 +13,12 @@ export default function useLogout() {
     const logout = useCallback(async () => {
         if (authStatus !== 'authenticated') return
 
-        let serverNotified = false
         try {
-            serverNotified = await dispatch(logoutUser()).unwrap()
+            await dispatch(logoutUser()).unwrap()
         } catch {
         }
 
-        if (!serverNotified) {
-            toast.error('Bạn đã đăng xuất trên thiết bị, nhưng máy chủ chưa xác nhận được.')
-        }
-        else {
-        toast.success('You are Logout!')}
+        toast.success('Đăng xuất thành công!')
         navigate('/login', { replace: true })
     }, [authStatus, dispatch, navigate])
 

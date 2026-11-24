@@ -92,10 +92,13 @@ export default function ChatArea({
     const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
+    const roomUsers = useAppSelector((state) => state.chat.roomUsers)
+    const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
     const activeName = currentChatTarget?.name ?? conversationName
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const isNotInRoom = isGroupChat && messagesError === 'Room not found or You not in room'
     const isOnline = !isGroupChat && activeName ? Boolean(userOnlineMap[activeName.trim()]) : false
+    const currentGroupAvatar = isGroupChat ? groupAvatars[activeName] : undefined
     const headerPalette = getAvatarPalette(activeName)
     const headerInitial = getInitial(activeName)
     const [inputValue, setInputValue] = useState('')
@@ -918,7 +921,15 @@ export default function ChatArea({
         <section className="flex-1 flex flex-col h-screen bg-white min-w-0 relative select-none" aria-label="Khu vực trò chuyện">
             <header className="[height:4.25rem] [padding:0_1.25rem] flex items-center justify-between [border-bottom:1px_solid_var(--palette-e2e8f0)] bg-white shrink-0 [z-index:10]">
                 <div className="flex items-center gap-3 min-w-0 overflow-hidden">
-                    {!isGroupChat && (
+                    {isGroupChat ? (
+                        <div className="relative shrink-0">
+                            {currentGroupAvatar ? (<img src={currentGroupAvatar} alt={activeName} className="w-10 h-10 rounded-full object-cover shrink-0"/>) : (
+                                <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm bg-blue-100 text-blue-700">{headerInitial}</div>
+                            )}
+                            <span className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center shadow-sm" title="Nhóm">
+                                <i className="fa-solid fa-user-group text-blue-600 text-[9px]" aria-hidden="true" />
+                            </span>
+                        </div>) : (
                         <div className="relative shrink-0">
                             <div
                                 className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm"
@@ -930,7 +941,7 @@ export default function ChatArea({
                                 {headerInitial}
                             </div>
                             <span
-                                className="absolute [bottom:0] [right:0] w-3 h-3 rounded-full bg-white flex items-center justify-center shadow-sm"
+                                className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center shadow-sm"
                                 title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                             >
                                 <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
@@ -941,7 +952,11 @@ export default function ChatArea({
                         <span className="[font-size:1.0625rem] font-bold text-slate-900 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
                             {activeName}
                         </span>
-                        {!isGroupChat && (
+                        {isGroupChat ? (
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className="text-xs text-slate-500 font-medium">
+                                    {roomUsers.length > 0 ? `${roomUsers.length} thành viên` : 'Nhóm trò chuyện'}
+                                </span></div>) : (
                             <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
                                 <span className={`text-xs ${isOnline ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
@@ -1073,6 +1088,21 @@ export default function ChatArea({
                             const palette = getAvatarPalette(msg.name)
                             const initial = getInitial(msg.name)
                             const extracted = extractMessageContent(msg.mes)
+                            const rawText = (extracted.text || msg.mes).trim()
+                            const isAvatarUpdateMessage = rawText.includes('đã cập nhật ảnh đại diện nhóm') || msg.mes.includes('đã cập nhật ảnh đại diện nhóm')
+                            if (isAvatarUpdateMessage) {
+                                return (
+                                    <div key={msg.id} className="w-full flex items-center justify-center my-3 select-none">
+                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 text-slate-500 text-xs font-medium border border-slate-200/60 shadow-xs">
+                                            <i className="fa-solid fa-camera text-slate-400 text-[11px]" aria-hidden="true" />
+                                            <span><strong className="text-slate-700 font-semibold">{msg.name}</strong> đã cập nhật ảnh đại diện nhóm</span>
+                                            <span className="text-[10px] text-slate-400 ml-1">
+                                                {formatMessageTime(msg.createAt)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                )
+                            }
                             const imageAttachments = extracted.attachments.filter((a) => a.type === 'image')
                             const stickerAttachments = extracted.attachments.filter((a) => a.type === 'sticker')
                             const hasImages = imageAttachments.length > 0

@@ -23,6 +23,7 @@ export default function SearchPanel({
     const dispatch = useAppDispatch()
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
+    const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
 
     const [isCheckingUser, setIsCheckingUser] = useState(false)
     const [userCheckResult, setUserCheckResult] = useState<{ user: string; exists: boolean } | null>(null)
@@ -204,6 +205,7 @@ export default function SearchPanel({
                                     const displayName = item.name?.trim() || '(Phòng chưa đặt tên)'
                                     const palette = getAvatarPalette(displayName)
                                     const initial = getInitial(displayName)
+                                    const groupAvatar = groupAvatars[item.name]
                                     return (
                                         <button
                                             key={item.name}
@@ -212,6 +214,7 @@ export default function SearchPanel({
                                             className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left border-0 bg-transparent cursor-pointer transition"
                                         >
                                             <div className="relative shrink-0">
+                                                {groupAvatar ? (<img src={groupAvatar} alt={displayName} className="w-9 h-9 rounded-full object-cover shrink-0"/>) : (
                                                 <div
                                                     className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
                                                     style={{
@@ -221,6 +224,7 @@ export default function SearchPanel({
                                                 >
                                                     {initial}
                                                 </div>
+                                                )}
                                                 <span
                                                     className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm"
                                                     title="Nhóm"

@@ -6,9 +6,14 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
-import { createMessagePayload, extractMessageContent } from '@/utils/messageUtil'
+import { createMessagePayload, createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage } from '@/utils/messageUtil'
 import { uploadMultipleImages } from '@/services/upload/uploadService'
 import ImageModal from '@/components/common/ImageModal.tsx'
+import EmojiPickerPopover from './EmojiPickerPopover'
+import StickerPickerPopover from './StickerPickerPopover'
+import { Emoji, EmojiStyle } from 'emoji-picker-react'
+import { LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
+import type { StickerItem } from '@/data/stickers'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
@@ -112,6 +117,45 @@ export default function ChatArea({
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const emojiButtonRef = useRef<HTMLButtonElement>(null)
+    const stickerButtonRef = useRef<HTMLButtonElement>(null)
+    const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false)
+    const [isStickerPickerOpen, setIsStickerPickerOpen] = useState(false)
+
+    const handleEmojiSelect = (emoji: string) => {
+        const textarea = textareaRef.current
+        if (!textarea) {
+            setInputValue((prev) => prev + emoji)
+            return
+        }
+        const start = textarea.selectionStart ?? inputValue.length
+        const end = textarea.selectionEnd ?? inputValue.length
+        const before = inputValue.slice(0, start)
+        const after = inputValue.slice(end)
+        const updated = `${before}${emoji}${after}`
+        setInputValue(updated)
+
+        setTimeout(() => {
+            textarea.focus()
+            const nextPos = start + emoji.length
+            textarea.setSelectionRange(nextPos, nextPos)
+        }, 0)
+    }
+
+    const handleStickerSelect = async (sticker: StickerItem) => {
+        if (isSending || isUploadingImages) return
+        const payload = createStickerPayload(sticker.url, sticker.name)
+        setIsSending(true)
+        try {
+            await dispatch(sendChat(payload)).unwrap()
+        } catch (err) {
+            const errorMsg = typeof err === 'string' ? err : 'Gửi nhãn dán thất bại'
+            toast.error(errorMsg)
+        } finally {
+            setIsSending(false)
+        }
+    }
+
     const previewUrlsRef = useRef<string[]>([])
     useEffect(() => {
         previewUrlsRef.current = previewUrls
@@ -218,7 +262,28 @@ export default function ChatArea({
             setIsJoining(false)
         }
     }
+    const hasContent = inputValue.trim().length > 0 || selectedFiles.length > 0
+
+    const handleSendLike = async () => {
+        if (isSending || isUploadingImages) return
+        setIsEmojiPickerOpen(false)
+        setIsStickerPickerOpen(false)
+        setIsSending(true)
+        const payload = createEmojiPayload(LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED)
+        try {
+            await dispatch(sendChat(payload)).unwrap()
+            textareaRef.current?.focus()
+        } catch (err) {
+            const errorMsg = typeof err === 'string' ? err : 'Gửi biểu cảm thích thất bại'
+            toast.error(errorMsg)
+        } finally {
+            setIsSending(false)
+        }
+    }
+
     const handleSendMessage = async () => {
+        setIsEmojiPickerOpen(false)
+        setIsStickerPickerOpen(false)
         const trimmed = inputValue.trim()
         const hasFiles = selectedFiles.length > 0
         if ((!trimmed && !hasFiles) || isSending || isUploadingImages) return
@@ -1009,7 +1074,12 @@ export default function ChatArea({
                             const initial = getInitial(msg.name)
                             const extracted = extractMessageContent(msg.mes)
                             const imageAttachments = extracted.attachments.filter((a) => a.type === 'image')
+                            const stickerAttachments = extracted.attachments.filter((a) => a.type === 'sticker')
                             const hasImages = imageAttachments.length > 0
+                            const hasStickers = stickerAttachments.length > 0
+                            const isStickerOnly = hasStickers && !extracted.text && !hasImages
+                            const emojiInfo = !hasImages && !hasStickers ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
+                            const isOnlyEmoji = !hasImages && !hasStickers && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
                             return (
                                 <div
                                     key={msg.id}
@@ -1035,66 +1105,111 @@ export default function ChatArea({
                                                 <span className="[font-size:0.6875rem] text-slate-400">{formatMessageTime(msg.createAt)}</span>
                                             </div>
                                         )}
-                                        <div
-                                            className={`${!extracted.text && hasImages ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
-                                                ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
-                                                : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
-                                            }`}
-                                        >
-                                            {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text ? 'mb-2' : ''}`}>
+                                        {isStickerOnly ? (
+                                            <div className="flex flex-col items-center select-none py-0.5">
+                                                {stickerAttachments.map((stk, stkIdx) => (
+                                                    <div
+                                                        key={stkIdx}
+                                                        className="w-32 h-32 sm:w-36 sm:h-36 p-1 flex items-center justify-center transition-transform hover:scale-105 duration-150 cursor-default"
+                                                        title={stk.name || 'Nhãn dán'}
+                                                    >
+                                                        <img
+                                                            src={stk.url}
+                                                            alt={stk.name || 'Nhãn dán'}
+                                                            loading="lazy"
+                                                            className="w-full h-full object-contain pointer-events-none drop-shadow-md"
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : isOnlyEmoji ? (
+                                            <div
+                                                className={`select-none transition-transform hover:scale-110 duration-150 leading-none py-1.5 cursor-default ${
+                                                    emojiInfo.count === 1 || extracted.isEmojiMessage ? 'text-5xl' : emojiInfo.count === 2 ? 'text-4xl' : 'text-3xl'
+                                                }`}
+                                                title={extracted.text}
+                                            >
+                                                {extracted.unifiedEmoji ? (
+                                                    <Emoji
+                                                        unified={extracted.unifiedEmoji}
+                                                        size={emojiInfo.count === 1 || extracted.isEmojiMessage ? 56 : 40}
+                                                        emojiStyle={EmojiStyle.FACEBOOK}
+                                                    />
+                                                ) : (
+                                                    extracted.text
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <div
+                                                className={`${!extracted.text && hasImages ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
+                                                    ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
+                                                    : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
+                                                    }`}
+                                            >
+                                                {hasStickers && (
+                                                    <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text ? 'border-b border-white/20 pb-2' : ''}`}>
+                                                        {stickerAttachments.map((stk, stkIdx) => (
+                                                            <div key={stkIdx} className="w-24 h-24 p-1">
+                                                                <img src={stk.url} alt={stk.name || 'Nhãn dán'} loading="lazy" className="w-full h-full object-contain" />
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                                {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text ? 'mb-2' : ''}`}>
                                                     {imageAttachments.map((img, imgIdx) => (
                                                         <div key={imgIdx} onClick={() => handleOpenLightbox(imageAttachments.map((a) => a.url), imgIdx)} className="relative rounded-lg overflow-hidden bg-black/5 group cursor-pointer" title="Bấm để xem ảnh phóng to">
                                                             <img src={img.url} alt="Ảnh đính kèm" loading="lazy" className={`w-full object-cover rounded-lg transition duration-150 group-hover:opacity-95 ${imageAttachments.length === 1 ? 'max-h-80 w-auto' : 'h-32 sm:h-36'}`}/>
                                                         </div>
                                                     ))}
                                                 </div>
-                                            )}
-                                            {extracted.text && (
-                                            <ReactMarkdown
-                                                remarkPlugins={[remarkGfm]}
-                                                rehypePlugins={[rehypeRaw]}
-                                                components={{
-                                                    h1: ({ children }) => <h1 className="text-2xl font-bold my-1.5 text-inherit">{children}</h1>,
-                                                    h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
-                                                    h3: ({ children }) => <h3 className="text-lg font-bold my-1 text-inherit">{children}</h3>,
-                                                    strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
-                                                    em: ({ children }) => <em className="italic text-inherit">{children}</em>,
-                                                    u: ({ children }) => <u className="underline underline-offset-2 text-inherit">{children}</u>,
-                                                    del: ({ children }) => <del className="line-through text-inherit">{children}</del>,
-                                                    s: ({ children }) => <s className="line-through text-inherit">{children}</s>,
-                                                    ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
-                                                    ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
-                                                    li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
-                                                    a: ({ href, children }) => (
-                                                        <a href={href} target="_blank" rel="noopener noreferrer"
-                                                            className={`underline underline-offset-2 font-medium break-all ${
-                                                                isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 hover:text-blue-800'}`}>
-                                                            <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
-                                                            {children}
-                                                        </a>
-                                                    ),
-                                                    code: ({ className, children }) => {
-                                                        const isBlock = Boolean(className) || String(children).includes('\n')
-                                                        if (isBlock) {
-                                                            return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-slate-800'}`}>{children}</code>)}
-                                                        return (
-                                                            <code
-                                                                className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
-                                                            </code>
-                                                        )
-                                                    },
-                                                    pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
-                                                    blockquote: ({ children }) => (
-                                                        <blockquote
-                                                            className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 text-slate-700'}`}>{children}
-                                                        </blockquote>
-                                                    ),
-                                                    p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
-                                                }}>
-                                            {formatMessageLinks(extracted.text)}
-                                            </ReactMarkdown>
-                                            )}
-                                        </div>
+                                                )}
+                                                {extracted.text && (
+                                                    <ReactMarkdown
+                                                        remarkPlugins={[remarkGfm]}
+                                                        rehypePlugins={[rehypeRaw]}
+                                                        components={{
+                                                            h1: ({ children }) => <h1 className="text-2xl font-bold my-1.5 text-inherit">{children}</h1>,
+                                                            h2: ({ children }) => <h2 className="text-xl font-bold my-1 text-inherit">{children}</h2>,
+                                                            h3: ({ children }) => <h3 className="text-lg font-bold my-1 text-inherit">{children}</h3>,
+                                                            strong: ({ children }) => <strong className="font-bold text-inherit">{children}</strong>,
+                                                            em: ({ children }) => <em className="italic text-inherit">{children}</em>,
+                                                            u: ({ children }) => <u className="underline underline-offset-2 text-inherit">{children}</u>,
+                                                            del: ({ children }) => <del className="line-through text-inherit">{children}</del>,
+                                                            s: ({ children }) => <s className="line-through text-inherit">{children}</s>,
+                                                            ul: ({ children }) => <ul className="list-disc pl-5 my-1 text-inherit">{children}</ul>,
+                                                            ol: ({ children }) => <ol className="list-decimal pl-5 my-1 text-inherit">{children}</ol>,
+                                                            li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
+                                                            a: ({ href, children }) => (
+                                                                <a href={href} target="_blank" rel="noopener noreferrer"
+                                                                    className={`underline underline-offset-2 font-medium break-all ${isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 hover:text-blue-800'}`}>
+                                                                    <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
+                                                                    {children}
+                                                                </a>
+                                                            ),
+                                                            code: ({ className, children }) => {
+                                                                const isBlock = Boolean(className) || String(children).includes('\n')
+                                                                if (isBlock) {
+                                                                    return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-slate-800'}`}>{children}</code>)
+                                                                }
+                                                                return (
+                                                                    <code
+                                                                        className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
+                                                                    </code>
+                                                                )
+                                                            },
+                                                            pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
+                                                            blockquote: ({ children }) => (
+                                                                <blockquote
+                                                                    className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 text-slate-700'}`}>{children}
+                                                                </blockquote>
+                                                            ),
+                                                            p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
+                                                        }}>
+                                                        {formatMessageLinks(extracted.text)}
+                                                    </ReactMarkdown>
+                                                )}
+                                            </div>
+                                        )}
                                         {isSelf && (
                                             <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">
                                                 {formatMessageTime(msg.createAt)}
@@ -1166,7 +1281,7 @@ export default function ChatArea({
                                 )}
                             </div>
                         )}
-                        <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem]">
+                        <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem] relative">
                             <div className="flex-1 relative flex items-center min-w-0">
                                 <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} onPaste={handlePaste} placeholder={previewUrls.length > 0 ? "Thêm chú thích cho ảnh..." : "Nhập tin nhắn..."} rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
                             </div>
@@ -1174,15 +1289,58 @@ export default function ChatArea({
                             <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isSending || isUploadingImages} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
                             </button>
-                            <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Nhãn dán" aria-label="Nhãn dán">
+                            <button
+                                ref={stickerButtonRef}
+                                type="button"
+                                onClick={() => {
+                                    setIsStickerPickerOpen((prev) => !prev)
+                                    setIsEmojiPickerOpen(false)
+                                }}
+                                className={`w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 ${isStickerPickerOpen ? 'bg-blue-50 text-blue-600' : ''}`}
+                                title="Nhãn dán"
+                                aria-label="Nhãn dán"
+                            >
                                 <i className="fa-regular fa-note-sticky" aria-hidden="true" />
                             </button>
-                            <button type="button" className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900" title="Biểu cảm" aria-label="Biểu cảm">
+                            <button
+                                ref={emojiButtonRef}
+                                type="button"
+                                onClick={() => {
+                                    setIsEmojiPickerOpen((prev) => !prev)
+                                    setIsStickerPickerOpen(false)
+                                }}
+                                className={`w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 ${isEmojiPickerOpen ? 'bg-blue-50 text-blue-600' : ''}`}
+                                title="Biểu cảm"
+                                aria-label="Biểu cảm"
+                            >
                                 <i className="fa-regular fa-face-smile" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={handleSendMessage} disabled={(!inputValue.trim() && selectedFiles.length === 0) || isSending || isUploadingImages} className="w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.04)] active:[transform:scale(0.96)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 [&_i]:[transform:translate(-1px,_1px)]" title="Gửi tin nhắn" aria-label="Gửi tin nhắn">
-                                <i className={`fa-solid ${isSending || isUploadingImages ? 'fa-spinner fa-spin' : 'fa-paper-plane'}`} aria-hidden="true" />
+                            <button
+                                type="button"
+                                onClick={hasContent ? handleSendMessage : handleSendLike}
+                                disabled={isSending || isUploadingImages}
+                                className={
+                                    hasContent
+                                        ? "w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.08)] active:[transform:scale(0.92)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                                        : "w-8 h-8 rounded-full border-0 bg-transparent text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 flex items-center justify-center text-[1.25rem] cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/40 [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[transform:scale(1.15)] active:[transform:scale(0.88)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                                }
+                                title={hasContent ? 'Gửi tin nhắn' : LIKE_EMOJI_LABEL}
+                                aria-label={hasContent ? 'Gửi tin nhắn' : LIKE_EMOJI_LABEL}
+                            >
+                                <i
+                                    className={`fa-solid ${
+                                        isSending || isUploadingImages
+                                            ? 'fa-spinner fa-spin text-sm'
+                                            : hasContent
+                                            ? 'fa-paper-plane [transform:translate(-1px,_1px)]'
+                                            : 'fa-thumbs-up'
+                                    }`}
+                                    aria-hidden="true"
+                                />
                             </button>
+
+                            <EmojiPickerPopover isOpen={isEmojiPickerOpen} onClose={() => setIsEmojiPickerOpen(false)} onEmojiSelect={handleEmojiSelect} triggerRef={emojiButtonRef}/>
+                            <StickerPickerPopover isOpen={isStickerPickerOpen} onClose={() => setIsStickerPickerOpen(false)} onStickerSelect={handleStickerSelect} triggerRef={stickerButtonRef}/>
                         </div>
                     </>
                 )}

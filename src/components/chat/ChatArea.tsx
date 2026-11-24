@@ -6,8 +6,8 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
-import { createMessagePayload, createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage } from '@/utils/messageUtil'
-import { uploadMultipleImages } from '@/services/upload/uploadService'
+import { createMessagePayload, createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, type MessageAttachment,} from '@/utils/messageUtil'
+import { uploadMultipleImages, uploadMultipleFiles, type UploadedFileInfo } from '@/services/upload/uploadService'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
@@ -108,7 +108,9 @@ export default function ChatArea({
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
     const [selectedFiles, setSelectedFiles] = useState<File[]>([])
     const [previewUrls, setPreviewUrls] = useState<string[]>([])
+    const [selectedDocFiles, setSelectedDocFiles] = useState<File[]>([])
     const [isUploadingImages, setIsUploadingImages] = useState(false)
+    const [isUploadingFiles, setIsUploadingFiles] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false)
     const [lightboxImages, setLightboxImages] = useState<string[]>([])
     const [lightboxIndex, setLightboxIndex] = useState(0)
@@ -120,6 +122,7 @@ export default function ChatArea({
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const docFileInputRef = useRef<HTMLInputElement>(null)
     const emojiButtonRef = useRef<HTMLButtonElement>(null)
     const stickerButtonRef = useRef<HTMLButtonElement>(null)
     const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false)
@@ -195,6 +198,23 @@ export default function ChatArea({
         setSelectedFiles([])
         setPreviewUrls([])
     }
+    const MAX_DOC_SIZE = 25 * 1024 * 1024
+    const handleDocFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = Array.from(e.target.files || [])
+        if (files.length === 0) return
+        const oversized = files.find((f) => f.size > MAX_DOC_SIZE)
+        if (oversized) {
+            toast.error(`Tệp "${oversized.name}" vượt quá giới hạn 25MB!`)
+            return
+        }
+        setSelectedDocFiles((prev) => [...prev, ...files])
+        if (docFileInputRef.current) {
+            docFileInputRef.current.value = ''
+        }
+    }
+    const handleRemoveSelectedDocFile = (index: number) => {
+        setSelectedDocFiles((prev) => prev.filter((_, i) => i !== index))
+    }
     const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
         const items = e.clipboardData?.items
         if (!items) return
@@ -265,10 +285,10 @@ export default function ChatArea({
             setIsJoining(false)
         }
     }
-    const hasContent = inputValue.trim().length > 0 || selectedFiles.length > 0
+    const hasContent = inputValue.trim().length > 0 || selectedFiles.length > 0 || selectedDocFiles.length > 0
 
     const handleSendLike = async () => {
-        if (isSending || isUploadingImages) return
+        if (isSending || isUploadingImages || isUploadingFiles) return
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
         setIsSending(true)
@@ -288,11 +308,14 @@ export default function ChatArea({
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
         const trimmed = inputValue.trim()
-        const hasFiles = selectedFiles.length > 0
-        if ((!trimmed && !hasFiles) || isSending || isUploadingImages) return
+        const hasImages = selectedFiles.length > 0
+        const hasDocFiles = selectedDocFiles.length > 0
+        const hasAnyFiles = hasImages || hasDocFiles
+        if ((!trimmed && !hasAnyFiles) || isSending || isUploadingImages || isUploadingFiles) return
         setIsSending(true)
         let uploadedUrls: string[] = []
-        if (hasFiles) {
+        let uploadedDocFiles: UploadedFileInfo[] = []
+        if (hasImages) {
             setIsUploadingImages(true)
             try {
                 uploadedUrls = await uploadMultipleImages(selectedFiles)
@@ -306,15 +329,35 @@ export default function ChatArea({
                 setIsUploadingImages(false)
             }
         }
-        const payload = createMessagePayload(
-            inputValue,
-            uploadedUrls.map((url) => ({ type: 'image' as const, url }))
-        )
+        if (hasDocFiles) {
+            setIsUploadingFiles(true)
+            try {
+                uploadedDocFiles = await uploadMultipleFiles(selectedDocFiles)
+            } catch (err) {
+                const errorMsg = err instanceof Error ? err.message : 'Tải tệp tin lên thất bại'
+                toast.error(errorMsg)
+                setIsUploadingFiles(false)
+                setIsSending(false)
+                return
+            } finally {
+                setIsUploadingFiles(false)
+            }
+        }
+        const attachments: MessageAttachment[] = [...uploadedUrls.map((url) => ({ type: 'image' as const, url })), ...uploadedDocFiles.map((doc) => ({
+                type: 'file' as const,
+                url: doc.url,
+                name: doc.name,
+                size: doc.size,
+            })),
+        ]
+        const payload = createMessagePayload(inputValue, attachments)
         const savedInput = inputValue
         const savedFiles = [...selectedFiles]
         const savedPreviews = [...previewUrls]
+        const savedDocFiles = [...selectedDocFiles]
         setInputValue('')
         handleClearSelectedFiles()
+        setSelectedDocFiles([])
         try {
             await dispatch(sendChat(payload)).unwrap()
             textareaRef.current?.focus()
@@ -322,6 +365,7 @@ export default function ChatArea({
             setInputValue(savedInput)
             setSelectedFiles(savedFiles)
             setPreviewUrls(savedPreviews)
+            setSelectedDocFiles(savedDocFiles)
             const errorMsg = typeof err === 'string' ? err : 'Gửi tin nhắn thất bại'
             toast.error(errorMsg)
             textareaRef.current?.focus()
@@ -1104,12 +1148,14 @@ export default function ChatArea({
                                 )
                             }
                             const imageAttachments = extracted.attachments.filter((a) => a.type === 'image')
+                            const fileAttachments = extracted.attachments.filter((a) => a.type === 'file')
                             const stickerAttachments = extracted.attachments.filter((a) => a.type === 'sticker')
                             const hasImages = imageAttachments.length > 0
+                            const hasFiles = fileAttachments.length > 0
                             const hasStickers = stickerAttachments.length > 0
-                            const isStickerOnly = hasStickers && !extracted.text && !hasImages
-                            const emojiInfo = !hasImages && !hasStickers ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
-                            const isOnlyEmoji = !hasImages && !hasStickers && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
+                            const isStickerOnly = hasStickers && !extracted.text && !hasImages && !hasFiles
+                            const emojiInfo = !hasImages && !hasStickers && !hasFiles ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
+                            const isOnlyEmoji = !hasImages && !hasStickers && !hasFiles && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
                             return (
                                 <div
                                     key={msg.id}
@@ -1171,13 +1217,13 @@ export default function ChatArea({
                                             </div>
                                         ) : (
                                             <div
-                                                className={`${!extracted.text && hasImages ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
+                                                className={`${!extracted.text && hasImages && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                     ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                     : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                                     }`}
                                             >
                                                 {hasStickers && (
-                                                    <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text ? 'border-b border-white/20 pb-2' : ''}`}>
+                                                    <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text || hasImages || hasFiles ? 'border-b border-white/20 pb-2' : ''}`}>
                                                         {stickerAttachments.map((stk, stkIdx) => (
                                                             <div key={stkIdx} className="w-24 h-24 p-1">
                                                                 <img src={stk.url} alt={stk.name || 'Nhãn dán'} loading="lazy" className="w-full h-full object-contain" />
@@ -1185,13 +1231,42 @@ export default function ChatArea({
                                                         ))}
                                                     </div>
                                                 )}
-                                                {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text ? 'mb-2' : ''}`}>
+                                                {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text || hasFiles ? 'mb-2' : ''}`}>
                                                     {imageAttachments.map((img, imgIdx) => (
                                                         <div key={imgIdx} onClick={() => handleOpenLightbox(imageAttachments.map((a) => a.url), imgIdx)} className="relative rounded-lg overflow-hidden bg-black/5 group cursor-pointer" title="Bấm để xem ảnh phóng to">
                                                             <img src={img.url} alt="Ảnh đính kèm" loading="lazy" className={`w-full object-cover rounded-lg transition duration-150 group-hover:opacity-95 ${imageAttachments.length === 1 ? 'max-h-80 w-auto' : 'h-32 sm:h-36'}`}/>
                                                         </div>
                                                     ))}
                                                 </div>
+                                                )}
+                                                {hasFiles && (
+                                                    <div className={`flex flex-col gap-2 ${extracted.text ? 'mb-2' : ''}`}>
+                                                        {fileAttachments.map((file, fileIdx) => {
+                                                            const iconInfo = getFileIconInfo(file.name)
+                                                            return (
+                                                                <div key={fileIdx} className={`flex items-center gap-2.5 p-2 rounded-xl transition duration-150 border ${
+                                                                        isSelf ? 'bg-white/15 border-white/25 hover:bg-white/20 text-white' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-800'}`}>
+                                                                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-base shrink-0 ${
+                                                                            isSelf ? 'bg-white/20 text-white' : `${iconInfo.bg} ${iconInfo.color}`}`}>
+                                                                        <i className={iconInfo.icon} aria-hidden="true" />
+                                                                    </div>
+                                                                    <div className="flex-1 min-w-0 pr-1">
+                                                                        <p className="text-xs font-semibold truncate leading-tight m-0" title={file.name || 'Tệp đính kèm'}>
+                                                                            {file.name || 'Tệp đính kèm'}
+                                                                        </p>
+                                                                        {file.size ? (
+                                                                            <span className={`text-[10px] block mt-0.5 ${isSelf ? 'text-blue-100' : 'text-slate-500'}`}>
+                                                                                {formatFileSize(file.size)}
+                                                                            </span>) : null}
+                                                                    </div>
+                                                                    <a href={file.url} target="_blank" rel="noopener noreferrer" download={file.name || 'file'} className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition text-xs no-underline cursor-pointer ${
+                                                                            isSelf ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-white hover:bg-slate-200 text-slate-700 shadow-xs border border-slate-200'}`} title={`Tải xuống ${file.name || 'tệp'}`} aria-label={`Tải xuống ${file.name || 'tệp'}`}>
+                                                                        <i className="fa-solid fa-download" aria-hidden="true" />
+                                                                    </a>
+                                                                </div>
+                                                            )
+                                                        })}
+                                                    </div>
                                                 )}
                                                 {extracted.text && (
                                                     <ReactMarkdown
@@ -1293,31 +1368,56 @@ export default function ChatArea({
                                 <i className="fa-solid fa-list-ol" aria-hidden="true" />
                             </button>
                         </div>
-                        {previewUrls.length > 0 && (
+                        {(previewUrls.length > 0 || selectedDocFiles.length > 0) && (
                             <div className="flex items-center gap-2 p-2 px-4 bg-slate-50 border-b border-slate-200 overflow-x-auto select-none">
                                 {previewUrls.map((url, idx) => (
                                     <div key={idx} className="relative group shrink-0 w-16 h-16 rounded-lg overflow-hidden border border-slate-300 bg-black/5">
                                         <img src={url} alt={`Ảnh xem trước ${idx + 1}`} className="w-full h-full object-cover"/>
-                                        <button type="button" onClick={() => handleRemoveSelectedFile(idx)} disabled={isUploadingImages || isSending} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa ảnh này">
+                                        <button type="button" onClick={() => handleRemoveSelectedFile(idx)} disabled={isUploadingImages || isUploadingFiles || isSending} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa ảnh này">
                                             <i className="fa-solid fa-xmark" aria-hidden="true" />
                                         </button>
                                     </div>
                                 ))}
-                                {isUploadingImages && (
+                                {selectedDocFiles.map((doc, idx) => {
+                                    const iconInfo = getFileIconInfo(doc.name)
+                                    return (
+                                        <div key={idx} className="relative group shrink-0 flex items-center gap-2 p-2 pr-7 rounded-lg border border-slate-300 bg-white max-w-[200px]">
+                                            <div className={`w-8 h-8 rounded flex items-center justify-center text-sm shrink-0 ${iconInfo.bg} ${iconInfo.color}`}>
+                                                <i className={iconInfo.icon} aria-hidden="true" />
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-xs font-medium text-slate-800 truncate m-0" title={doc.name}>
+                                                    {doc.name}
+                                                </p>
+                                                <span className="text-[10px] text-slate-400 block">
+                                                    {formatFileSize(doc.size)}
+                                                </span>
+                                            </div>
+                                            <button type="button" onClick={() => handleRemoveSelectedDocFile(idx)} disabled={isUploadingImages || isUploadingFiles || isSending} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa tệp này">
+                                                <i className="fa-solid fa-xmark" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    )
+                                })}
+                                {(isUploadingImages || isUploadingFiles) && (
                                     <div className="flex items-center gap-1.5 text-xs text-blue-600 font-medium px-2.5 py-1.5 bg-blue-50 rounded-lg shrink-0">
                                         <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
-                                        <span>Đang tải ảnh lên</span>
+                                        <span>{isUploadingFiles ? 'Đang tải tệp tin lên' : 'Đang tải ảnh lên'}</span>
                                     </div>
                                 )}
                             </div>
                         )}
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem] relative">
                             <div className="flex-1 relative flex items-center min-w-0">
-                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} onPaste={handlePaste} placeholder={previewUrls.length > 0 ? "Thêm chú thích cho ảnh..." : "Nhập tin nhắn..."} rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
+                                <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} onPaste={handlePaste} placeholder={previewUrls.length > 0 || selectedDocFiles.length > 0 ? "Thêm chú thích..." : "Nhập tin nhắn..."} rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
                             </div>
                             <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*" multiple className="hidden"/>
-                            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isSending || isUploadingImages} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
+                            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isSending || isUploadingImages || isUploadingFiles} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
+                            </button>
+                            <input type="file" ref={docFileInputRef} onChange={handleDocFileSelect} multiple className="hidden"/>
+                            <button type="button" onClick={() => docFileInputRef.current?.click()} disabled={isSending || isUploadingImages || isUploadingFiles} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
+                                <i className="fa-solid fa-paperclip" aria-hidden="true" />
                             </button>
                             <button
                                 ref={stickerButtonRef}
@@ -1348,7 +1448,7 @@ export default function ChatArea({
                             <button
                                 type="button"
                                 onClick={hasContent ? handleSendMessage : handleSendLike}
-                                disabled={isSending || isUploadingImages}
+                                disabled={isSending || isUploadingImages || isUploadingFiles}
                                 className={
                                     hasContent
                                         ? "w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.08)] active:[transform:scale(0.92)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
@@ -1359,7 +1459,7 @@ export default function ChatArea({
                             >
                                 <i
                                     className={`fa-solid ${
-                                        isSending || isUploadingImages
+                                        isSending || isUploadingImages || isUploadingFiles
                                             ? 'fa-spinner fa-spin text-sm'
                                             : hasContent
                                             ? 'fa-paper-plane [transform:translate(-1px,_1px)]'

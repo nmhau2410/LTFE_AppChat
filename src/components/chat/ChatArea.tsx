@@ -3,11 +3,10 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
+import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, initChatWebSocketListener, isPendingMessage, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createMessagePayload, createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, type MessageAttachment,} from '@/utils/messageUtil'
-import { uploadMultipleImages, uploadMultipleFiles, type UploadedFileInfo } from '@/services/upload/uploadService'
+import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo,} from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
@@ -91,6 +90,7 @@ export default function ChatArea({
     const messagesPage = useAppSelector((state) => state.chat.messagesPage)
     const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
+    const latestSentOwnMessageId = [...roomMessages].reverse().find((m) => m.name === currentUser && !isPendingMessage(m))?.id
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
@@ -102,15 +102,12 @@ export default function ChatArea({
     const headerPalette = getAvatarPalette(activeName)
     const headerInitial = getInitial(activeName)
     const [inputValue, setInputValue] = useState('')
-    const [isSending, setIsSending] = useState(false)
     const [loadingMore, setLoadingMore] = useState(false)
     const [alignMode, setAlignMode] = useState<'left' | 'center' | 'right'>('left')
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
     const [selectedFiles, setSelectedFiles] = useState<File[]>([])
     const [previewUrls, setPreviewUrls] = useState<string[]>([])
     const [selectedDocFiles, setSelectedDocFiles] = useState<File[]>([])
-    const [isUploadingImages, setIsUploadingImages] = useState(false)
-    const [isUploadingFiles, setIsUploadingFiles] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false)
     const [lightboxImages, setLightboxImages] = useState<string[]>([])
     const [lightboxIndex, setLightboxIndex] = useState(0)
@@ -148,18 +145,19 @@ export default function ChatArea({
         }, 0)
     }
 
-    const handleStickerSelect = async (sticker: StickerItem) => {
-        if (isSending || isUploadingImages) return
+    const notifySendFailed = (err: unknown, fallbackMessage: string) => {
+        if (err === SEND_CHAT_ALREADY_DELIVERED) return
+        const errorMsg = typeof err === 'string' ? err : fallbackMessage
+        toast.error(errorMsg, { id: errorMsg === SEND_CHAT_DELIVERY_FAILED ? SEND_CHAT_DELIVERY_FAILED : undefined })
+    }
+
+    const handleRetrySend = (tempId: number) => {
+        dispatch(retrySendChat(tempId)).unwrap().catch((err) => notifySendFailed(err, 'Gửi lại tin nhắn thất bại'))
+    }
+
+    const handleStickerSelect = (sticker: StickerItem) => {
         const payload = createStickerPayload(sticker.url, sticker.name)
-        setIsSending(true)
-        try {
-            await dispatch(sendChat(payload)).unwrap()
-        } catch (err) {
-            const errorMsg = typeof err === 'string' ? err : 'Gửi nhãn dán thất bại'
-            toast.error(errorMsg)
-        } finally {
-            setIsSending(false)
-        }
+        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Gửi nhãn dán thất bại'))
     }
 
     const previewUrlsRef = useRef<string[]>([])
@@ -287,91 +285,34 @@ export default function ChatArea({
     }
     const hasContent = inputValue.trim().length > 0 || selectedFiles.length > 0 || selectedDocFiles.length > 0
 
-    const handleSendLike = async () => {
-        if (isSending || isUploadingImages || isUploadingFiles) return
+    const handleSendLike = () => {
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
-        setIsSending(true)
         const payload = createEmojiPayload(LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL)
-        try {
-            await dispatch(sendChat(payload)).unwrap()
-            textareaRef.current?.focus()
-        } catch (err) {
-            const errorMsg = typeof err === 'string' ? err : 'Gửi biểu cảm thích thất bại'
-            toast.error(errorMsg)
-        } finally {
-            setIsSending(false)
-        }
+        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Gửi biểu cảm thích thất bại'))
+        textareaRef.current?.focus()
     }
 
-    const handleSendMessage = async () => {
+    const handleSendMessage = () => {
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
-        const trimmed = inputValue.trim()
-        const hasImages = selectedFiles.length > 0
-        const hasDocFiles = selectedDocFiles.length > 0
-        const hasAnyFiles = hasImages || hasDocFiles
-        if ((!trimmed && !hasAnyFiles) || isSending || isUploadingImages || isUploadingFiles) return
-        setIsSending(true)
-        let uploadedUrls: string[] = []
-        let uploadedDocFiles: UploadedFileInfo[] = []
-        if (hasImages) {
-            setIsUploadingImages(true)
-            try {
-                uploadedUrls = await uploadMultipleImages(selectedFiles)
-            } catch (err) {
-                const errorMsg = err instanceof Error ? err.message : 'Tải ảnh lên thất bại'
-                toast.error(errorMsg)
-                setIsUploadingImages(false)
-                setIsSending(false)
-                return
-            } finally {
-                setIsUploadingImages(false)
-            }
-        }
-        if (hasDocFiles) {
-            setIsUploadingFiles(true)
-            try {
-                uploadedDocFiles = await uploadMultipleFiles(selectedDocFiles)
-            } catch (err) {
-                const errorMsg = err instanceof Error ? err.message : 'Tải tệp tin lên thất bại'
-                toast.error(errorMsg)
-                setIsUploadingFiles(false)
-                setIsSending(false)
-                return
-            } finally {
-                setIsUploadingFiles(false)
-            }
-        }
-        const attachments: MessageAttachment[] = [...uploadedUrls.map((url) => ({ type: 'image' as const, url })), ...uploadedDocFiles.map((doc) => ({
-                type: 'file' as const,
-                url: doc.url,
-                name: doc.name,
-                size: doc.size,
-            })),
-        ]
-        const payload = createMessagePayload(inputValue, attachments)
+        if (!hasContent) return
         const savedInput = inputValue
         const savedFiles = [...selectedFiles]
-        const savedPreviews = [...previewUrls]
         const savedDocFiles = [...selectedDocFiles]
         setInputValue('')
         handleClearSelectedFiles()
         setSelectedDocFiles([])
-        try {
-            await dispatch(sendChat(payload)).unwrap()
-            textareaRef.current?.focus()
-        } catch (err) {
-            setInputValue(savedInput)
-            setSelectedFiles(savedFiles)
-            setPreviewUrls(savedPreviews)
-            setSelectedDocFiles(savedDocFiles)
-            const errorMsg = typeof err === 'string' ? err : 'Gửi tin nhắn thất bại'
-            toast.error(errorMsg)
-            textareaRef.current?.focus()
-        } finally {
-            setIsSending(false)
-        }
+        textareaRef.current?.focus()
+        dispatch(sendChat({ text: savedInput, images: savedFiles, files: savedDocFiles })).unwrap().catch((err) => {
+            if (err !== SEND_CHAT_DELIVERY_FAILED && err !== SEND_CHAT_ALREADY_DELIVERED) {
+                setInputValue(savedInput)
+                setSelectedFiles(savedFiles)
+                setPreviewUrls(savedFiles.map((file) => URL.createObjectURL(file)))
+                setSelectedDocFiles(savedDocFiles)
+            }
+            notifySendFailed(err, 'Gửi tin nhắn thất bại')
+        })
     }
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.nativeEvent.isComposing || (e as unknown as { keyCode?: number }).keyCode === 229) {
@@ -1129,6 +1070,8 @@ export default function ChatArea({
 
                         {roomMessages.map((msg) => {
                             const isSelf = currentUser ? msg.name === currentUser : false
+                            const isWaitingToSend = isPendingMessage(msg) && !msg.sendFailed
+                            const isLatestSent = msg.id === latestSentOwnMessageId
                             const palette = getAvatarPalette(msg.name)
                             const initial = getInitial(msg.name)
                             const extracted = extractMessageContent(msg.mes)
@@ -1317,7 +1260,21 @@ export default function ChatArea({
                                         )}
                                         {isSelf && (
                                             <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">
-                                                {formatMessageTime(msg.createAt)}
+                                                {msg.sendFailed ? (
+                                                    <span className="text-red-500">
+                                                        <i className="fa-solid fa-circle-exclamation mr-1" aria-hidden="true" />Không thể gửi ·{' '}
+                                                        <button type="button" onClick={() => handleRetrySend(msg.id)} className="bg-transparent border-0 p-0 font-semibold text-red-600 underline underline-offset-2 cursor-pointer hover:text-red-700">Gửi lại</button>
+                                                        {' · '}
+                                                        <button type="button" onClick={() => dispatch(discardFailedMessage(msg.id))} className="bg-transparent border-0 p-0 font-semibold text-slate-500 underline underline-offset-2 cursor-pointer hover:text-slate-700">Xoá</button>
+                                                    </span>
+                                                ) : isWaitingToSend ? (
+                                                    <><i className="fa-regular fa-clock mr-1" aria-hidden="true" />Đang gửi…</>
+                                                ) : (
+                                                    <>
+                                                        {formatMessageTime(msg.createAt)}
+                                                        {isLatestSent && ' · Đã gửi'}
+                                                    </>
+                                                )}
                                             </span>
                                         )}
                                     </div>
@@ -1373,7 +1330,7 @@ export default function ChatArea({
                                 {previewUrls.map((url, idx) => (
                                     <div key={idx} className="relative group shrink-0 w-16 h-16 rounded-lg overflow-hidden border border-slate-300 bg-black/5">
                                         <img src={url} alt={`Ảnh xem trước ${idx + 1}`} className="w-full h-full object-cover"/>
-                                        <button type="button" onClick={() => handleRemoveSelectedFile(idx)} disabled={isUploadingImages || isUploadingFiles || isSending} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa ảnh này">
+                                        <button type="button" onClick={() => handleRemoveSelectedFile(idx)} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa ảnh này">
                                             <i className="fa-solid fa-xmark" aria-hidden="true" />
                                         </button>
                                     </div>
@@ -1393,18 +1350,12 @@ export default function ChatArea({
                                                     {formatFileSize(doc.size)}
                                                 </span>
                                             </div>
-                                            <button type="button" onClick={() => handleRemoveSelectedDocFile(idx)} disabled={isUploadingImages || isUploadingFiles || isSending} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa tệp này">
+                                            <button type="button" onClick={() => handleRemoveSelectedDocFile(idx)} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa tệp này">
                                                 <i className="fa-solid fa-xmark" aria-hidden="true" />
                                             </button>
                                         </div>
                                     )
                                 })}
-                                {(isUploadingImages || isUploadingFiles) && (
-                                    <div className="flex items-center gap-1.5 text-xs text-blue-600 font-medium px-2.5 py-1.5 bg-blue-50 rounded-lg shrink-0">
-                                        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
-                                        <span>{isUploadingFiles ? 'Đang tải tệp tin lên' : 'Đang tải ảnh lên'}</span>
-                                    </div>
-                                )}
                             </div>
                         )}
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem] relative">
@@ -1412,11 +1363,11 @@ export default function ChatArea({
                                 <textarea ref={textareaRef} value={inputValue} onChange={(e) => setInputValue(e.target.value)} onKeyDown={handleKeyDown} onPaste={handlePaste} placeholder={previewUrls.length > 0 || selectedDocFiles.length > 0 ? "Thêm chú thích..." : "Nhập tin nhắn..."} rows={1} spellCheck={false} autoComplete="off" className="w-full min-w-0 min-h-[2.5rem] max-h-32 bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none resize-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] placeholder:text-slate-400" aria-label="Nội dung tin nhắn"/>
                             </div>
                             <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*" multiple className="hidden"/>
-                            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isSending || isUploadingImages || isUploadingFiles} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
+                            <button type="button" onClick={() => fileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
                             </button>
                             <input type="file" ref={docFileInputRef} onChange={handleDocFileSelect} multiple className="hidden"/>
-                            <button type="button" onClick={() => docFileInputRef.current?.click()} disabled={isSending || isUploadingImages || isUploadingFiles} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
+                            <button type="button" onClick={() => docFileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
                                 <i className="fa-solid fa-paperclip" aria-hidden="true" />
                             </button>
                             <button
@@ -1448,7 +1399,6 @@ export default function ChatArea({
                             <button
                                 type="button"
                                 onClick={hasContent ? handleSendMessage : handleSendLike}
-                                disabled={isSending || isUploadingImages || isUploadingFiles}
                                 className={
                                     hasContent
                                         ? "w-9 h-9 rounded-full border-0 [background-color:var(--palette-0d6efd)] text-white flex items-center justify-center text-sm cursor-pointer [box-shadow:0_2px_6px_rgba(13,_110,_253,_0.35)] [transition:all_0.15s_ease] ml-0.5 shrink-0 hover:[background-color:var(--palette-0b5ed7)] hover:[transform:scale(1.08)] active:[transform:scale(0.92)] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
@@ -1459,9 +1409,7 @@ export default function ChatArea({
                             >
                                 <i
                                     className={`fa-solid ${
-                                        isSending || isUploadingImages || isUploadingFiles
-                                            ? 'fa-spinner fa-spin text-sm'
-                                            : hasContent
+                                        hasContent
                                             ? 'fa-paper-plane [transform:translate(-1px,_1px)]'
                                             : 'fa-thumbs-up'
                                     }`}

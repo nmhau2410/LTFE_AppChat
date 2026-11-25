@@ -1,8 +1,12 @@
-import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import ws from '@/services/websocket/WebSocketInstance'
+import { createAsyncThunk, createSlice, isAnyOf, type PayloadAction, type ThunkAction, type ThunkDispatch, type UnknownAction } from '@reduxjs/toolkit'
+import ws, { WsConnectionError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
+import { login, logoutUser } from './userSlice'
+import { createMessagePayload, extractMessageContent } from '@/utils/messageUtil'
+import { uploadMultipleFiles, uploadMultipleImages, type UploadedFileInfo } from '@/services/upload/uploadService'
+import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 function getNowFormatted(): string {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
@@ -73,7 +77,7 @@ export function updateConversationList(conversations: ConversationItem[], target
     const trimmedTarget = targetName.trim()
     if (!trimmedTarget) return conversations
     const existingIndex = conversations.findIndex((c) => c.type === targetType && c.name.trim().toLowerCase() === trimmedTarget.toLowerCase(),)
-    const updatedItem: ConversationItem = existingIndex !== -1 ? {...conversations[existingIndex], name: conversations[existingIndex].name, actionTime, lastMessage,} : {name: trimmedTarget, type: targetType, actionTime, lastMessage,}
+    const updatedItem: ConversationItem = existingIndex !== -1 ? {...conversations[existingIndex], name: conversations[existingIndex].name, actionTime, lastMessage, lastMessageAt: actionTime,} : {name: trimmedTarget, type: targetType, actionTime, lastMessage, lastMessageAt: actionTime,}
     return [updatedItem, ...conversations.filter((c) => !(c.type === targetType && c.name.trim().toLowerCase() === trimmedTarget.toLowerCase()),),]
 }
 export function sortChatMessages(messages: ChatMessageItem[]): ChatMessageItem[] {
@@ -86,6 +90,10 @@ export function sortChatMessages(messages: ChatMessageItem[]): ChatMessageItem[]
         return a.id - b.id
     })
 }
+export const isPendingMessage = (message: ChatMessageItem) => message.id < 0
+
+export const SEND_CHAT_DELIVERY_FAILED = 'Không thể gửi tin nhắn'
+
 export function mergeChatMessages(
     existing: ChatMessageItem[],
     incoming: ChatMessageItem[],
@@ -99,6 +107,44 @@ export function mergeChatMessages(
     }
     return sortChatMessages(Array.from(map.values()))
 }
+const parseRoomChatMessages = (rawData: Record<string, unknown>, roomName: string): ChatMessageItem[] => {
+    const rawMess = rawData.chatMess ?? rawData.chatData ?? []
+    if (!Array.isArray(rawMess)) return []
+    return (rawMess as Array<Record<string, unknown>>).map((m, idx) => ({
+        id: Number(m.id ?? idx),
+        name: String(m.name ?? m.own ?? ''),
+        to: String(m.to ?? roomName),
+        mes: String(m.mes ?? m.message ?? ''),
+        createAt: String(m.createAt ?? m.createTime ?? ''),
+        type: 1 as const,
+    }))
+}
+
+const parsePeopleChatMessages = (rawData: unknown, partnerName: string): ChatMessageItem[] => {
+    const data = rawData as Record<string, unknown> | undefined
+    const rawMess = Array.isArray(rawData)
+        ? rawData
+        : Array.isArray(data?.chatData)
+            ? data.chatData
+            : Array.isArray(data?.chatMess)
+                ? data.chatMess
+                : []
+    return (rawMess as Array<Record<string, unknown>>).map((m, idx) => ({
+        id: Number(m.id ?? idx),
+        name: String(m.name ?? m.sender ?? ''),
+        to: String(m.to ?? partnerName),
+        mes: String(m.mes ?? m.message ?? ''),
+        createAt: String(m.createAt ?? m.createTime ?? ''),
+        type: 0 as const,
+    }))
+}
+
+const findLatestMessage = (messages: ChatMessageItem[]) =>
+    messages.reduce<ChatMessageItem | undefined>(
+        (latest, message) => (!latest || parseDateSafe(message.createAt) >= parseDateSafe(latest.createAt) ? message : latest),
+        undefined,
+    )
+
 export const getUserList = createAsyncThunk<
     ConversationItem[], void, { rejectValue: string; state: { chat: ChatState } }
 >('chat/getUserList', async (_, { rejectWithValue }) => {
@@ -141,7 +187,6 @@ export const getRoomChatMes = createAsyncThunk<
         })
         const rawData = (res.data ?? {}) as Record<string, unknown>
         const rawUsers = (rawData.user ?? rawData.userList ?? []) as Array<{ id: number; name: string }>
-        const rawMess = (rawData.chatMess ?? rawData.chatData ?? []) as Array<Record<string, unknown>>
         const ownerName = typeof rawData.own === 'string' ? rawData.own.trim() : ''
 
         let users: RoomUser[] = Array.isArray(rawUsers)
@@ -158,16 +203,7 @@ export const getRoomChatMes = createAsyncThunk<
             }
         }
 
-        const messages: ChatMessageItem[] = Array.isArray(rawMess)
-            ? rawMess.map((m, idx) => ({
-                id: Number(m.id ?? idx),
-                name: String(m.name ?? m.own ?? ''),
-                to: String(m.to ?? name),
-                mes: String(m.mes ?? m.message ?? ''),
-                createAt: String(m.createAt ?? m.createTime ?? ''),
-                type: 1 as const,
-            }))
-            : []
+        const messages = parseRoomChatMessages(rawData, name)
         return {
             name: String(rawData.name ?? name),
             user: users,
@@ -195,23 +231,7 @@ export const getPeopleChatMes = createAsyncThunk<
             WsEvent.GET_PEOPLE_CHAT_MES,
             { name, page },
         )
-        const rawData = res.data
-        const rawMess = Array.isArray(rawData)
-            ? rawData
-            : Array.isArray((rawData as Record<string, unknown>)?.chatData)
-                ? ((rawData as Record<string, unknown>).chatData as unknown[])
-                : Array.isArray((rawData as Record<string, unknown>)?.chatMess)
-                    ? ((rawData as Record<string, unknown>).chatMess as unknown[])
-                    : []
-
-        const messages: ChatMessageItem[] = rawMess.map((m: any, idx: number) => ({
-            id: Number(m.id ?? idx),
-            name: String(m.name ?? m.sender ?? ''),
-            to: String(m.to ?? name),
-            mes: String(m.mes ?? m.message ?? ''),
-            createAt: String(m.createAt ?? m.createTime ?? ''),
-            type: 0 as const,
-        }))
+        const messages = parsePeopleChatMessages(res.data, name)
 
         return {
             name,
@@ -224,6 +244,53 @@ export const getPeopleChatMes = createAsyncThunk<
         )
     }
 })
+const getConversationKey = (conversation: Pick<ConversationItem, 'name' | 'type'>) =>
+    `${conversation.type}-${conversation.name.trim().toLowerCase()}`
+
+const fetchLatestConversationMessage = async (conversation: ConversationItem) => {
+    const name = conversation.name.trim()
+    if (conversation.type === 1) {
+        const res = await ws.request<Record<string, unknown>>(WsEvent.GET_ROOM_CHAT_MES, { name, page: 1 })
+        return findLatestMessage(parseRoomChatMessages(res.data ?? {}, name))
+    }
+    const res = await ws.request<unknown>(WsEvent.GET_PEOPLE_CHAT_MES, { name, page: 1 })
+    return findLatestMessage(parsePeopleChatMessages(res.data, name))
+}
+
+export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[], ChatThunkConfig>(
+    'chat/loadConversationPreviews',
+    async (conversations, { dispatch, getState }) => {
+        await ws.connect()
+        for (const conversation of conversations) {
+            if (!getState().user.currentUser) return
+            try {
+                const latestMessage = await fetchLatestConversationMessage(conversation)
+                if (latestMessage) {
+                    dispatch(chatSlice.actions.conversationPreviewLoaded({ conversation, message: latestMessage }))
+                }
+            } catch (error) {
+                console.error(`Không thể tải tin nhắn mới nhất của ${conversation.name}:`, error)
+            }
+        }
+    },
+)
+
+export const refreshConversationList = createAsyncThunk<void, void, ChatThunkConfig>(
+    'chat/refreshConversationList',
+    async (_, { dispatch, getState }) => {
+        const previousActionTimes = new Map(
+            getState().chat.conversations.map((c) => [getConversationKey(c), c.actionTime]),
+        )
+        await dispatch(getUserList())
+        const outdatedConversations = getState().chat.conversations.filter((c) =>
+            c.name.trim() && (!c.lastMessage || previousActionTimes.get(getConversationKey(c)) !== c.actionTime),
+        )
+        if (outdatedConversations.length > 0) {
+            await dispatch(loadConversationPreviews(outdatedConversations))
+        }
+    },
+)
+
 export const createRoom = createAsyncThunk<
     { name: string; actionTime: string }, string,
     { rejectValue: string }
@@ -282,12 +349,306 @@ interface ChatThunkConfig {
     }
     rejectValue: string
 }
+export interface OutgoingChatContent {
+    text: string
+    images?: File[]
+    files?: File[]
+}
+
+interface PendingAttachments {
+    text: string
+    images: File[]
+    files: File[]
+    imagePreviewUrls: string[]
+    filePreviewUrls: string[]
+}
+
+interface SentChatResult {
+    message: ChatMessageItem
+    tempId: number
+}
+
+type DeliveryMode = 'send' | 'retry' | 'resume'
+
+class AlreadyDeliveredError extends Error {}
+class DeliveryFailedElsewhereError extends Error {}
+
+export const SEND_CHAT_ALREADY_DELIVERED = 'Tin nhắn đã được gửi từ một tab khác'
+
+const pendingAttachments = new Map<number, PendingAttachments>()
+const persistedOutgoingIds = new Set<number>()
+let lastTempId = 0
+
+const nextTempId = () => {
+    lastTempId = Math.min(lastTempId - 1, -Date.now())
+    return lastTempId
+}
+
+const waitUntilOnline = () =>
+    navigator.onLine
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => window.addEventListener('online', () => resolve(), { once: true }))
+
+const withOutgoingMessageLock = <T,>(tempId: number, task: () => Promise<T>): Promise<T> =>
+    navigator.locks ? navigator.locks.request(`yumechat-outbox-${tempId}`, task) : task()
+
+const buildAttachmentPayload = (text: string, imageUrls: string[], files: UploadedFileInfo[]) =>
+    createMessagePayload(text, [
+        ...imageUrls.map((url) => ({ type: 'image' as const, url })),
+        ...files.map((file) => ({ type: 'file' as const, url: file.url, name: file.name, size: file.size })),
+    ])
+
+const createPendingAttachments = (text: string, images: File[], files: File[]): PendingAttachments => ({
+    text,
+    images,
+    files,
+    imagePreviewUrls: images.map((file) => URL.createObjectURL(file)),
+    filePreviewUrls: files.map((file) => URL.createObjectURL(file)),
+})
+
+const buildLocalPreviewPayload = (attachments: PendingAttachments) =>
+    buildAttachmentPayload(
+        attachments.text,
+        attachments.imagePreviewUrls,
+        attachments.files.map((file, index) => ({ url: attachments.filePreviewUrls[index], name: file.name, size: file.size })),
+    )
+
+const containsLocalPreview = (mes: string) =>
+    extractMessageContent(mes).attachments.some((attachment) => attachment.url.startsWith('blob:'))
+
+const uploadPendingAttachments = async (attachments: PendingAttachments) => {
+    await waitUntilOnline()
+    const [imageUrls, uploadedFiles] = await Promise.all([
+        uploadMultipleImages(attachments.images),
+        uploadMultipleFiles(attachments.files),
+    ])
+    return buildAttachmentPayload(attachments.text, imageUrls, uploadedFiles)
+}
+
+const releasePendingAttachments = (tempId: number) => {
+    const attachments = pendingAttachments.get(tempId)
+    if (!attachments) return
+    const previewUrls = [...attachments.imagePreviewUrls, ...attachments.filePreviewUrls]
+    previewUrls.forEach((url) => URL.revokeObjectURL(url))
+    pendingAttachments.delete(tempId)
+}
+
+let restoredOutboxOwner: string | null = null
+
+export const releasePendingMessageFiles = () => {
+    Array.from(pendingAttachments.keys()).forEach(releasePendingAttachments)
+    persistedOutgoingIds.clear()
+    restoredOutboxOwner = null
+}
+
+const reportOutboxStorageError = (error: unknown) => {
+    console.error('Không thể lưu hàng chờ tin nhắn:', error)
+}
+
+const toStoredOutgoingMessage = (message: ChatMessageItem, sentAt?: number): StoredOutgoingMessage => {
+    const attachments = pendingAttachments.get(message.id)
+    return {
+        id: message.id,
+        owner: message.name,
+        to: message.to,
+        type: message.type,
+        createAt: message.createAt,
+        text: attachments ? attachments.text : message.mes,
+        images: attachments?.images ?? [],
+        files: attachments?.files ?? [],
+        sendFailed: Boolean(message.sendFailed),
+        ...(sentAt ? { sentAt } : {}),
+    }
+}
+
+type OutboxSyncEvent =
+    | { kind: 'saved' | 'removed'; id: number }
+    | { kind: 'delivered'; id: number; message: ChatMessageItem }
+
+const outboxChannel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('yumechat-outbox')
+
+const notifyOtherTabs = (event: OutboxSyncEvent) => {
+    outboxChannel?.postMessage(event)
+}
+
+const persistOutgoingMessage = async (message: ChatMessageItem, sentAt?: number) => {
+    try {
+        await saveOutgoingMessage(toStoredOutgoingMessage(message, sentAt))
+        persistedOutgoingIds.add(message.id)
+        notifyOtherTabs({ kind: 'saved', id: message.id })
+    } catch (error) {
+        reportOutboxStorageError(error)
+    }
+}
+
+const forgetOutgoingMessage = async (tempId: number) => {
+    releasePendingAttachments(tempId)
+    persistedOutgoingIds.delete(tempId)
+    try {
+        await deleteOutgoingMessage(tempId)
+    } catch (error) {
+        reportOutboxStorageError(error)
+    }
+}
+
+const readStoredOutgoingMessage = async (tempId: number) => {
+    try {
+        return { available: true as const, stored: await loadOutgoingMessage(tempId) }
+    } catch (error) {
+        reportOutboxStorageError(error)
+        return { available: false as const }
+    }
+}
+
+const ensureStillUndelivered = async (tempId: number, mode: DeliveryMode) => {
+    if (!persistedOutgoingIds.has(tempId)) return
+    const record = await readStoredOutgoingMessage(tempId)
+    if (!record.available) return
+    if (!record.stored || record.stored.sentAt) throw new AlreadyDeliveredError()
+    if (mode === 'resume' && record.stored.sendFailed) throw new DeliveryFailedElsewhereError()
+}
+
+const restoreOutgoingMessage = (stored: StoredOutgoingMessage): ChatMessageItem => {
+    let mes = stored.text
+    if (stored.images.length > 0 || stored.files.length > 0) {
+        const attachments = createPendingAttachments(stored.text, stored.images, stored.files)
+        pendingAttachments.set(stored.id, attachments)
+        mes = buildLocalPreviewPayload(attachments)
+    }
+    persistedOutgoingIds.add(stored.id)
+    return {
+        id: stored.id,
+        name: stored.owner,
+        to: stored.to,
+        mes,
+        createAt: stored.createAt,
+        type: stored.type,
+        ...(stored.sendFailed ? { sendFailed: true } : {}),
+    }
+}
+
+const sendUntilServerReceives = async (
+    pending: ChatMessageItem,
+    payload: SendChatPayload,
+    getCurrentUser: () => string | null,
+) => {
+    const isPersisted = persistedOutgoingIds.has(pending.id)
+    for (;;) {
+        await ws.connect()
+        if (getCurrentUser() !== pending.name) throw new Error('Phiên đăng nhập đã thay đổi')
+        if (isPersisted) await persistOutgoingMessage(pending, Date.now())
+        try {
+            ws.send(WsEvent.SEND_CHAT, payload)
+            return
+        } catch (error) {
+            if (!(error instanceof WsConnectionError)) throw error
+        }
+        if (isPersisted) await persistOutgoingMessage(pending)
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
+}
+
+const deliverChatMessage = (pending: ChatMessageItem, mode: DeliveryMode, getCurrentUser: () => string | null) =>
+    withOutgoingMessageLock(pending.id, async (): Promise<SentChatResult> => {
+        if (mode === 'send') await persistOutgoingMessage(pending)
+        await ensureStillUndelivered(pending.id, mode)
+        if (mode === 'retry') await persistOutgoingMessage({ ...pending, sendFailed: undefined })
+        const attachments = pendingAttachments.get(pending.id)
+        const mes = attachments ? await uploadPendingAttachments(attachments) : pending.mes
+        if (containsLocalPreview(mes)) throw new Error('Tệp đính kèm không còn trong bộ nhớ')
+        const payload: SendChatPayload = {
+            type: pending.type === 1 ? 'room' : 'people',
+            to: pending.to,
+            mes,
+        }
+        await sendUntilServerReceives({ ...pending, sendFailed: undefined }, payload, getCurrentUser)
+        await forgetOutgoingMessage(pending.id)
+        const message: ChatMessageItem = { id: Date.now(), name: pending.name, to: pending.to, mes, createAt: pending.createAt, type: pending.type }
+        notifyOtherTabs({ kind: 'delivered', id: pending.id, message })
+        return { message, tempId: pending.id }
+    })
+
+const mergePage1Messages = (
+    currentMessages: ChatMessageItem[],
+    incoming: ChatMessageItem[],
+    outbox: ChatMessageItem[],
+): ChatMessageItem[] => {
+    const map = new Map<string, ChatMessageItem>()
+    const getMsgKey = (m: ChatMessageItem) => (m.id > 0 ? `id_${m.id}` : `temp_${m.id}`)
+
+    incoming.forEach((m) => {
+        map.set(getMsgKey(m), m)
+    })
+
+    currentMessages.forEach((m) => {
+        const isAlreadyInMap = Array.from(map.values()).some(
+            (existing) =>
+                (m.id > 0 && existing.id === m.id) ||
+                (m.name.trim().toLowerCase() === existing.name.trim().toLowerCase() &&
+                    m.to.trim().toLowerCase() === existing.to.trim().toLowerCase() &&
+                    m.mes === existing.mes &&
+                    isWithinTimeWindow(m.createAt, existing.createAt)),
+        )
+        if (!isAlreadyInMap) {
+            map.set(getMsgKey(m), m)
+        }
+    })
+
+    outbox.forEach((m) => {
+        const isAlreadyInMap = Array.from(map.values()).some(
+            (existing) =>
+                (m.id > 0 && existing.id === m.id) ||
+                (m.name.trim().toLowerCase() === existing.name.trim().toLowerCase() &&
+                    m.to.trim().toLowerCase() === existing.to.trim().toLowerCase() &&
+                    m.mes === existing.mes),
+        )
+        if (!isAlreadyInMap) {
+            map.set(getMsgKey(m), m)
+        }
+    })
+
+    return sortChatMessages(Array.from(map.values()))
+}
+
+const findOutgoingMessage = (state: ChatState, tempId: number) => state.outbox.find((m) => m.id === tempId)
+
+const deliverOutgoingMessage = async (
+    pending: ChatMessageItem,
+    mode: DeliveryMode,
+    getState: () => ChatThunkConfig['state'],
+    dispatch: ThunkDispatch<ChatThunkConfig['state'], unknown, UnknownAction>,
+): Promise<SentChatResult | string> => {
+    try {
+        return await deliverChatMessage(pending, mode, () => getState().user.currentUser)
+    } catch (error) {
+        if (error instanceof AlreadyDeliveredError) {
+            forgetOutgoingMessage(pending.id)
+            const isStillShownAsPending = Boolean(findOutgoingMessage(getState().chat, pending.id))
+            dispatch(chatSlice.actions.removeOptimisticMessage(pending.id))
+            const target = getState().chat.currentChatTarget
+            if (isStillShownAsPending && target && isInConversation(pending, target)) {
+                const loadMessages = target.type === 1 ? getRoomChatMes : getPeopleChatMes
+                void dispatch(loadMessages({ name: target.name.trim(), page: 1 }))
+            }
+            return SEND_CHAT_ALREADY_DELIVERED
+        }
+        dispatch(chatSlice.actions.markMessageSendFailed(pending.id))
+        const failedMessage = findOutgoingMessage(getState().chat, pending.id)
+        if (failedMessage && !(error instanceof DeliveryFailedElsewhereError) && persistedOutgoingIds.has(pending.id)) {
+            await persistOutgoingMessage(failedMessage)
+        }
+        return SEND_CHAT_DELIVERY_FAILED
+    }
+}
+
 export const sendChat = createAsyncThunk<
-    { message: ChatMessageItem; tempId: number },
-    string,
-    ChatThunkConfig>('chat/sendChat', async (mes: string, { getState, dispatch, rejectWithValue }) => {
-    const trimmed = mes.trim()
-    if (!trimmed) {
+    SentChatResult,
+    string | OutgoingChatContent,
+    ChatThunkConfig>('chat/sendChat', async (content, { getState, dispatch, rejectWithValue }) => {
+    const { text, images = [], files = [] } = typeof content === 'string' ? { text: content } : content
+    const trimmed = text.trim()
+    const hasAttachments = images.length > 0 || files.length > 0
+    if (!trimmed && !hasAttachments) {
         return rejectWithValue('Nội dung tin nhắn không được để trống')
     }
     const state = getState()
@@ -299,52 +660,129 @@ export const sendChat = createAsyncThunk<
     if (!target || !target.name?.trim()) {
         return rejectWithValue('Chưa chọn cuộc trò chuyện')
     }
-    const targetName = target.name.trim()
-    const isRoom = target.type === 1
-    const sendType: 'people' | 'room' = isRoom ? 'room' : 'people'
-    const sendTo = targetName
-    if (!isRoom && currentUser.toLowerCase() === sendTo.toLowerCase()) {
+    const sendTo = target.name.trim()
+    if (target.type === 0 && currentUser.toLowerCase() === sendTo.toLowerCase()) {
         return rejectWithValue('Không thể gửi tin nhắn cho chính mình')
     }
-    const tempId = -Date.now()
-    const nowFormatted = getNowFormatted()
+    const tempId = nextTempId()
+    let mes = trimmed
+    if (hasAttachments) {
+        const attachments = createPendingAttachments(trimmed, images, files)
+        pendingAttachments.set(tempId, attachments)
+        mes = buildLocalPreviewPayload(attachments)
+    }
     const optimisticMessage: ChatMessageItem = {
         id: tempId,
         name: currentUser,
         to: sendTo,
-        mes: trimmed,
-        createAt: nowFormatted,
+        mes,
+        createAt: getNowFormatted(),
         type: target.type,
     }
     dispatch(chatSlice.actions.addOptimisticMessage(optimisticMessage))
-    try {
-        await ws.connect()
-        const payload: SendChatPayload = {
-            type: sendType,
-            to: sendTo,
-            mes: trimmed,
-        }
-        ws.send(WsEvent.SEND_CHAT, payload)
-        const messageItem: ChatMessageItem = {
-            id: Date.now(),
-            name: currentUser,
-            to: sendTo,
-            mes: trimmed,
-            createAt: nowFormatted,
-            type: target.type,
-        }
-        return { message: messageItem, tempId }
-    } catch (e) {
-        dispatch(chatSlice.actions.removeOptimisticMessage(tempId))
-        return rejectWithValue(e instanceof Error ? e.message : 'Gửi tin nhắn thất bại')
-    }
+    const outcome = await deliverOutgoingMessage(optimisticMessage, 'send', getState, dispatch)
+    return typeof outcome === 'string' ? rejectWithValue(outcome) : outcome
 })
+
+const redeliverOutgoingMessage = (mode: Exclude<DeliveryMode, 'send'>) =>
+    createAsyncThunk<SentChatResult, number, ChatThunkConfig>(
+        mode === 'retry' ? 'chat/retrySendChat' : 'chat/resumeSendChat',
+        async (tempId, { getState, dispatch, rejectWithValue }) => {
+            const outgoingMessage = findOutgoingMessage(getState().chat, tempId)
+            if (!outgoingMessage) {
+                return rejectWithValue('Không tìm thấy tin nhắn cần gửi lại')
+            }
+            if (mode === 'retry') dispatch(chatSlice.actions.markMessageSending(tempId))
+            const outcome = await deliverOutgoingMessage(outgoingMessage, mode, getState, dispatch)
+            return typeof outcome === 'string' ? rejectWithValue(outcome) : outcome
+        },
+    )
+
+export const retrySendChat = redeliverOutgoingMessage('retry')
+const resumeSendChat = redeliverOutgoingMessage('resume')
+
+export const discardFailedMessage = createAsyncThunk<void, number, ChatThunkConfig>(
+    'chat/discardFailedMessage',
+    async (tempId, { dispatch }) => {
+        forgetOutgoingMessage(tempId)
+        dispatch(chatSlice.actions.removeOptimisticMessage(tempId))
+        notifyOtherTabs({ kind: 'removed', id: tempId })
+    },
+)
+
+const applyOutboxSyncEvent = async (
+    event: OutboxSyncEvent,
+    dispatch: ThunkDispatch<ChatThunkConfig['state'], unknown, UnknownAction>,
+    getState: () => ChatThunkConfig['state'],
+) => {
+    const localCopy = findOutgoingMessage(getState().chat, event.id)
+    if (event.kind === 'delivered') {
+        releasePendingAttachments(event.id)
+        persistedOutgoingIds.delete(event.id)
+        if (event.message.name !== getState().user.currentUser) return
+        dispatch(chatSlice.actions.outgoingMessageDelivered({ message: event.message, tempId: event.id }))
+        return
+    }
+    if (event.kind === 'removed') {
+        if (!localCopy) return
+        releasePendingAttachments(event.id)
+        persistedOutgoingIds.delete(event.id)
+        dispatch(chatSlice.actions.removeOptimisticMessage(event.id))
+        return
+    }
+    const record = await readStoredOutgoingMessage(event.id)
+    if (!record.available || !record.stored || record.stored.sentAt) return
+    if (record.stored.owner !== getState().user.currentUser) return
+    if (!localCopy) {
+        dispatch(chatSlice.actions.addOptimisticMessage(restoreOutgoingMessage(record.stored)))
+        if (!record.stored.sendFailed) void dispatch(resumeSendChat(event.id))
+        return
+    }
+    if (record.stored.sendFailed) {
+        dispatch(chatSlice.actions.markMessageSendFailed(event.id))
+    } else if (localCopy.sendFailed) {
+        dispatch(chatSlice.actions.markMessageSending(event.id))
+        void dispatch(resumeSendChat(event.id))
+    }
+}
+
+export const startOutboxSync = (): ThunkAction<() => void, ChatThunkConfig['state'], unknown, UnknownAction> =>
+    (dispatch, getState) => {
+        if (!outboxChannel) return () => {}
+        const channel = outboxChannel
+        const handleMessage = (message: MessageEvent<OutboxSyncEvent>) => {
+            void applyOutboxSyncEvent(message.data, dispatch, getState)
+        }
+        channel.addEventListener('message', handleMessage)
+        return () => channel.removeEventListener('message', handleMessage)
+    }
+
+export const restorePendingMessages = createAsyncThunk<void, void, ChatThunkConfig>(
+    'chat/restorePendingMessages',
+    async (_, { getState, dispatch }) => {
+        const owner = getState().user.currentUser
+        if (!owner || restoredOutboxOwner === owner) return
+        restoredOutboxOwner = owner
+        const stored = await loadOutgoingMessages(owner)
+        const delivered = stored.filter((message) => message.sentAt)
+        delivered.forEach((message) => deleteOutgoingMessage(message.id).catch(reportOutboxStorageError))
+        const restored = stored
+            .filter((message) => !message.sentAt)
+            .sort((a, b) => b.id - a.id)
+            .map(restoreOutgoingMessage)
+        dispatch(chatSlice.actions.outboxRestored(restored))
+        restored
+            .filter((message) => !message.sendFailed)
+            .forEach((message) => void dispatch(resumeSendChat(message.id)))
+    },
+)
 interface ChatState {
     conversations: ConversationItem[]
     currentChatTarget: ChatTarget | null
     status: 'idle' | 'loading' | 'succeeded' | 'failed'
     error: string | null
     messages: ChatMessageItem[]
+    outbox: ChatMessageItem[]
     roomUsers: RoomUser[]
     messagesStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
     messagesError: string | null
@@ -361,6 +799,7 @@ const initialState: ChatState = {
     status: cachedConversations.length > 0 ? 'succeeded' : 'idle',
     error: null,
     messages: [],
+    outbox: [],
     roomUsers: [],
     messagesStatus: 'idle',
     messagesError: null,
@@ -370,13 +809,49 @@ const initialState: ChatState = {
     sendingError: null,
     groupAvatars: loadCachedGroupAvatars(),
 }
+const isInConversation = (message: ChatMessageItem, target: ChatTarget | null) => {
+    if (!target || target.type !== message.type) return false
+    return target.name.trim().toLowerCase() === message.to.trim().toLowerCase()
+}
+
+const getVisibleOutbox = (state: ChatState) =>
+    state.outbox.filter((m) => isInConversation(m, state.currentChatTarget)).map((m) => ({ ...m }))
+
+const updateOutgoingMessage = (state: ChatState, tempId: number, update: (message: ChatMessageItem) => void) => {
+    ;[state.outbox, state.messages].forEach((list) => {
+        const message = list.find((m) => m.id === tempId)
+        if (message) update(message)
+    })
+}
+
+const applySentMessage = (state: ChatState, { message, tempId }: SentChatResult) => {
+    state.outbox = state.outbox.filter((m) => m.id !== tempId)
+    const target = state.currentChatTarget
+    if (target && target.type === message.type) {
+        const matches = target.type === 1 ? target.name.trim().toLowerCase() === message.to.trim().toLowerCase() : target.name.trim().toLowerCase() === message.to.trim().toLowerCase() || target.name.trim().toLowerCase() === message.name.trim().toLowerCase()
+        if (matches) {
+            const tempIndex = state.messages.findIndex((m) => m.id === tempId)
+            if (tempIndex !== -1) {
+                state.messages[tempIndex] = message
+            } else {
+                const exists = state.messages.some((m) => (message.id > 0 && m.id === message.id) || (m.name.trim().toLowerCase() === message.name.trim().toLowerCase() && m.to.trim().toLowerCase() === message.to.trim().toLowerCase() && m.mes === message.mes && isWithinTimeWindow(m.createAt, message.createAt)),)
+                if (!exists) {
+                    state.messages.push(message)
+                }
+            }
+        }
+    }
+    state.conversations = updateConversationList(state.conversations, message.to, message.type, message.mes, message.createAt,)
+    saveCachedConversations(state.conversations)
+}
+
 export const chatSlice = createSlice({
     name: 'chat',
     initialState,
     reducers: {
         setCurrentChatTarget: (state, action: PayloadAction<ChatTarget | null>) => {
             state.currentChatTarget = action.payload
-            state.messages = []
+            state.messages = getVisibleOutbox(state)
             state.roomUsers = []
             state.messagesStatus = 'idle'
             state.messagesError = null
@@ -400,7 +875,7 @@ export const chatSlice = createSlice({
             }
         },
         clearMessages: (state) => {
-            state.messages = []
+            state.messages = getVisibleOutbox(state)
             state.roomUsers = []
             state.messagesStatus = 'idle'
             state.messagesError = null
@@ -413,13 +888,42 @@ export const chatSlice = createSlice({
             const msg = action.payload
             if (target.type !== msg.type) return
             const matches = target.type === 1 ? target.name.toLowerCase() === msg.to.toLowerCase() : target.name.toLowerCase() === msg.to.toLowerCase() || target.name.toLowerCase() === msg.name.toLowerCase()
+            state.outbox.push(msg)
             if (matches) {
-                state.messages.push(msg)
+                state.messages.push({ ...msg })
             }
             state.conversations = updateConversationList(state.conversations, msg.to, msg.type, msg.mes, msg.createAt,)
         },
         removeOptimisticMessage: (state, action: PayloadAction<number>) => {
             state.messages = state.messages.filter((m) => m.id !== action.payload)
+            state.outbox = state.outbox.filter((m) => m.id !== action.payload)
+        },
+        markMessageSendFailed: (state, action: PayloadAction<number>) => {
+            updateOutgoingMessage(state, action.payload, (message) => {
+                message.sendFailed = true
+            })
+        },
+        markMessageSending: (state, action: PayloadAction<number>) => {
+            updateOutgoingMessage(state, action.payload, (message) => {
+                delete message.sendFailed
+            })
+        },
+        outgoingMessageDelivered: (state, action: PayloadAction<SentChatResult>) => {
+            applySentMessage(state, action.payload)
+        },
+        conversationPreviewLoaded: (state, action: PayloadAction<{ conversation: ConversationItem; message: ChatMessageItem }>) => {
+            const { conversation, message } = action.payload
+            const key = getConversationKey(conversation)
+            const existing = state.conversations.find((c) => getConversationKey(c) === key)
+            if (!existing) return
+            if (existing.lastMessage && parseDateSafe(existing.lastMessageAt) > parseDateSafe(message.createAt)) return
+            existing.lastMessage = message.mes
+            existing.lastMessageAt = message.createAt
+            saveCachedConversations(state.conversations)
+        },
+        outboxRestored: (state, action: PayloadAction<ChatMessageItem[]>) => {
+            state.outbox = action.payload
+            state.messages = sortChatMessages([...state.messages.filter((m) => !isPendingMessage(m)), ...getVisibleOutbox(state)])
         },
         receiveChatMessage: (state, action: PayloadAction<ChatMessageItem | {
             message: ChatMessageItem;
@@ -481,6 +985,14 @@ export const chatSlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
+            .addCase(login.fulfilled, (state) => {
+                state.outbox = []
+                state.messages = []
+            })
+            .addCase(logoutUser.pending, (state) => {
+                state.outbox = []
+                state.messages = state.messages.filter((m) => !isPendingMessage(m))
+            })
             .addCase(getUserList.pending, (state) => {
                 state.status = 'loading'
                 state.error = null
@@ -492,7 +1004,9 @@ export const chatSlice = createSlice({
                 const sourceList = incoming.length > 0 ? incoming : state.conversations
                 const mergedList = sourceList.map((item) => {
                     const existing = existingMap.get(`${item.type}-${item.name.toLowerCase()}`)
-                    return {...item, lastMessage: item.lastMessage || existing?.lastMessage,}
+                    return item.lastMessage
+                        ? { ...item, lastMessageAt: item.actionTime }
+                        : { ...item, lastMessage: existing?.lastMessage, lastMessageAt: existing?.lastMessageAt }
                 })
                 const sortedList = sortConversations(mergedList)
                 state.conversations = sortedList
@@ -514,7 +1028,9 @@ export const chatSlice = createSlice({
             .addCase(getRoomChatMes.pending, (state) => {
                 state.messagesStatus = 'loading'
                 state.messagesError = null
-                state.messages = []
+                if (state.messages.length === 0) {
+                    state.messages = getVisibleOutbox(state)
+                }
                 state.roomUsers = []
             })
             .addCase(getRoomChatMes.fulfilled, (state, action) => {
@@ -523,7 +1039,7 @@ export const chatSlice = createSlice({
                 state.roomUsers = action.payload.user
                 const incoming = action.payload.chatMess
                 if (action.payload.page === 1) {
-                    state.messages = sortChatMessages(incoming)
+                    state.messages = mergePage1Messages(state.messages, incoming, getVisibleOutbox(state))
                 } else {
                     state.messages = mergeChatMessages(state.messages, incoming)
                 }
@@ -533,13 +1049,17 @@ export const chatSlice = createSlice({
             .addCase(getRoomChatMes.rejected, (state, action) => {
                 state.messagesStatus = 'failed'
                 state.messagesError = action.payload ?? 'Room not found or You not in room'
-                state.messages = []
+                if (state.messages.length === 0) {
+                    state.messages = getVisibleOutbox(state)
+                }
                 state.roomUsers = []
             })
             .addCase(getPeopleChatMes.pending, (state) => {
                 state.messagesStatus = 'loading'
                 state.messagesError = null
-                state.messages = []
+                if (state.messages.length === 0) {
+                    state.messages = getVisibleOutbox(state)
+                }
                 state.roomUsers = []
             })
             .addCase(getPeopleChatMes.fulfilled, (state, action) => {
@@ -548,7 +1068,7 @@ export const chatSlice = createSlice({
                 state.roomUsers = []
                 const incoming = action.payload.chatMess
                 if (action.payload.page === 1) {
-                    state.messages = sortChatMessages(incoming)
+                    state.messages = mergePage1Messages(state.messages, incoming, getVisibleOutbox(state))
                 } else {
                     state.messages = mergeChatMessages(state.messages, incoming)
                 }
@@ -558,7 +1078,9 @@ export const chatSlice = createSlice({
             .addCase(getPeopleChatMes.rejected, (state, action) => {
                 state.messagesStatus = 'failed'
                 state.messagesError = action.payload ?? 'Không thể tải tin nhắn trò chuyện'
-                state.messages = []
+                if (state.messages.length === 0) {
+                    state.messages = getVisibleOutbox(state)
+                }
                 state.roomUsers = []
             })
             .addCase(createRoom.fulfilled, (state, action) => {
@@ -570,7 +1092,7 @@ export const chatSlice = createSlice({
                     ...state.conversations.filter((c) => c.name !== action.payload.name),]
                 state.currentChatTarget = {
                     name: action.payload.name, type: 1,}
-                state.messages = []
+                state.messages = getVisibleOutbox(state)
                 state.roomUsers = []
                 state.messagesStatus = 'idle'
                 state.messagesError = null
@@ -595,7 +1117,7 @@ export const chatSlice = createSlice({
                     name: targetName,
                     type: 1,}
                 state.error = null
-                state.messages = []
+                state.messages = getVisibleOutbox(state)
                 state.roomUsers = []
                 state.messagesStatus = 'idle'
                 state.messagesError = null
@@ -605,33 +1127,16 @@ export const chatSlice = createSlice({
             .addCase(joinRoom.rejected, (state, action) => {
                 state.error = action.payload ?? 'Room not found'
             })
-            .addCase(sendChat.pending, (state) => {
+            .addMatcher(isAnyOf(sendChat.pending, retrySendChat.pending, resumeSendChat.pending), (state) => {
                 state.sendingStatus = 'loading'
                 state.sendingError = null
             })
-            .addCase(sendChat.fulfilled, (state, action) => {
+            .addMatcher(isAnyOf(sendChat.fulfilled, retrySendChat.fulfilled, resumeSendChat.fulfilled), (state, action) => {
                 state.sendingStatus = 'succeeded'
                 state.sendingError = null
-                const { message, tempId } = action.payload
-                const target = state.currentChatTarget
-                if (target && target.type === message.type) {
-                    const matches = target.type === 1 ? target.name.trim().toLowerCase() === message.to.trim().toLowerCase() : target.name.trim().toLowerCase() === message.to.trim().toLowerCase() || target.name.trim().toLowerCase() === message.name.trim().toLowerCase()
-                    if (matches) {
-                        const tempIndex = state.messages.findIndex((m) => m.id === tempId)
-                        if (tempIndex !== -1) {
-                            state.messages[tempIndex] = message
-                        } else {
-                            const exists = state.messages.some((m) => (message.id > 0 && m.id === message.id) || (m.name.trim().toLowerCase() === message.name.trim().toLowerCase() && m.to.trim().toLowerCase() === message.to.trim().toLowerCase() && m.mes === message.mes && isWithinTimeWindow(m.createAt, message.createAt)),)
-                            if (!exists) {
-                                state.messages.push(message)
-                            }
-                        }
-                    }
-                }
-                state.conversations = updateConversationList(state.conversations, message.to, message.type, message.mes, message.createAt,)
-                saveCachedConversations(state.conversations)
+                applySentMessage(state, action.payload)
             })
-            .addCase(sendChat.rejected, (state, action) => {
+            .addMatcher(isAnyOf(sendChat.rejected, retrySendChat.rejected, resumeSendChat.rejected), (state, action) => {
                 state.sendingStatus = 'failed'
                 const errorMsg = action.payload ?? 'Gửi tin nhắn thất bại'
                 state.sendingError = errorMsg

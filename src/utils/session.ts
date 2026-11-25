@@ -11,6 +11,9 @@ export const SESSION_MAX_AGE_MS = 2 * 60 * 60 * 1000
 export const saveSession = ({ user, code }: SessionCredentials) =>
     localStorage.setItem(KEY, JSON.stringify({ user, code, createdAt: Date.now() }))
 
+export const updateSessionCode = (session: Session, code: string) =>
+    localStorage.setItem(KEY, JSON.stringify({ ...session, code }))
+
 export const clearSession = () => localStorage.removeItem(KEY)
 
 export const loadSession = (): Session | null => {

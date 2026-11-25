@@ -4,7 +4,7 @@ import ChatSidebar from '@/components/chat/ChatSidebar'
 import ChatArea from '@/components/chat/ChatArea'
 import ConversationInfo from '@/components/chat/ConversationInfo'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getUserList } from '@/store/slices/chatSlice'
+import { refreshConversationList } from '@/store/slices/chatSlice'
 
 export default function Chat() {
     const dispatch = useAppDispatch()
@@ -12,7 +12,7 @@ export default function Chat() {
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const [isInfoOpen, setIsInfoOpen] = useState(true)
     useEffect(() => {
-        dispatch(getUserList())
+        dispatch(refreshConversationList())
     }, [dispatch])
     const activeConv = currentChatTarget ?? conversations[0] ?? null
     return (

@@ -119,6 +119,7 @@ export default function ChatArea({
     const messagesContainerRef = useRef<HTMLDivElement>(null)
     const scrolledConversationRef = useRef<string | null>(null)
     const isNearBottomRef = useRef(true)
+    const olderMessagesAnchorRef = useRef<{ conversationKey: string; firstMessageId: number; scrollHeight: number; scrollTop: number } | null>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const docFileInputRef = useRef<HTMLInputElement>(null)
@@ -258,6 +259,14 @@ export default function ChatArea({
     }
     useLayoutEffect(() => {
         if (roomMessages.length === 0) return
+        const container = messagesContainerRef.current
+        const anchor = olderMessagesAnchorRef.current?.conversationKey === conversationKey ? olderMessagesAnchorRef.current : null
+        if (!anchor) olderMessagesAnchorRef.current = null
+        if (container && anchor && roomMessages[0].id !== anchor.firstMessageId) {
+            container.scrollTop = container.scrollHeight - anchor.scrollHeight + anchor.scrollTop
+            olderMessagesAnchorRef.current = null
+            return
+        }
         const isFirstScroll = scrolledConversationRef.current !== conversationKey
         scrollToLatestMessage(isFirstScroll ? 'auto' : 'smooth')
         if (messagesStatus !== 'loading') scrolledConversationRef.current = conversationKey
@@ -273,6 +282,10 @@ export default function ChatArea({
     const handleLoadMore = async () => {
         const trimmed = activeName?.trim()
         if (loadingMore || !hasMoreMessages || !trimmed) return
+        const container = messagesContainerRef.current
+        olderMessagesAnchorRef.current = container && roomMessages.length > 0
+            ? { conversationKey, firstMessageId: roomMessages[0].id, scrollHeight: container.scrollHeight, scrollTop: container.scrollTop }
+            : null
         setLoadingMore(true)
         try {
             if (isGroupChat) {
@@ -280,6 +293,9 @@ export default function ChatArea({
             } else {
                 await dispatch(getPeopleChatMes({ name: trimmed, page: messagesPage + 1 })).unwrap()
             }
+        } catch (err) {
+            olderMessagesAnchorRef.current = null
+            toast.error(typeof err === 'string' ? err : 'Không thể tải thêm tin nhắn cũ')
         } finally {
             setLoadingMore(false)
         }

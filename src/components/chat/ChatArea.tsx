@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, initChatWebSocketListener } from '@/store/slices/chatSlice'
-import { checkUserOnline } from '@/store/slices/userSlice'
+import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
 import { createMessagePayload, createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, type MessageAttachment,} from '@/utils/messageUtil'
 import { uploadMultipleImages, uploadMultipleFiles, type UploadedFileInfo } from '@/services/upload/uploadService'
@@ -246,10 +246,10 @@ export default function ChatArea({
                 dispatch(getRoomChatMes({ name: trimmed, page: 1 }))
             } else {
                 dispatch(getPeopleChatMes({ name: trimmed, page: 1 }))
-                dispatch(checkUserOnline(trimmed))
             }
         }
     }, [dispatch, isGroupChat, activeName])
+    useOnlineStatusPolling(isGroupChat ? [] : [activeName])
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
     }

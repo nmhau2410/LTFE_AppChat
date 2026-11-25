@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useRef, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { checkMultipleUsersOnline } from '@/store/slices/userSlice'
+import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
 import toast from 'react-hot-toast'
@@ -69,14 +69,11 @@ export default function GroupInfo({
     const [copied, setCopied] = useState(false)
     const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
 
-    useEffect(() => {
-        if (!isNotInRoom && roomUsers.length > 0) {
-            const memberNames = roomUsers.map((u) => u.name?.trim()).filter(Boolean)
-            if (memberNames.length > 0) {
-                dispatch(checkMultipleUsersOnline(memberNames))
-            }
-        }
-    }, [isNotInRoom, roomUsers, dispatch])
+    const memberNames = useMemo(
+        () => (isNotInRoom ? [] : roomUsers.map((u) => u.name)),
+        [isNotInRoom, roomUsers],
+    )
+    useOnlineStatusPolling(memberNames)
 
     const displayMembers: Member[] = !isNotInRoom && roomUsers.length > 0
         ? roomUsers.map((u, index) => ({

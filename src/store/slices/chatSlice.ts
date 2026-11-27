@@ -5,7 +5,7 @@ import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatM
 import { loadSession } from '@/utils/session'
 import { login, logoutUser } from './userSlice'
 import { createMessagePayload, extractMessageContent, parseSystemMessage } from '@/utils/messageUtil'
-import { uploadMultipleFiles, uploadMultipleImages, type UploadedFileInfo } from '@/services/upload/uploadService'
+import { uploadMultipleFiles, uploadMultipleImages, uploadMultipleVideos, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 import toast from 'react-hot-toast'
 function getNowFormatted(): string {
@@ -380,14 +380,17 @@ interface ChatThunkConfig {
 export interface OutgoingChatContent {
     text: string
     images?: File[]
+    videos?: File[]
     files?: File[]
 }
 
 interface PendingAttachments {
     text: string
     images: File[]
+    videos: File[]
     files: File[]
     imagePreviewUrls: string[]
+    videoPreviewUrls: string[]
     filePreviewUrls: string[]
 }
 
@@ -429,17 +432,20 @@ const waitUntilOnline = () =>
 const withOutgoingMessageLock = <T,>(tempId: number, task: () => Promise<T>): Promise<T> =>
     navigator.locks ? navigator.locks.request(`yumechat-outbox-${tempId}`, task) : task()
 
-const buildAttachmentPayload = (text: string, imageUrls: string[], files: UploadedFileInfo[]) =>
+const buildAttachmentPayload = (text: string, imageUrls: string[], videoUrls: string[], files: UploadedFileInfo[]) =>
     createMessagePayload(text, [
         ...imageUrls.map((url) => ({ type: 'image' as const, url })),
+        ...videoUrls.map((url) => ({ type: 'video' as const, url })),
         ...files.map((file) => ({ type: 'file' as const, url: file.url, name: file.name, size: file.size })),
     ])
 
-const createPendingAttachments = (text: string, images: File[], files: File[]): PendingAttachments => ({
+const createPendingAttachments = (text: string, images: File[], videos: File[], files: File[]): PendingAttachments => ({
     text,
     images,
+    videos,
     files,
     imagePreviewUrls: images.map((file) => URL.createObjectURL(file)),
+    videoPreviewUrls: videos.map((file) => URL.createObjectURL(file)),
     filePreviewUrls: files.map((file) => URL.createObjectURL(file)),
 })
 
@@ -447,6 +453,7 @@ const buildLocalPreviewPayload = (attachments: PendingAttachments) =>
     buildAttachmentPayload(
         attachments.text,
         attachments.imagePreviewUrls,
+        attachments.videoPreviewUrls,
         attachments.files.map((file, index) => ({ url: attachments.filePreviewUrls[index], name: file.name, size: file.size })),
     )
 
@@ -455,17 +462,18 @@ const containsLocalPreview = (mes: string) =>
 
 const uploadPendingAttachments = async (attachments: PendingAttachments) => {
     await waitUntilOnline()
-    const [imageUrls, uploadedFiles] = await Promise.all([
+    const [imageUrls, videoUrls, uploadedFiles] = await Promise.all([
         uploadMultipleImages(attachments.images),
+        uploadMultipleVideos(attachments.videos),
         uploadMultipleFiles(attachments.files),
     ])
-    return buildAttachmentPayload(attachments.text, imageUrls, uploadedFiles)
+    return buildAttachmentPayload(attachments.text, imageUrls, videoUrls, uploadedFiles)
 }
 
 const releasePendingAttachments = (tempId: number) => {
     const attachments = pendingAttachments.get(tempId)
     if (!attachments) return
-    const previewUrls = [...attachments.imagePreviewUrls, ...attachments.filePreviewUrls]
+    const previewUrls = [...attachments.imagePreviewUrls, ...attachments.videoPreviewUrls, ...attachments.filePreviewUrls]
     previewUrls.forEach((url) => URL.revokeObjectURL(url))
     pendingAttachments.delete(tempId)
 }
@@ -492,6 +500,7 @@ const toStoredOutgoingMessage = (message: ChatMessageItem, sentAt?: number): Sto
         createAt: message.createAt,
         text: attachments ? attachments.text : message.mes,
         images: attachments?.images ?? [],
+        videos: attachments?.videos ?? [],
         files: attachments?.files ?? [],
         sendFailed: Boolean(message.sendFailed),
         ...(sentAt ? { sentAt } : {}),
@@ -547,8 +556,8 @@ const ensureStillUndelivered = async (tempId: number, mode: DeliveryMode) => {
 
 const restoreOutgoingMessage = (stored: StoredOutgoingMessage): ChatMessageItem => {
     let mes = stored.text
-    if (stored.images.length > 0 || stored.files.length > 0) {
-        const attachments = createPendingAttachments(stored.text, stored.images, stored.files)
+    if (stored.images.length > 0 || (stored.videos && stored.videos.length > 0) || stored.files.length > 0) {
+        const attachments = createPendingAttachments(stored.text, stored.images, stored.videos ?? [], stored.files)
         pendingAttachments.set(stored.id, attachments)
         mes = buildLocalPreviewPayload(attachments)
     }
@@ -694,9 +703,9 @@ export const sendChat = createAsyncThunk<
     SentChatResult,
     string | OutgoingChatContent,
     ChatThunkConfig>('chat/sendChat', async (content, { getState, dispatch, rejectWithValue }) => {
-    const { text, images = [], files = [] } = typeof content === 'string' ? { text: content } : content
+    const { text, images = [], videos = [], files = [] } = typeof content === 'string' ? { text: content } : content
     const trimmed = text.trim()
-    const hasAttachments = images.length > 0 || files.length > 0
+    const hasAttachments = images.length > 0 || videos.length > 0 || files.length > 0
     if (!trimmed && !hasAttachments) {
         return rejectWithValue('Nội dung tin nhắn không được để trống')
     }
@@ -716,7 +725,7 @@ export const sendChat = createAsyncThunk<
     const tempId = nextTempId()
     let mes = trimmed
     if (hasAttachments) {
-        const attachments = createPendingAttachments(trimmed, images, files)
+        const attachments = createPendingAttachments(trimmed, images, videos, files)
         pendingAttachments.set(tempId, attachments)
         mes = buildLocalPreviewPayload(attachments)
     }

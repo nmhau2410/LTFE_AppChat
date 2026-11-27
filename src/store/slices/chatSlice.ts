@@ -340,6 +340,25 @@ export const joinRoom = createAsyncThunk<
         return rejectWithValue(e instanceof Error ? e.message : 'Room not found')
     }
 })
+export const leaveRoom = createAsyncThunk<string, string, ChatThunkConfig>(
+    'chat/leaveRoom',
+    async (roomName, { getState, rejectWithValue }) => {
+        try {
+            await ws.connect()
+            await ws.request(WsEvent.OUT_ROOM, { name: roomName })
+        } catch (e) {
+            return rejectWithValue(e instanceof Error ? e.message : 'Không thể rời nhóm')
+        }
+        // Tin còn chờ gửi vào nhóm này không được gửi lại sau khi đã rời
+        getState().chat.outbox
+            .filter((m) => isInConversation(m, { name: roomName, type: 1 }))
+            .forEach((m) => {
+                void forgetOutgoingMessage(m.id)
+                notifyOtherTabs({ kind: 'removed', id: m.id })
+            })
+        return roomName
+    },
+)
 interface ChatThunkConfig {
     state: {
         chat: ChatState
@@ -1142,6 +1161,25 @@ export const chatSlice = createSlice({
             })
             .addCase(joinRoom.rejected, (state, action) => {
                 state.error = action.payload ?? 'Room not found'
+            })
+            .addCase(leaveRoom.fulfilled, (state, action) => {
+                const leftRoom: ChatTarget = { name: action.payload, type: 1 }
+                state.conversations = state.conversations.filter(
+                    (c) => !(c.type === 1 && c.name.trim().toLowerCase() === leftRoom.name.trim().toLowerCase()),
+                )
+                state.outbox = state.outbox.filter((m) => !isInConversation(m, leftRoom))
+                delete state.groupAvatars[leftRoom.name]
+                saveCachedGroupAvatars(state.groupAvatars)
+                saveCachedConversations(state.conversations)
+                if (!isOpenConversation(state, leftRoom.name, 1)) return
+                const next = state.conversations[0]
+                state.currentChatTarget = next ? { name: next.name, type: next.type } : null
+                state.messages = getVisibleOutbox(state)
+                state.roomUsers = []
+                state.messagesStatus = 'idle'
+                state.messagesError = null
+                state.messagesPage = 1
+                state.hasMoreMessages = true
             })
             .addMatcher(isAnyOf(sendChat.pending, retrySendChat.pending, resumeSendChat.pending), (state) => {
                 state.sendingStatus = 'loading'

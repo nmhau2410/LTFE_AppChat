@@ -1,11 +1,12 @@
 interface LeaveRoomModalProps {
     isOpen: boolean
+    isLoading?: boolean
     roomName: string
     onClose: () => void
     onConfirm: () => void
 }
 
-export default function LeaveRoomModal({ isOpen, roomName, onClose, onConfirm }: LeaveRoomModalProps) {
+export default function LeaveRoomModal({ isOpen, isLoading = false, roomName, onClose, onConfirm }: LeaveRoomModalProps) {
     if (!isOpen) return null
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
@@ -18,11 +19,11 @@ export default function LeaveRoomModal({ isOpen, roomName, onClose, onConfirm }:
                     Bạn có chắc muốn rời nhóm <span className="font-semibold text-slate-700">"{roomName}"</span> không?
                 </p>
                 <div className="flex items-center justify-center gap-2.5 mt-5">
-                    <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl border-0 transition cursor-pointer">
+                    <button type="button" onClick={onClose} disabled={isLoading} className="disabled:opacity-50 px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl border-0 transition cursor-pointer">
                         Hủy bỏ
                     </button>
-                    <button type="button" onClick={onConfirm} className="px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl border-0 transition cursor-pointer shadow-sm">
-                        Rời nhóm
+                    <button type="button" onClick={onConfirm} disabled={isLoading} className="disabled:opacity-70 px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl border-0 transition cursor-pointer shadow-sm">
+                        {isLoading ? 'Đang rời...' : 'Rời nhóm'}
                     </button>
                 </div>
             </div>

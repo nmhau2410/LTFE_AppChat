@@ -15,7 +15,7 @@ export default function OwnerCannotLeaveModal({ isOpen, roomName, onClose }: Own
                 </div>
                 <h3 id="owner-leave-title" className="text-lg font-bold text-slate-900">Không thể rời nhóm</h3>
                 <p className="mt-2 text-sm text-slate-500 break-words">
-                    Bạn là trưởng nhóm <span className="font-semibold text-slate-700">"{roomName}"</span>. Chủ phòng không thể tự rời phòng.
+                    Chủ phòng không thể tự rời phòng <span className="font-semibold text-slate-700">"{roomName}"</span>. Nếu bạn không phải chủ phòng, có thể bạn không còn là thành viên của nhóm này.
                 </p>
                 <button type="button" onClick={onClose} className="mt-5 px-6 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl border-0 transition cursor-pointer shadow-sm">
                     Đã hiểu

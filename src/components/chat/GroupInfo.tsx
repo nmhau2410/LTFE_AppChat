@@ -6,7 +6,7 @@ import ImageModal from '@/components/common/ImageModal'
 import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import toast from 'react-hot-toast'
-import { setGroupAvatar, removeGroupAvatar, sendChat } from '@/store/slices/chatSlice'
+import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom } from '@/store/slices/chatSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
@@ -71,6 +71,7 @@ export default function GroupInfo({
     const [copied, setCopied] = useState(false)
     const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
     const [isOwnerModalOpen, setIsOwnerModalOpen] = useState(false)
+    const [isLeaving, setIsLeaving] = useState(false)
     const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
 
     const memberNames = useMemo(
@@ -89,7 +90,23 @@ export default function GroupInfo({
         }))
         : []
     const displayMemberCount = !isNotInRoom && roomUsers.length > 0 ? roomUsers.length : 0
-    const isOwner = displayMembers.some((m) => m.isYou && m.role === 'Trưởng nhóm')
+    const handleLeaveRoom = async () => {
+        if (isLeaving) return
+        setIsLeaving(true)
+        try {
+            await dispatch(leaveRoom(groupName)).unwrap()
+            setIsLeaveModalOpen(false)
+            toast.success('Bạn đã rời nhóm')
+        } catch (err) {
+            const message = typeof err === 'string' ? err : 'Không thể rời nhóm'
+            setIsLeaveModalOpen(false)
+            // Server không có mã lỗi riêng cho chủ phòng, chỉ nhận ra qua câu thông báo
+            if (message.toLowerCase().includes('room owner')) setIsOwnerModalOpen(true)
+            else toast.error(message)
+        } finally {
+            setIsLeaving(false)
+        }
+    }
     const handleCopyLink = () => {
         navigator.clipboard.writeText(`https://${inviteLink}`)
         setCopied(true)
@@ -378,7 +395,7 @@ export default function GroupInfo({
                                 </span>
                                 <span>Xóa lịch sử trò chuyện</span>
                             </button>
-                            <button type="button" onClick={() => (isOwner ? setIsOwnerModalOpen(true) : setIsLeaveModalOpen(true))} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:font-medium [&.danger]:hover:text-red-700 danger">
+                            <button type="button" onClick={() => setIsLeaveModalOpen(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:font-medium [&.danger]:hover:text-red-700 danger">
                                 <span className="text-sm w-5 flex justify-center">
                                     <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden="true" />
                                 </span>
@@ -405,8 +422,9 @@ export default function GroupInfo({
             <LeaveRoomModal
                 isOpen={isLeaveModalOpen}
                 roomName={groupName}
-                onClose={() => setIsLeaveModalOpen(false)}
-                onConfirm={() => setIsLeaveModalOpen(false)}
+                isLoading={isLeaving}
+                onClose={() => { if (!isLeaving) setIsLeaveModalOpen(false) }}
+                onConfirm={() => void handleLeaveRoom()}
             />
             <OwnerCannotLeaveModal
                 isOpen={isOwnerModalOpen}

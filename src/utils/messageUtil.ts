@@ -6,6 +6,50 @@ export interface MessageAttachment {
     name?: string
     size?: number
 }
+export type SystemActionType = 'update_group_avatar' | string
+export interface SystemMessageData {
+    isSystem: boolean
+    action?: SystemActionType
+    text?: string
+    avatarUrl?: string
+    raw?: Record<string, unknown>
+}
+export function parseSystemMessage(mes?: string): SystemMessageData {
+    if (!mes || typeof mes !== 'string') {
+        return { isSystem: false }
+    }
+    const trimmed = mes.trim()
+    if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
+        return { isSystem: false }
+    }
+    try {
+        const parsed = JSON.parse(trimmed)
+        if (parsed && typeof parsed === 'object') {
+            const systemAction = typeof parsed.systemAction === 'string' ? parsed.systemAction : undefined
+            const text = typeof parsed.text === 'string' ? parsed.text : ''
+            const avatarUrl = typeof parsed.avatarUrl === 'string' ? parsed.avatarUrl : undefined
+            if (systemAction) {
+                return {
+                    isSystem: true,
+                    action: systemAction,
+                    text: text || (systemAction === 'update_group_avatar' ? 'Đã cập nhật ảnh nhóm' : 'Thông báo'),
+                    avatarUrl,
+                    raw: parsed,
+                }
+            }
+            if (avatarUrl && (text.includes('ảnh nhóm') || text.includes('ảnh đại diện nhóm'))) {
+                return {
+                    isSystem: true,
+                    action: 'update_group_avatar',
+                    text: text || 'Đã cập nhật ảnh nhóm',
+                    avatarUrl,
+                    raw: parsed,
+                }
+            }
+        }
+    } catch {}
+    return { isSystem: false }
+}
 export interface ExtractedMessage {
     text: string
     attachments: MessageAttachment[]
@@ -79,6 +123,18 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
     if (!rawMessage || typeof rawMessage !== 'string') {
         return {
             text: '',
+            attachments: [],
+            hasAttachments: false,
+            isImageMessage: false,
+            isFileMessage: false,
+            isStickerMessage: false,
+            isEmojiMessage: false,
+        }
+    }
+    const sys = parseSystemMessage(rawMessage)
+    if (sys.isSystem) {
+        return {
+            text: sys.text || 'Thông báo',
             attachments: [],
             hasAttachments: false,
             isImageMessage: false,

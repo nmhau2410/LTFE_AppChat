@@ -134,7 +134,7 @@ export default function GroupInfo({
             try {
                 const senderName = currentUser?.trim() || 'Người dùng'
                 const payload = JSON.stringify({
-                    text: `${senderName} đã cập nhật ảnh đại diện nhóm`,
+                    text: `${senderName} đã cập nhật ảnh nhóm`,
                     avatarUrl: url,
                     systemAction: 'update_group_avatar',
                 })

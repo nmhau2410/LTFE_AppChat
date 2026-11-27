@@ -4,7 +4,7 @@ import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
 import { login, logoutUser } from './userSlice'
-import { createMessagePayload, extractMessageContent } from '@/utils/messageUtil'
+import { createMessagePayload, extractMessageContent, parseSystemMessage } from '@/utils/messageUtil'
 import { uploadMultipleFiles, uploadMultipleImages, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 import toast from 'react-hot-toast'
@@ -990,18 +990,10 @@ export const chatSlice = createSlice({
             let targetConversationName = ''
             if (incoming.type === 1) {
                 targetConversationName = incoming.to.trim()
-                if (incoming.mes) {
-                    try {
-                        const trimmedMes = incoming.mes.trim()
-                        if (trimmedMes.startsWith('{') && trimmedMes.endsWith('}')) {
-                            const parsed = JSON.parse(trimmedMes)
-                            if (parsed.avatarUrl && (parsed.systemAction === 'update_group_avatar' || parsed.text?.includes('đã cập nhật ảnh đại diện nhóm'))) {
-                                state.groupAvatars[targetConversationName] = parsed.avatarUrl
-                                saveCachedGroupAvatars(state.groupAvatars)
-                            }
-                        }
-                    } catch {
-                    }
+                const sys = parseSystemMessage(incoming.mes)
+                if (sys.isSystem && sys.action === 'update_group_avatar' && sys.avatarUrl) {
+                    state.groupAvatars[targetConversationName] = sys.avatarUrl
+                    saveCachedGroupAvatars(state.groupAvatars)
                 }
             } else {
                 targetConversationName = isSelf ? incoming.to.trim() : incoming.name.trim()
@@ -1129,6 +1121,15 @@ export const chatSlice = createSlice({
                 const sortedList = sortConversations(mergedList)
                 state.conversations = sortedList
                 saveCachedConversations(sortedList)
+                incoming.forEach((item) => {
+                    if (item.type === 1 && item.lastMessage) {
+                        const sys = parseSystemMessage(item.lastMessage)
+                        if (sys.isSystem && sys.action === 'update_group_avatar' && sys.avatarUrl) {
+                            state.groupAvatars[item.name] = sys.avatarUrl
+                        }
+                    }
+                })
+                saveCachedGroupAvatars(state.groupAvatars)
                 if (!state.currentChatTarget && sortedList.length > 0) {
                     const firstValid = sortedList.find((c) => c.name && c.name.trim().length > 0) ?? sortedList[0]
                     if (firstValid && firstValid.name?.trim()) {
@@ -1166,6 +1167,18 @@ export const chatSlice = createSlice({
                 }
                 state.messagesPage = action.payload.page
                 state.hasMoreMessages = incoming.length >= 50
+                const roomName = action.payload.name
+                for (let i = state.messages.length - 1; i >= 0; i--) {
+                    const msg = state.messages[i]
+                    if (msg.type === 1 && msg.to.trim().toLowerCase() === roomName.trim().toLowerCase()) {
+                        const sys = parseSystemMessage(msg.mes)
+                        if (sys.isSystem && sys.action === 'update_group_avatar' && sys.avatarUrl) {
+                            state.groupAvatars[roomName] = sys.avatarUrl
+                            saveCachedGroupAvatars(state.groupAvatars)
+                            break
+                        }
+                    }
+                }
             })
             .addCase(getRoomChatMes.rejected, (state, action) => {
                 if (!isOpenConversation(state, action.meta.arg.name, 1)) return

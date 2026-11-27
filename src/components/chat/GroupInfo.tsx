@@ -4,6 +4,7 @@ import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
 import LeaveRoomModal from './LeaveRoomModal'
+import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import toast from 'react-hot-toast'
 import { setGroupAvatar, removeGroupAvatar, sendChat } from '@/store/slices/chatSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
@@ -69,6 +70,7 @@ export default function GroupInfo({
     const [isPinned, setIsPinned] = useState(false)
     const [copied, setCopied] = useState(false)
     const [showLeave, setShowLeave] = useState(false)
+    const [showOwner, setShowOwner] = useState(false)
     const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
 
     const memberNames = useMemo(
@@ -400,6 +402,7 @@ export default function GroupInfo({
                 />
             )}
             <LeaveRoomModal isOpen={showLeave} roomName={groupName} loading={false} onClose={() => setShowLeave(false)} onConfirm={() => setShowLeave(false)} />
+            <OwnerCannotLeaveModal isOpen={showOwner} roomName={groupName} onClose={() => setShowOwner(false)} />
         </aside>
     )
 }

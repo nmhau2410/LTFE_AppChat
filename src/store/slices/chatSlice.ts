@@ -340,6 +340,15 @@ export const joinRoom = createAsyncThunk<
         return rejectWithValue(e instanceof Error ? e.message : 'Room not found')
     }
 })
+export const leaveRoom = createAsyncThunk<string, string, { rejectValue: string }>('chat/leaveRoom', async (roomName, { rejectWithValue }) => {
+    try {
+        await ws.connect()
+        await ws.request(WsEvent.OUT_ROOM, { name: roomName })
+        return roomName
+    } catch (e) {
+        return rejectWithValue(e instanceof Error ? e.message : 'Không thể rời nhóm')
+    }
+})
 interface ChatThunkConfig {
     state: {
         chat: ChatState
@@ -1142,6 +1151,21 @@ export const chatSlice = createSlice({
             })
             .addCase(joinRoom.rejected, (state, action) => {
                 state.error = action.payload ?? 'Room not found'
+            })
+            .addCase(leaveRoom.fulfilled, (state, action) => {
+                const roomName = action.payload
+                state.conversations = state.conversations.filter((c) => !(c.type === 1 && c.name === roomName))
+                saveCachedConversations(state.conversations)
+                if (state.currentChatTarget?.type === 1 && state.currentChatTarget.name === roomName) {
+                    const first = state.conversations[0]
+                    state.currentChatTarget = first ? { name: first.name, type: first.type } : null
+                    state.messages = []
+                    state.roomUsers = []
+                    state.messagesStatus = 'idle'
+                    state.messagesError = null
+                    state.messagesPage = 1
+                    state.hasMoreMessages = true
+                }
             })
             .addMatcher(isAnyOf(sendChat.pending, retrySendChat.pending, resumeSendChat.pending), (state) => {
                 state.sendingStatus = 'loading'

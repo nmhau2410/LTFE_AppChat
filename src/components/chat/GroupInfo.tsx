@@ -6,7 +6,7 @@ import ImageModal from '@/components/common/ImageModal'
 import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import toast from 'react-hot-toast'
-import { setGroupAvatar, removeGroupAvatar, sendChat } from '@/store/slices/chatSlice'
+import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom } from '@/store/slices/chatSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
@@ -71,6 +71,7 @@ export default function GroupInfo({
     const [copied, setCopied] = useState(false)
     const [showLeave, setShowLeave] = useState(false)
     const [showOwner, setShowOwner] = useState(false)
+    const [loading, setLoading] = useState(false)
     const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
 
     const memberNames = useMemo(
@@ -89,6 +90,22 @@ export default function GroupInfo({
         }))
         : []
     const displayMemberCount = !isNotInRoom && roomUsers.length > 0 ? roomUsers.length : 0
+    const handleLeaveRoom = async () => {
+        setLoading(true)
+        try {
+            await dispatch(leaveRoom(groupName)).unwrap()
+            toast.success('Bạn đã rời nhóm')
+        } catch (err) {
+            const msg = String(err)
+            if (msg.includes('room owner')) {
+                setShowOwner(true)
+            } else {
+                toast.error(msg)
+            }
+        }
+        setLoading(false)
+        setShowLeave(false)
+    }
     const handleCopyLink = () => {
         navigator.clipboard.writeText(`https://${inviteLink}`)
         setCopied(true)
@@ -401,7 +418,7 @@ export default function GroupInfo({
                     onClose={() => setAvatarLightboxOpen(false)}
                 />
             )}
-            <LeaveRoomModal isOpen={showLeave} roomName={groupName} loading={false} onClose={() => setShowLeave(false)} onConfirm={() => setShowLeave(false)} />
+            <LeaveRoomModal isOpen={showLeave} roomName={groupName} loading={loading} onClose={() => setShowLeave(false)} onConfirm={handleLeaveRoom} />
             <OwnerCannotLeaveModal isOpen={showOwner} roomName={groupName} onClose={() => setShowOwner(false)} />
         </aside>
     )

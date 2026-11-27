@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
+import LeaveRoomModal from './LeaveRoomModal'
 import toast from 'react-hot-toast'
 import { setGroupAvatar, removeGroupAvatar, sendChat } from '@/store/slices/chatSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
@@ -67,6 +68,7 @@ export default function GroupInfo({
     const [isMuted, setIsMuted] = useState(false)
     const [isPinned, setIsPinned] = useState(false)
     const [copied, setCopied] = useState(false)
+    const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false)
     const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
 
     const memberNames = useMemo(
@@ -373,7 +375,7 @@ export default function GroupInfo({
                                 </span>
                                 <span>Xóa lịch sử trò chuyện</span>
                             </button>
-                            <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:font-medium [&.danger]:hover:text-red-700 danger">
+                            <button type="button" onClick={() => setIsLeaveModalOpen(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:font-medium [&.danger]:hover:text-red-700 danger">
                                 <span className="text-sm w-5 flex justify-center">
                                     <i className="fa-solid fa-arrow-right-from-bracket" aria-hidden="true" />
                                 </span>
@@ -397,6 +399,12 @@ export default function GroupInfo({
                     onClose={() => setAvatarLightboxOpen(false)}
                 />
             )}
+            <LeaveRoomModal
+                isOpen={isLeaveModalOpen}
+                roomName={groupName}
+                onClose={() => setIsLeaveModalOpen(false)}
+                onConfirm={() => setIsLeaveModalOpen(false)}
+            />
         </aside>
     )
 }

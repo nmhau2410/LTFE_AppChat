@@ -52,20 +52,10 @@ export default function CreateRoomModal({
             await dispatch(createRoom(trimmedName)).unwrap()
             if (avatarFile) {
                 try {
-                    let url = ''
-                    try {
-                        url = await uploadImageToCloudinary(avatarFile, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
-                    } catch {
-                        url = await new Promise<string>((resolve, reject) => {
-                            const reader = new FileReader()
-                            reader.onload = () => resolve(reader.result as string)
-                            reader.onerror = reject
-                            reader.readAsDataURL(avatarFile)
-                        })
-                    }
+                    const url = await uploadImageToCloudinary(avatarFile, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
                     dispatch(setGroupAvatar({ groupName: trimmedName, avatarUrl: url }))
                 } catch {
-                    console.warn('Không thể cập nhật ảnh đại diện nhóm')
+                    toast.error('Không thể cập nhật ảnh đại diện nhóm')
                 }
             }
             onCreateRoom?.(trimmedName)

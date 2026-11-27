@@ -28,9 +28,15 @@ function getInitial(name: string): string {
 function formatActionTime(actionTime?: string): string {
     if (!actionTime) return ''
     try {
-        const parts = actionTime.split(' ')
-        if (parts.length >= 2) {
+        const parts = actionTime.trim().split(/[ T]/)
+        if (parts.length >= 2 && parts[1].length >= 5) {
             return parts[1].slice(0, 5)
+        }
+        const d = new Date(actionTime)
+        if (!Number.isNaN(d.getTime())) {
+            const h = String(d.getHours()).padStart(2, '0')
+            const m = String(d.getMinutes()).padStart(2, '0')
+            return `${h}:${m}`
         }
         return actionTime
     } catch {

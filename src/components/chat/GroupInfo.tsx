@@ -128,18 +128,7 @@ export default function GroupInfo({
         setIsUploading(true)
         const toastId = toast.loading('Đang tải ảnh đại diện nhóm')
         try {
-            let url = ''
-            try {
-                url = await uploadImageToCloudinary(file, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
-            } catch (uploadErr) {
-                console.warn('Cập nhật thất bại:', uploadErr)
-                url = await new Promise<string>((resolve, reject) => {
-                    const reader = new FileReader()
-                    reader.onload = () => resolve(reader.result as string)
-                    reader.onerror = reject
-                    reader.readAsDataURL(file)
-                })
-            }
+            const url = await uploadImageToCloudinary(file, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
             dispatch(setGroupAvatar({ groupName, avatarUrl: url }))
             toast.success('Đã cập nhật ảnh đại diện nhóm!', { id: toastId })
             try {

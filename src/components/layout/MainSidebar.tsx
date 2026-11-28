@@ -1,8 +1,6 @@
-import {NavLink, useLocation} from 'react-router-dom'
+import {NavLink} from 'react-router-dom'
 import useLogout from '@/hooks/useLogout'
 export default function MainSidebar() {
-    const location = useLocation()
-    const isChatActive = location.pathname === '/' || location.pathname.startsWith('/chat')
     const { logout, isLoggingOut } = useLogout()
 
     return (
@@ -13,8 +11,8 @@ export default function MainSidebar() {
                 </div>
                 <div className="flex flex-col items-center gap-3 w-full [padding:0_0.5rem]">
                     <NavLink
-                        to="/"
-                        className={`w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 ${isChatActive ? 'active' : ''}`}
+                        to="/chat"
+                        className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 ${isActive ? 'active' : ''}`}
                         title="Đoạn chat"
                         aria-label="Đoạn chat"
                     >

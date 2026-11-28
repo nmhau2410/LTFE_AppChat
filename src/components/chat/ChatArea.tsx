@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, initChatWebSocketListener, isPendingMessage, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
+import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, isPendingMessage, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
 import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage } from '@/utils/messageUtil'
@@ -270,12 +270,6 @@ export default function ChatArea({
             setPreviewUrls((prev) => [...prev, ...newPreviews])
         }
     }
-    useEffect(() => {
-        const unsubscribe = initChatWebSocketListener(dispatch)
-        return () => {
-            unsubscribe()
-        }
-    }, [dispatch])
     useEffect(() => {
         const trimmed = activeName?.trim()
         if (trimmed) {

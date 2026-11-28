@@ -344,3 +344,39 @@ export function getFilesFromMessages(messages: Array<{ mes: string } | string>, 
     return shouldReverse ? files.reverse() : files
 }
 export const formatUnreadCount = (count: number) => (count > 99 ? '99+' : String(count))
+
+export function formatPreviewMessage(mes?: string): string {
+    if (!mes) return ''
+    const sys = parseSystemMessage(mes)
+    if (sys.isSystem) {
+        return sys.text || 'Thông báo'
+    }
+    const extracted = extractMessageContent(mes)
+    if (extracted.unifiedEmoji) {
+        return String.fromCodePoint(...extracted.unifiedEmoji.split('-').map((code) => parseInt(code, 16)))
+    }
+    const textToClean = extracted.hasAttachments ? extracted.text : mes
+    const cleanText = textToClean
+        .replace(/\[([^\]]+)\]\s*url\(([^)]*)\)/gi, '$1')
+        .replace(/url\(([^)]*)\)/gi, '$1')
+        .replace(/\[([^\]]+)\]\(([^)]*)\)/g, '$1')
+        .replace(/<\/?(?:center|div|u|s|del|strong|em|code|a|h3)(?:\s+[^>]*)?>/gi, '')
+        .replace(/```([\s\S]*?)```/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\*([^*]+)\*/g, '$1')
+        .replace(/~~([^~]+)~~/g, '$1')
+        .replace(/^(?:#{1,6}|>|-)\s+/gm, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    if (extracted.isVideoMessage) {
+        return cleanText ? `[Video] ${cleanText}` : '[Video]'
+    }
+    if (extracted.isImageMessage) {
+        return cleanText ? `[Hình ảnh] ${cleanText}` : '[Hình ảnh]'
+    }
+    if (extracted.isFileMessage) {
+        return cleanText ? `[Tệp tin] ${cleanText}` : '[Tệp tin]'
+    }
+    return cleanText
+}

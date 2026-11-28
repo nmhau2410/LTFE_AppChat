@@ -1,16 +1,76 @@
 import { useEffect } from 'react'
 import { RouterProvider } from 'react-router-dom'
-import { Toaster } from 'react-hot-toast'
+import toast, { Toaster } from 'react-hot-toast'
 import { router } from './routes'
 import ws from '@/services/websocket/WebSocketInstance'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { connectionLost, reconnectSocket, retryReconnectNow, startConnectionWatchdog } from '@/store/slices/socketSlice'
-import { initChatWebSocketListener, releasePendingMessageFiles, restorePendingMessages, startOutboxSync } from '@/store/slices/chatSlice'
+import {
+    getIncomingMessageNotice,
+    initChatWebSocketListener,
+    releasePendingMessageFiles,
+    restorePendingMessages,
+    selectTotalUnread,
+    setCurrentChatTarget,
+    startOutboxSync,
+    type IncomingMessageNotice,
+} from '@/store/slices/chatSlice'
 import ReconnectBanner from '@/components/common/ReconnectBanner'
+
+const APP_TITLE = 'YumeChat'
+const INCOMING_MESSAGE_TOAST_ID = 'incoming-message-toast'
+
+const showIncomingMessageToast = (notice: IncomingMessageNotice, onOpenConversation: () => void) => {
+    toast.custom((t) => (
+        <div
+            onClick={() => {
+                toast.dismiss(t.id)
+                onOpenConversation()
+            }}
+            className={`pointer-events-auto flex w-[380px] max-w-[calc(100vw-2rem)] cursor-pointer items-start gap-3.5 rounded-2xl border border-slate-200 border-l-4 border-l-blue-600 bg-white p-4 text-slate-900 shadow-[0_12px_32px_-4px_rgba(15,23,42,0.18),0_4px_12px_-2px_rgba(37,99,235,0.14)] transition-all duration-200 hover:bg-slate-50 dark:border-slate-700 dark:border-l-blue-500 dark:bg-[#1e1e22] dark:text-slate-100 dark:hover:bg-[#27272c] ${t.visible ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-2 scale-95 opacity-0'
+                }`}
+            role="status"
+            aria-live="polite"
+        >
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-600 dark:text-blue-400">
+                    Tin nhắn mới
+                </span>
+                <span className="truncate text-base font-bold text-slate-900 dark:text-white">
+                    {notice.title}
+                </span>
+                <span className="line-clamp-2 break-words text-sm leading-snug text-slate-600 dark:text-slate-300">
+                    {notice.preview}
+                </span>
+            </div>
+            <button
+                type="button"
+                onClick={(e) => {
+                    e.stopPropagation()
+                    toast.dismiss(t.id)
+                }}
+                className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                title="Đóng thông báo"
+                aria-label="Đóng thông báo"
+            >
+                <i className="fa-solid fa-xmark text-sm" aria-hidden="true" />
+            </button>
+        </div>
+    ), {
+        id: INCOMING_MESSAGE_TOAST_ID,
+        position: 'bottom-right',
+        duration: 5000,
+    })
+}
 
 export default function App() {
     const dispatch = useAppDispatch()
     const currentUser = useAppSelector((s) => s.user.currentUser)
+    const totalUnread = useAppSelector(selectTotalUnread)
+
+    useEffect(() => {
+        document.title = totalUnread > 0 ? `(${totalUnread}) ${APP_TITLE}` : APP_TITLE
+    }, [totalUnread])
 
     useEffect(() => {
         const handleOffline = () => {
@@ -39,7 +99,15 @@ export default function App() {
             releasePendingMessageFiles()
             return
         }
-        const stopChatListener = initChatWebSocketListener(dispatch)
+        const stopChatListener = initChatWebSocketListener(dispatch, (message) => {
+            const notice = dispatch(getIncomingMessageNotice(message))
+            if (notice) {
+                showIncomingMessageToast(notice, () => {
+                    dispatch(setCurrentChatTarget(notice.target))
+                    void router.navigate('/chat')
+                })
+            }
+        })
         void dispatch(restorePendingMessages())
         const stopOutboxSync = dispatch(startOutboxSync())
         const stopConnectionWatchdog = dispatch(startConnectionWatchdog())
@@ -51,5 +119,6 @@ export default function App() {
     }, [currentUser, dispatch])
 
     return (<> <RouterProvider router={router} />
-    <ReconnectBanner />
-    <Toaster position="top-right" reverseOrder={false} /></>)}
+        <ReconnectBanner />
+        <Toaster position="top-right" reverseOrder={false} /></>)
+}

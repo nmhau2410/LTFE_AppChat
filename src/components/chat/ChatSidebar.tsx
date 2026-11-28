@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { setCurrentChatTarget, getUserList } from '@/store/slices/chatSlice'
+import { setCurrentChatTarget, refreshConversationList } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
@@ -180,7 +180,7 @@ export default function ChatSidebar({
                             <div className="text-center p-8 text-sm text-slate-500 flex flex-col items-center gap-2.5">
                                 <i className="fa-solid fa-circle-exclamation text-amber-500 text-lg" aria-hidden="true" />
                                 <span>Không thể tải danh sách cuộc trò chuyện</span>
-                                <button type="button" onClick={() => dispatch(getUserList())} className="text-xs bg-blue-600 text-white px-3.5 py-1.5 rounded-full cursor-pointer border-0 hover:bg-blue-700 transition">Thử lại</button>
+                                <button type="button" onClick={() => dispatch(refreshConversationList())} className="text-xs bg-blue-600 text-white px-3.5 py-1.5 rounded-full cursor-pointer border-0 hover:bg-blue-700 transition">Thử lại</button>
                             </div>
                         ) : filteredConversations.length === 0 ? (
                             <div className="text-center p-8 text-sm text-slate-400">

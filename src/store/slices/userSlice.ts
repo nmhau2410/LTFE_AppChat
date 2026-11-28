@@ -1,7 +1,8 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import ws from '@/services/websocket/WebSocketInstance'
+import ws, { WsServerError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
-import { clearSession, isSessionValid, loadSession, saveSession } from '@/utils/session'
+import { clearSession, isSessionValid, loadSession, saveSession, updateSessionCode } from '@/utils/session'
+import { clearOutgoingMessages } from '@/utils/outboxStorage'
 
 type AuthStatus = 'checking' | 'restoring' | 'authenticated' | 'loggingOut' | 'unauthenticated'
 
@@ -157,11 +158,14 @@ export const restoreSession = createAsyncThunk<
                 code: session.code,
             })
             const code = response.data?.RE_LOGIN_CODE
-            if (!code) throw new Error('Máy chủ không trả về mã phiên mới')
+            if (!code) throw new WsServerError('Máy chủ không trả về mã phiên mới')
 
-            saveSession({ user: session.user, code })
+            updateSessionCode(session, code)
             return { user: session.user }
         } catch (error) {
+            if (session && isSessionValid(session)) {
+                return { user: session.user }
+            }
             clearSession()
             return rejectWithValue(error instanceof Error ? error.message : 'Re-Login error, session expired!')
         }
@@ -173,7 +177,8 @@ export const restoreSession = createAsyncThunk<
 
 export const logoutUser = createAsyncThunk<boolean, void, UserThunkConfig>(
     'user/logout',
-    async () => {
+    async (_, { getState }) => {
+        const loggedOutUser = getState().user.currentUser
         let serverNotified = false
         try {
             await withTimeout(ws.connect(), 5000)
@@ -184,6 +189,11 @@ export const logoutUser = createAsyncThunk<boolean, void, UserThunkConfig>(
             clearSession()
             try { localStorage.removeItem('yumechat_cached_conversations') } catch {}
             ws.disconnect()
+        }
+        if (loggedOutUser) {
+            await clearOutgoingMessages(loggedOutUser).catch((error: unknown) => {
+                console.error('Không thể xoá hàng chờ tin nhắn:', error)
+            })
         }
         return serverNotified
     },
@@ -216,6 +226,12 @@ const userSlice = createSlice({
         },
         updateProfile: (state, action: PayloadAction<UserProfile>) => {
             state.profile = action.payload
+        },
+        sessionExpired: (state, action: PayloadAction<string>) => {
+            state.currentUser = null
+            state.authStatus = 'unauthenticated'
+            state.error = action.payload
+            state.userOnlineMap = {}
         },
     },
     extraReducers: (b) => {
@@ -283,5 +299,5 @@ const userSlice = createSlice({
     },
 })
 
-export const { setUserOnline, clearUserOnlineMap, updateProfile } = userSlice.actions
+export const { setUserOnline, clearUserOnlineMap, updateProfile, sessionExpired } = userSlice.actions
 export default userSlice.reducer

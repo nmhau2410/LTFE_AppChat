@@ -3,6 +3,7 @@ export interface ConversationItem {
     type: 0 | 1
     actionTime?: string
     lastMessage?: string
+    lastMessageAt?: string
 }
 export interface ChatTarget {
     name: string
@@ -15,6 +16,7 @@ export interface ChatMessageItem {
     mes: string
     createAt: string
     type: 0 | 1
+    sendFailed?: boolean
 }
 export interface RoomUser {
     id: number

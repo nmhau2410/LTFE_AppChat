@@ -2,12 +2,14 @@ import { configureStore } from '@reduxjs/toolkit'
 import userReducer from './slices/userSlice'
 import formReducer from './slices/formSlice'
 import chatReducer from './slices/chatSlice'
+import socketReducer from './slices/socketSlice'
 
 export const store = configureStore({
     reducer: {
         user: userReducer,
         form: formReducer,
         chat: chatReducer,
+        socket: socketReducer,
     },
 })
 export type RootState = ReturnType<typeof store.getState>

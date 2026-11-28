@@ -1,0 +1,268 @@
+import toast from 'react-hot-toast'
+import { createAsyncThunk, createSlice, type PayloadAction, type ThunkAction, type UnknownAction } from '@reduxjs/toolkit'
+import ws, { WsServerError } from '@/services/websocket/WebSocketInstance'
+import { WsEvent } from '@/types/websocket'
+import { SESSION_MAX_AGE_MS, clearSession, isSessionValid, loadSession, updateSessionCode } from '@/utils/session'
+import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
+import { getPeopleChatMes, getRoomChatMes, refreshConversationList } from './chatSlice'
+import type { RootState } from '@/store'
+
+export type SocketStatus = 'connected' | 'reconnecting' | 'disconnected'
+
+export interface SocketState {
+    status: SocketStatus
+    attempt: number
+    nextRetryAt: number | null
+    isReLoginRejected: boolean
+}
+
+interface SocketThunkConfig {
+    state: RootState
+}
+
+const CONNECTION_CHECK_INTERVAL_MS = 5_000
+const INITIAL_RETRY_DELAY_MS = 1000
+const MAX_RETRY_DELAY_MS = 3000
+const RELOGIN_REJECTED_INITIAL_DELAY_MS = 2000
+const RELOGIN_REJECTED_MAX_DELAY_MS = 15_000
+
+class SessionRejectedError extends Error {}
+class ReLoginRejectedError extends Error {}
+
+const getReLoginRejectedDelay = (rejectedCount: number) =>
+    Math.min(RELOGIN_REJECTED_INITIAL_DELAY_MS * 2 ** (rejectedCount - 1), RELOGIN_REJECTED_MAX_DELAY_MS)
+
+const getRetryDelay = (attempt: number) => {
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+        return Math.min(1000 + attempt * 500, MAX_RETRY_DELAY_MS)
+    }
+    return Math.min(INITIAL_RETRY_DELAY_MS * 1.5 ** attempt, 5000)
+}
+
+let skipRetryWait: (() => void) | null = null
+let shouldResetAttempt = false
+
+const waitBeforeRetry = (delayMs: number) =>
+    new Promise<void>((resolve) => {
+        let isDone = false
+        const finish = () => {
+            if (isDone) return
+            isDone = true
+            clearTimeout(timer)
+            window.removeEventListener('online', onOnline)
+            skipRetryWait = null
+            resolve()
+        }
+        const onOnline = () => {
+            shouldResetAttempt = true
+            setTimeout(finish, 200)
+        }
+        const timer = setTimeout(finish, delayMs)
+        window.addEventListener('online', onOnline)
+        skipRetryWait = () => {
+            shouldResetAttempt = true
+            finish()
+        }
+    })
+
+export const retryReconnectNow = () => {
+    shouldResetAttempt = true
+    skipRetryWait?.()
+}
+
+const getValidSession = () => {
+    const session = loadSession()
+    if (!session || !isSessionValid(session)) {
+        throw new SessionRejectedError('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại')
+    }
+    return session
+}
+
+const getTimeUntilSessionExpires = () => {
+    const session = getValidSession()
+    return session.createdAt + SESSION_MAX_AGE_MS - Date.now()
+}
+
+const reLoginWithStoredSession = async () => {
+    const session = getValidSession()
+
+    try {
+        const response = await ws.request<{ RE_LOGIN_CODE: string }>(WsEvent.RE_LOGIN, {
+            user: session.user,
+            code: session.code,
+        }, 4000)
+        const code = response.data?.RE_LOGIN_CODE
+        if (!code) throw new SessionRejectedError('Máy chủ không trả về mã phiên mới')
+        updateSessionCode(session, code)
+    } catch (error) {
+        if (error instanceof WsServerError) throw new ReLoginRejectedError(error.message)
+        throw error
+    }
+}
+
+export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
+    'socket/reconnect',
+    async (_, { dispatch, getState }) => {
+        const isStillLoggedIn = () => getState().user.authStatus === 'authenticated'
+        const scheduleReconnect = () => {
+            setTimeout(() => void dispatch(reconnectSocket()), INITIAL_RETRY_DELAY_MS)
+        }
+
+        try {
+            await ws.recover(async () => {
+                let rejectedCount = 0
+                for (let attempt = 0; isStillLoggedIn(); attempt++) {
+                    if (shouldResetAttempt) {
+                        attempt = 0
+                        shouldResetAttempt = false
+                    }
+                    getValidSession()
+                    dispatch(socketSlice.actions.reconnectAttempted(attempt))
+                    try {
+                        await ws.openConnection()
+                        if (!isStillLoggedIn()) {
+                            ws.disconnect()
+                            return
+                        }
+                        await reLoginWithStoredSession()
+                        return
+                    } catch (error) {
+                        if (error instanceof SessionRejectedError) throw error
+                        if (error instanceof ReLoginRejectedError) {
+                            console.warn('[Socket] RE_LOGIN bị máy chủ từ chối:', error.message)
+                            rejectedCount++
+                        }
+                    }
+                    const delayMs = Math.min(
+                        rejectedCount > 0 ? getReLoginRejectedDelay(rejectedCount) : getRetryDelay(attempt),
+                        getTimeUntilSessionExpires(),
+                    )
+                    dispatch(socketSlice.actions.retryScheduled({
+                        nextRetryAt: Date.now() + delayMs,
+                        isReLoginRejected: rejectedCount > 0,
+                    }))
+                    await waitBeforeRetry(delayMs)
+                }
+            })
+            if (isStillLoggedIn() && !ws.isOpen()) {
+                scheduleReconnect()
+                return
+            }
+            if (isStillLoggedIn()) {
+                dispatch(refreshConversationList())
+                const target = getState().chat.currentChatTarget
+                if (target?.name.trim()) {
+                    const loadMessages = target.type === 1 ? getRoomChatMes : getPeopleChatMes
+                    dispatch(loadMessages({ name: target.name.trim(), page: 1 }))
+                }
+            }
+        } catch (error) {
+            if (!(error instanceof SessionRejectedError)) {
+                console.error('[Socket] Kết nối lại thất bại:', error)
+                if (isStillLoggedIn()) scheduleReconnect()
+                return
+            }
+            clearSession()
+            localStorage.removeItem('yumechat_cached_conversations')
+            ws.disconnect()
+            dispatch(sessionExpired(error.message))
+            toast.error(error.message)
+        }
+    },
+    {
+        condition: (_, { getState }) =>
+            getState().user.authStatus === 'authenticated' && !ws.isRecovering(),
+    },
+)
+
+export const startConnectionWatchdog = (): ThunkAction<() => void, RootState, unknown, UnknownAction> =>
+    (_, getState) => {
+        let isChecking = false
+        const checkConnection = async () => {
+            const { user, socket } = getState()
+            if (isChecking || !user.currentUser || user.authStatus !== 'authenticated') return
+            if (socket.status !== 'connected' || document.visibilityState !== 'visible') return
+            isChecking = true
+            try {
+                if (!(await ws.isResponsive(user.currentUser))) ws.dropConnection()
+            } finally {
+                isChecking = false
+            }
+        }
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') void checkConnection()
+        }
+        const timer = setInterval(() => void checkConnection(), CONNECTION_CHECK_INTERVAL_MS)
+        document.addEventListener('visibilitychange', handleVisibilityChange)
+        return () => {
+            clearInterval(timer)
+            document.removeEventListener('visibilitychange', handleVisibilityChange)
+        }
+    }
+
+const initialState: SocketState = {
+    status: 'disconnected',
+    attempt: 0,
+    nextRetryAt: null,
+    isReLoginRejected: false,
+}
+
+const socketSlice = createSlice({
+    name: 'socket',
+    initialState,
+    reducers: {
+        reconnectAttempted: (state, action: PayloadAction<number>) => {
+            state.status = 'reconnecting'
+            state.attempt = action.payload
+            state.nextRetryAt = null
+        },
+        retryScheduled: (state, action: PayloadAction<{ nextRetryAt: number; isReLoginRejected: boolean }>) => {
+            state.nextRetryAt = action.payload.nextRetryAt
+            state.isReLoginRejected = action.payload.isReLoginRejected
+        },
+        connectionLost: (state) => {
+            state.status = 'reconnecting'
+            state.attempt = 0
+            state.nextRetryAt = null
+        },
+    },
+    extraReducers: (b) => {
+        b.addCase(reconnectSocket.pending, (s) => {
+            s.status = 'reconnecting'
+            s.attempt = 0
+            s.nextRetryAt = null
+            s.isReLoginRejected = false
+        })
+            .addCase(reconnectSocket.fulfilled, (s) => {
+                if (ws.isRecovering()) return
+                s.status = ws.isOpen() ? 'connected' : 'disconnected'
+                s.attempt = 0
+                s.nextRetryAt = null
+                s.isReLoginRejected = false
+            })
+            .addCase(reconnectSocket.rejected, (s) => {
+                s.status = 'disconnected'
+                s.attempt = 0
+                s.nextRetryAt = null
+                s.isReLoginRejected = false
+            })
+            .addCase(login.fulfilled, (s) => {
+                s.status = 'connected'
+            })
+            .addCase(restoreSession.fulfilled, (s) => {
+                s.status = 'connected'
+            })
+            .addCase(logoutUser.fulfilled, (s) => {
+                s.status = 'disconnected'
+            })
+            .addCase(logoutUser.rejected, (s) => {
+                s.status = 'disconnected'
+            })
+            .addCase(sessionExpired, (s) => {
+                s.status = 'disconnected'
+            })
+    },
+})
+
+export const { reconnectAttempted, retryScheduled, connectionLost } = socketSlice.actions
+export default socketSlice.reducer

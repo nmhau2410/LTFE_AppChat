@@ -6,6 +6,7 @@ import Chat from '@/pages/Chat'
 import Contacts from '@/pages/Contacts'
 import Settings from '@/pages/Settings/settings.tsx'
 import NotFound from '@/pages/NotFound'
+import ComingSoon from '@/pages/ComingSoon'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import GuestRoute from '@/routes/GuestRoute'
 
@@ -26,5 +27,6 @@ export const router = createBrowserRouter(
         { path: '/settings', element: <Settings /> },
         ],
         },
+        { path: '/coming-soon', element: <ComingSoon /> },
         { path: '*', element: <NotFound /> },],
     {basename: import.meta.env.DEV ? RouterBase.Dev : RouterBase.Prod,})

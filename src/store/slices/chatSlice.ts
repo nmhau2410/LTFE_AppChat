@@ -7,6 +7,7 @@ import { login, logoutUser } from './userSlice'
 import { createMessagePayload, extractMessageContent } from '@/utils/messageUtil'
 import { uploadMultipleFiles, uploadMultipleImages, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
+import toast from 'react-hot-toast'
 function getNowFormatted(): string {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
@@ -386,6 +387,15 @@ export const SEND_CHAT_ALREADY_DELIVERED = 'Tin nhắn đã được gửi từ 
 
 const pendingAttachments = new Map<number, PendingAttachments>()
 const persistedOutgoingIds = new Set<number>()
+interface RecentSentChat {
+    tempId: number
+    deliveredId?: number
+    to: string
+    type: 0 | 1
+    mes: string
+    timestamp: number
+}
+let recentSentChats: RecentSentChat[] = []
 let lastTempId = 0
 
 const nextTempId = () => {
@@ -570,9 +580,21 @@ const deliverChatMessage = (pending: ChatMessageItem, mode: DeliveryMode, getCur
             to: pending.to,
             mes,
         }
+        const recentEntry: RecentSentChat = {
+            tempId: pending.id,
+            to: pending.to,
+            type: pending.type,
+            mes,
+            timestamp: Date.now(),
+        }
+        recentSentChats.push(recentEntry)
+        if (recentSentChats.length > 20) {
+            recentSentChats = recentSentChats.slice(-20)
+        }
         await sendUntilServerReceives({ ...pending, sendFailed: undefined }, payload, getCurrentUser)
         await forgetOutgoingMessage(pending.id)
         const message: ChatMessageItem = { id: Date.now(), name: pending.name, to: pending.to, mes, createAt: pending.createAt, type: pending.type }
+        recentEntry.deliveredId = message.id
         notifyOtherTabs({ kind: 'delivered', id: pending.id, message })
         return { message, tempId: pending.id }
     })
@@ -997,16 +1019,79 @@ export const chatSlice = createSlice({
             delete state.groupAvatars[action.payload]
             saveCachedGroupAvatars(state.groupAvatars)
         },
+        removeFailedSentMessage: (state, action: PayloadAction<{
+                tempId?: number
+                deliveredId?: number
+                to?: string
+                mes?: string
+                errorMsg?: string
+            } | undefined>,) => {
+            const { tempId, deliveredId, to, mes, errorMsg } = action.payload || {}
+            state.sendingStatus = 'failed'
+            if (errorMsg) {
+                state.sendingError = errorMsg
+                if (errorMsg.toLowerCase().includes('not in this room') || errorMsg.toLowerCase().includes('not in room')) {
+                    state.messagesError = 'You are not in this room'
+                }
+            }
+            let indexToRemove = -1
+            if (deliveredId) {
+                indexToRemove = state.messages.findIndex((m) => m.id === deliveredId)
+            }
+            if (indexToRemove === -1 && tempId) {
+                indexToRemove = state.messages.findIndex((m) => m.id === tempId)
+            }
+            if (indexToRemove === -1 && to && mes) {
+                for (let i = state.messages.length - 1; i >= 0; i--) {
+                    const m = state.messages[i]
+                    if (m.to.trim().toLowerCase() === to.trim().toLowerCase() && m.mes === mes) {
+                        indexToRemove = i
+                        break
+                    }
+                }
+            }
+            if (indexToRemove === -1) {
+                const session = loadSession()
+                const currentUser = session?.user?.trim().toLowerCase()
+                for (let i = state.messages.length - 1; i >= 0; i--) {
+                    const m = state.messages[i]
+                    if (!currentUser || m.name.trim().toLowerCase() === currentUser) {
+                        indexToRemove = i
+                        break
+                    }
+                }
+            }
+            if (indexToRemove !== -1) {
+                const removedMsg = state.messages[indexToRemove]
+                state.messages.splice(indexToRemove, 1)
+                state.outbox = state.outbox.filter((m) => m.id !== removedMsg.id && (tempId ? m.id !== tempId : true))
+                const target = state.currentChatTarget
+                if (target) {
+                    const remainingInTarget = state.messages.filter((m) => isInConversation(m, target))
+                    const lastRemaining = remainingInTarget[remainingInTarget.length - 1]
+                    const conv = state.conversations.find((c) => c.type === target.type && c.name.trim().toLowerCase() === target.name.trim().toLowerCase(),)
+                    if (conv) {
+                        conv.lastMessage = lastRemaining ? lastRemaining.mes : ''
+                        conv.lastMessageAt = lastRemaining ? lastRemaining.createAt : ''
+                        saveCachedConversations(state.conversations)
+                    }
+                }
+            } else if (tempId) {
+                state.outbox = state.outbox.filter((m) => m.id !== tempId)
+            }
+        },
     },
     extraReducers: (builder) => {
         builder
             .addCase(login.fulfilled, (state) => {
                 state.outbox = []
                 state.messages = []
+                recentSentChats = []
             })
             .addCase(logoutUser.pending, (state) => {
                 state.outbox = []
                 state.messages = state.messages.filter((m) => !isPendingMessage(m))
+                recentSentChats = []
             })
             .addCase(getUserList.pending, (state) => {
                 state.status = 'loading'
@@ -1188,7 +1273,26 @@ export const chatSlice = createSlice({
 })
 export const initChatWebSocketListener = (dispatch: (action: unknown) => void) => {
     return ws.setChatListener((res) => {
-        if (res.status !== 'success' || res.event !== WsEvent.SEND_CHAT || !res.data) {
+        if (res.event !== WsEvent.SEND_CHAT) {
+            return
+        }
+        if (res.status === 'error') {
+            const errorMsg = res.mes || 'Gửi tin nhắn thất bại'
+            toast.error(errorMsg)
+            const recent = recentSentChats.pop()
+            if (recent?.tempId) {
+                void forgetOutgoingMessage(recent.tempId)
+            }
+            dispatch(chatSlice.actions.removeFailedSentMessage(recent ? {
+                              tempId: recent.tempId,
+                              deliveredId: recent.deliveredId,
+                              to: recent.to,
+                              mes: recent.mes,
+                              errorMsg,
+                          } : { errorMsg },),)
+            return
+        }
+        if (res.status !== 'success' || !res.data) {
             return
         }
         const raw = res.data as Record<string, unknown>
@@ -1206,8 +1310,15 @@ export const initChatWebSocketListener = (dispatch: (action: unknown) => void) =
         }
         const session = loadSession()
         const currentUser = session?.user ?? null
+        const isSelf = Boolean(currentUser && messageItem.name.trim().toLowerCase() === currentUser.trim().toLowerCase())
+        if (isSelf) {
+            const successIdx = recentSentChats.findIndex((r) => (messageItem.to ? r.to.toLowerCase() === messageItem.to.toLowerCase() : true) && (messageItem.mes ? r.mes === messageItem.mes : true),)
+            if (successIdx !== -1) {
+                recentSentChats.splice(successIdx, 1)
+            }
+        }
         dispatch(receiveChatMessage({ message: messageItem, currentUser }))
     })
 }
-export const {setCurrentChatTarget, clearMessages, addOptimisticMessage, removeOptimisticMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar,} = chatSlice.actions
+export const {setCurrentChatTarget, clearMessages, addOptimisticMessage, removeOptimisticMessage, removeFailedSentMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar,} = chatSlice.actions
 export default chatSlice.reducer

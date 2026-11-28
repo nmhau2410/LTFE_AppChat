@@ -16,5 +16,5 @@ export default function ProtectedRoute() {
 
     if (authStatus === 'loggingOut') return <Loading text="Đang đăng xuất…" />
     if (authStatus === 'checking' || authStatus === 'restoring') return <Loading text="Đang khôi phục phiên đăng nhập…" />
-    return currentUser ? <Outlet /> : <Navigate to="/login" replace />
+    return currentUser ? <Outlet /> : <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
 }

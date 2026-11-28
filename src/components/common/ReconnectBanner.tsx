@@ -3,7 +3,8 @@ import { useAppSelector } from '@/store/hooks'
 
 export default function ReconnectBanner() {
     const currentUser = useAppSelector((s) => s.user.currentUser)
-    const { status, isReLoginRejected } = useAppSelector((s) => s.socket)
+    const authStatus = useAppSelector((s) => s.user.authStatus)
+    const { status } = useAppSelector((s) => s.socket)
     const [isBrowserOnline, setIsBrowserOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
 
     useEffect(() => {
@@ -17,17 +18,13 @@ export default function ReconnectBanner() {
         }
     }, [])
 
-    if (!currentUser) return null
+    if (!currentUser || authStatus !== 'authenticated') return null
 
     const isOffline = !isBrowserOnline
     const shouldShow = isOffline || status === 'reconnecting' || status === 'disconnected'
     if (!shouldShow || (status === 'connected' && isBrowserOnline)) return null
 
-    const statusText = isOffline
-        ? 'Không có kết nối mạng'
-        : isReLoginRejected
-            ? 'Đang chờ máy chủ khôi phục phiên…'
-            : 'Đang kết nối lại máy chủ…'
+    const statusText = isOffline ? 'Không có kết nối mạng' : 'Đang kết nối lại máy chủ…'
 
     return (
         <div

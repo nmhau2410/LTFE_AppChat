@@ -15,6 +15,7 @@ export default function GuestRoute() {
         if (authStatus === 'checking') void dispatch(restoreSession())
     }, [authStatus, dispatch])
 
-    if (authStatus === 'checking' || authStatus === 'restoring' || authStatus === 'loggingOut') return <Loading />
-    return currentUser ? <Navigate to={from} replace /> : <Outlet />
+    if (authStatus === 'loggingOut') return <Loading text="Đang đăng xuất…" />
+    if (authStatus === 'checking' || authStatus === 'restoring') return <Loading text="Đang khôi phục phiên đăng nhập…" />
+    return currentUser ? <Navigate to="/chat" replace /> : <Outlet />
 }

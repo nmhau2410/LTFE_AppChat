@@ -7,7 +7,7 @@ import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import toast from 'react-hot-toast'
 import { useHref } from 'react-router-dom'
-import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom } from '@/store/slices/chatSlice'
+import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import { getConversationPinKey, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
@@ -123,6 +123,10 @@ export default function GroupInfo({
         }
         handleCopyLink()
         toast.success('Đã sao chép link tham gia nhóm')
+    }
+    const handleMessagePrivately = (name: string) => {
+        setActiveMenuMemberId(null)
+        dispatch(setCurrentChatTarget({ name, type: 0 }))
     }
     const toggleMemberMenu = (id: string) => {
         setActiveMenuMemberId((prev) => (prev === id ? null : id))
@@ -310,9 +314,11 @@ export default function GroupInfo({
                                                             </button>
                                                             {activeMenuMemberId === member.id && (
                                                                 <div className="group-member-dropdown absolute [right:0] [top:100%] bg-white [border:1px_solid_var(--palette-e2e8f0)] [box-shadow:0_4px_12px_rgba(0,_0,_0,_0.08)] [border-radius:0.5rem] p-1 [z-index:50] w-40 flex flex-col">
-                                                                    <button type="button" className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 [.group-member-dropdown_&]:hover:text-slate-900 [.group-member-dropdown_&.danger]:text-red-600 [.group-member-dropdown_&.danger]:hover:bg-red-50">
+                                                                    {!member.isYou && (
+                                                                    <button type="button" onClick={() => handleMessagePrivately(member.name)} className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 [.group-member-dropdown_&]:hover:text-slate-900 [.group-member-dropdown_&.danger]:text-red-600 [.group-member-dropdown_&.danger]:hover:bg-red-50">
                                                                         <i className="fa-regular fa-message" /> Nhắn tin riêng
                                                                     </button>
+                                                                    )}
                                                                     <button type="button" className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 [.group-member-dropdown_&]:hover:text-slate-900 [.group-member-dropdown_&.danger]:text-red-600 [.group-member-dropdown_&.danger]:hover:bg-red-50">
                                                                         <i className="fa-regular fa-user" /> Xem trang cá nhân
                                                                     </button>

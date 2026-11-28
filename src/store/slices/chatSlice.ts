@@ -787,9 +787,6 @@ export const sendChat = createAsyncThunk<
         return rejectWithValue('Chưa chọn cuộc trò chuyện')
     }
     const sendTo = target.name.trim()
-    if (target.type === 0 && currentUser.toLowerCase() === sendTo.toLowerCase()) {
-        return rejectWithValue('Không thể gửi tin nhắn cho chính mình')
-    }
     const tempId = nextTempId()
     let mes = trimmed
     if (hasAttachments) {
@@ -1114,7 +1111,8 @@ export const chatSlice = createSlice({
             saveCachedConversations(state.conversations)
             const target = state.currentChatTarget
             const isTargetConversation = target !== null && target.type === incoming.type && target.name.trim().toLowerCase() === targetConversationName.toLowerCase()
-            if (!isSelf && !parseSystemMessage(incoming.mes).isSystem && !(state.isChatOpen && isTargetConversation)) {
+            const isCloud = incoming.type === 0 && Boolean(currentLoggedInUser && targetConversationName.toLowerCase() === currentLoggedInUser.toLowerCase())
+            if (!isSelf && !isCloud && !parseSystemMessage(incoming.mes).isSystem && !(state.isChatOpen && isTargetConversation)) {
                 const unreadKey = getConversationKey({ name: targetConversationName, type: incoming.type })
                 state.unread[unreadKey] = (state.unread[unreadKey] ?? 0) + 1
                 saveUnreadCounts(state.unreadOwner, state.unread)
@@ -1448,8 +1446,9 @@ export const getIncomingMessageNotice = (
     (_, getState) => {
         const { chat, user, ui } = getState()
         if (!user.currentUser || message.name.trim().toLowerCase() === user.currentUser.trim().toLowerCase()) return null
-        if (parseSystemMessage(message.mes).isSystem) return null
         const conversationName = message.type === 1 ? message.to.trim() : message.name.trim()
+        if (message.type === 0 && conversationName.toLowerCase() === user.currentUser.trim().toLowerCase()) return null
+        if (parseSystemMessage(message.mes).isSystem) return null
         const conversationKey = getConversationKey({ name: conversationName, type: message.type })
         if (ui.muted.includes(conversationKey)) return null
         const target = chat.currentChatTarget

@@ -66,13 +66,15 @@ export default function SearchPanel({
         }
     }, [searchQuery, currentUser, dispatch])
 
+    const isCloudMatch = Boolean(currentUser && ('cloud của tôi'.includes(trimmedQuery) || 'cloud'.includes(trimmedQuery) || trimmedQuery.includes('cloud') || currentUser.toLowerCase().includes(trimmedQuery)))
     const allDirect: ConversationItem[] = useMemo(() => {
         const matchingDirect = conversations.filter(
-            (c) => c.type === 0 && c.name.toLowerCase().includes(trimmedQuery)
+            (c) => c.type === 0 && (!currentUser || c.name.toLowerCase() !== currentUser.toLowerCase()) && c.name.toLowerCase().includes(trimmedQuery)
         )
         const result = [...matchingDirect]
         if (
             userCheckResult?.exists &&
+            (!currentUser || userCheckResult.user.toLowerCase() !== currentUser.toLowerCase()) &&
             !result.some((c) => c.name.toLowerCase() === userCheckResult.user.toLowerCase())
         ) {
             result.push({
@@ -81,15 +83,24 @@ export default function SearchPanel({
                 actionTime: '',
             })
         }
+        if (isCloudMatch && currentUser) {
+            const selfConv = conversations.find((c) => c.type === 0 && c.name.toLowerCase() === currentUser.toLowerCase())
+            result.unshift({
+                name: currentUser,
+                type: 0,
+                lastMessage: selfConv?.lastMessage ?? '',
+                actionTime: selfConv?.actionTime ?? '',
+            })
+        }
         return result
-    }, [conversations, trimmedQuery, userCheckResult])
+    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser])
 
     useEffect(() => {
-        const directUsers = allDirect.map((c) => c.name.trim()).filter(Boolean)
+        const directUsers = allDirect.map((c) => c.name.trim()).filter((name) => Boolean(name) && (!currentUser || name.toLowerCase() !== currentUser.toLowerCase()))
         if (directUsers.length > 0) {
             dispatch(checkMultipleUsersOnline(directUsers))
         }
-    }, [allDirect, dispatch])
+    }, [allDirect, dispatch, currentUser])
 
     const matchingGroups = conversations.filter(
         (c) => c.type === 1 && c.name.toLowerCase().includes(trimmedQuery)
@@ -140,9 +151,11 @@ export default function SearchPanel({
                             </div>
                             <div className="space-y-1">
                                 {allDirect.map((item) => {
-                                    const palette = getAvatarPalette(item.name)
-                                    const initial = getInitial(item.name)
-                                    const isOnline = Boolean(userOnlineMap[item.name.trim()])
+                                    const isCloudItem = Boolean(currentUser && item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
+                                    const displayName = isCloudItem ? 'Cloud của tôi' : item.name
+                                    const palette = getAvatarPalette(displayName)
+                                    const initial = getInitial(displayName)
+                                    const isOnline = !isCloudItem && Boolean(userOnlineMap[item.name.trim()])
                                     return (
                                         <button
                                             key={item.name}
@@ -151,6 +164,11 @@ export default function SearchPanel({
                                             className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left border-0 bg-transparent cursor-pointer transition"
                                         >
                                             <div className="relative shrink-0">
+                                                {isCloudItem ? (
+                                                    <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm bg-blue-100 text-blue-600 shrink-0 shadow-sm">
+                                                        <i className="fa-solid fa-cloud text-sm" aria-hidden="true" />
+                                                    </div>
+                                                ) : (
                                                 <div
                                                     className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0"
                                                     style={{
@@ -160,22 +178,26 @@ export default function SearchPanel({
                                                 >
                                                     {initial}
                                                 </div>
+                                                )}
+                                                {!isCloudItem && (
                                                 <span
                                                     className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm"
                                                     title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                                 >
                                                     <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
                                                 </span>
+                                                )}
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between">
                                                     <div className="flex items-center gap-1.5 min-w-0">
-                                                        <span
-                                                            className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
+                                                        {isCloudItem ? (<i className="fa-solid fa-cloud text-blue-500 text-xs shrink-0" title="Cloud của tôi" aria-hidden="true" />) : (
+                                                            <span className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
                                                             title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                                         />
+                                                        )}
                                                         <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                                                            {item.name}
+                                                            {displayName}
                                                         </span>
                                                     </div>
                                                     <span className="text-[10px] text-slate-400">
@@ -183,7 +205,7 @@ export default function SearchPanel({
                                                     </span>
                                                 </div>
                                                 <span className="text-xs text-slate-400 truncate block">
-                                                    {isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
+                                                    {isCloudItem ? 'Lưu tin nhắn, ảnh và tệp của bạn' : isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                                 </span>
                                             </div>
                                         </button>

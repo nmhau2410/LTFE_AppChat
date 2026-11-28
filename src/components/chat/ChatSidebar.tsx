@@ -40,12 +40,15 @@ function formatActionTime(actionTime?: string): string {
 function formatPreviewMessage(mes?: string): string {
     if (!mes) return ''
     const extracted = extractMessageContent(mes)
+    if (extracted.unifiedEmoji) {
+        return String.fromCodePoint(...extracted.unifiedEmoji.split('-').map((code) => parseInt(code, 16)))
+    }
     const textToClean = extracted.hasAttachments ? extracted.text : mes
     const cleanText = textToClean
         .replace(/\[([^\]]+)\]\s*url\(([^)]*)\)/gi, '$1')
         .replace(/url\(([^)]*)\)/gi, '$1')
         .replace(/\[([^\]]+)\]\(([^)]*)\)/g, '$1')
-        .replace(/<\/?(?:center|div|u|s|del)(?:\s+[^>]*)?>/gi, '')
+        .replace(/<\/?(?:center|div|u|s|del|strong|em|code|a|h3)(?:\s+[^>]*)?>/gi, '')
         .replace(/```([\s\S]*?)```/g, '$1')
         .replace(/`([^`]+)`/g, '$1')
         .replace(/\*\*([^*]+)\*\*/g, '$1')

@@ -22,7 +22,7 @@ interface SocketThunkConfig {
 
 const CONNECTION_CHECK_INTERVAL_MS = 5_000
 const INITIAL_RETRY_DELAY_MS = 1000
-const MAX_RETRY_DELAY_MS = 3000
+const MAX_RETRY_DELAY_MS = 30_000
 const RELOGIN_REJECTED_INITIAL_DELAY_MS = 2000
 const RELOGIN_REJECTED_MAX_DELAY_MS = 15_000
 
@@ -32,12 +32,8 @@ class ReLoginRejectedError extends Error {}
 const getReLoginRejectedDelay = (rejectedCount: number) =>
     Math.min(RELOGIN_REJECTED_INITIAL_DELAY_MS * 2 ** (rejectedCount - 1), RELOGIN_REJECTED_MAX_DELAY_MS)
 
-const getRetryDelay = (attempt: number) => {
-    if (typeof navigator !== 'undefined' && navigator.onLine) {
-        return Math.min(1000 + attempt * 500, MAX_RETRY_DELAY_MS)
-    }
-    return Math.min(INITIAL_RETRY_DELAY_MS * 1.5 ** attempt, 5000)
-}
+const getRetryDelay = (attempt: number) =>
+    Math.min(INITIAL_RETRY_DELAY_MS * 2 ** attempt, MAX_RETRY_DELAY_MS)
 
 let skipRetryWait: (() => void) | null = null
 let shouldResetAttempt = false
@@ -96,7 +92,10 @@ const reLoginWithStoredSession = async () => {
         updateSessionCode(session, code)
         ws.markAuthenticated()
     } catch (error) {
-        if (error instanceof WsServerError) throw new ReLoginRejectedError(error.message)
+        if (error instanceof WsServerError) {
+            if (loadSession()?.code !== session.code) throw new ReLoginRejectedError(error.message)
+            throw new SessionRejectedError(error.message)
+        }
         throw error
     }
 }

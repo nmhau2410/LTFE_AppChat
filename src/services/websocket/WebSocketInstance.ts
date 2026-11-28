@@ -35,6 +35,18 @@ const RESENDABLE_EVENTS = new Set<WsEventName>([
     WsEvent.CHECK_USER_ONLINE,
 ])
 
+const isWrongConversation = (event: WsEventName, request: unknown, response: unknown) => {
+    if (event !== WsEvent.GET_ROOM_CHAT_MES && event !== WsEvent.GET_PEOPLE_CHAT_MES) return false
+    const name = (request as { name: string }).name.trim().toLowerCase()
+    const isSame = (value: unknown) => String(value).trim().toLowerCase() === name
+    if (event === WsEvent.GET_ROOM_CHAT_MES) {
+        const room = (response as { name?: string } | undefined)?.name
+        return room !== undefined && !isSame(room)
+    }
+    if (!Array.isArray(response) || response.length === 0) return false
+    return !isSame(response[0].name) && !isSame(response[0].to)
+}
+
 class WebSocketInstance {
     private socket: WebSocket | null = null
     private connecting: Promise<void> | null = null
@@ -226,10 +238,13 @@ class WebSocketInstance {
                 fail: (error) => settle(() => reject(error)),
             }
 
-            offResponse = this.subscribe(event, (res) => settle(() => {
+            offResponse = this.subscribe(event, (res) => {
+                if (res.status === 'success' && isWrongConversation(event, data, res.data)) return
+                settle(() => {
                 if (res.status === 'success') resolve(res as WsResponse<T>)
                 else reject(new WsServerError(res.mes ?? 'Có lỗi xảy ra'))
-            }))
+                })
+            })
             if (event === WsEvent.LOGOUT) {
                 offAuth = this.subscribe('AUTH' as WsEventName, (res) => settle(() =>
                     resolve({ status: 'success', event: WsEvent.LOGOUT, mes: res.mes } as WsResponse<T>),

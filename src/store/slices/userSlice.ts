@@ -165,7 +165,8 @@ export const restoreSession = createAsyncThunk<
             ws.markAuthenticated()
             return { user: session.user }
         } catch (error) {
-            if (session && isSessionValid(session)) {
+            const rejected = error instanceof WsServerError && loadSession()?.code === session.code
+            if (!rejected && session && isSessionValid(session)) {
                 ws.markLoggedIn()
                 return { user: session.user }
             }

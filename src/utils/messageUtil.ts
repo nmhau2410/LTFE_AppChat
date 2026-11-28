@@ -345,6 +345,13 @@ export function getFilesFromMessages(messages: Array<{ mes: string } | string>, 
 }
 export const formatUnreadCount = (count: number) => (count > 99 ? '99+' : String(count))
 
+export function getMessageSearchText(mes?: string): string {
+    if (!mes || parseSystemMessage(mes).isSystem) return ''
+    const extracted = extractMessageContent(mes)
+    if (extracted.unifiedEmoji) return ''
+    if (extracted.hasAttachments && !extracted.text.trim()) return ''
+    return formatPreviewMessage(extracted.hasAttachments ? extracted.text : mes)
+}
 export function formatPreviewMessage(mes?: string): string {
     if (!mes) return ''
     const sys = parseSystemMessage(mes)

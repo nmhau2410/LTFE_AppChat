@@ -1375,6 +1375,7 @@ export const chatSlice = createSlice({
 export interface IncomingMessageNotice {
     title: string
     preview: string
+    target: ChatTarget
 }
 
 export const getIncomingMessageNotice = (
@@ -1393,6 +1394,7 @@ export const getIncomingMessageNotice = (
         return {
             title: message.type === 1 ? `${message.name} · ${conversationName}` : message.name,
             preview: formatPreviewMessage(message.mes) || 'Tin nhắn mới',
+            target: { name: conversationName, type: message.type },
         }
     }
 

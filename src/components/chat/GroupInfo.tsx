@@ -333,14 +333,22 @@ export default function GroupInfo({
                                     </div>) : (
                                     <>
                                             <div className="grid [grid-template-columns:repeat(3,_1fr)] gap-1.5">
-                                            {(showAllMedia ? mediaList : mediaList.slice(0, mediaList.length > 6 ? 5 : 6)).map((src, index) => (
-                                                <div key={index} onClick={() => handleOpenLightbox(index)} className="relative w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] overflow-hidden bg-slate-100 cursor-pointer group" title="Bấm để xem ảnh phóng to">
-                                                    <img src={src} alt={`Ảnh ${index + 1}`} className="w-full h-full object-cover [transition:transform_0.15s] group-hover:scale-105" loading="lazy"/>
+                                            {(showAllMedia ? mediaList : mediaList.slice(0, mediaList.length > 6 ? 5 : 6)).map((item, index) => (
+                                                <div key={index} onClick={() => handleOpenLightbox(index)} className="relative w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] overflow-hidden bg-slate-900 cursor-pointer group" title={item.type === 'video' ? 'Bấm để xem video' : 'Bấm để xem ảnh phóng to'}>
+                                                    {item.type === 'video' ? (
+                                                        <>
+                                                            <video src={item.url} className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition" preload="metadata" />
+                                                            <div className="absolute inset-0 bg-black/25 flex items-center justify-center transition group-hover:bg-black/40">
+                                                                <div className="w-6 h-6 rounded-full bg-white/90 text-slate-800 flex items-center justify-center text-[10px] shadow-sm pl-0.5">
+                                                                    <i className="fa-solid fa-play" aria-hidden="true" />
+                                                                </div>
+                                                            </div>
+                                                        </>) : (<img src={item.url} alt={`Ảnh ${index + 1}`} className="w-full h-full object-cover [transition:transform_0.15s] group-hover:scale-105" loading="lazy"/>)}
                                                 </div>
                                             ))}
                                             {!showAllMedia && mediaList.length > 6 && (
-                                                <div onClick={() => setShowAllMedia(true)} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 text-blue-600 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 font-bold select-none" title="Xem thêm ảnh">
-                                                    <span>+{mediaList.length - 5} ảnh</span>
+                                                <div onClick={() => setShowAllMedia(true)} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 text-blue-600 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 font-bold select-none" title="Xem thêm">
+                                                    <span>+{mediaList.length - 5}</span>
                                                 </div>
                                             )}
                                             </div>

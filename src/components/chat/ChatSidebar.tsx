@@ -67,8 +67,14 @@ function formatPreviewMessage(mes?: string): string {
         .replace(/^(?:#{1,6}|>|-)\s+/gm, '')
         .replace(/\s+/g, ' ')
         .trim()
+    if (extracted.isVideoMessage) {
+        return cleanText ? `[Video] ${cleanText}` : '[Video]'
+    }
     if (extracted.isImageMessage) {
         return cleanText ? `[Hình ảnh] ${cleanText}` : '[Hình ảnh]'
+    }
+    if (extracted.isFileMessage) {
+        return cleanText ? `[Tệp tin] ${cleanText}` : '[Tệp tin]'
     }
     return cleanText
 }

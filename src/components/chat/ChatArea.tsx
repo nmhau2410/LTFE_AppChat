@@ -192,16 +192,22 @@ export default function ChatArea({
             previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
         }
     }, [])
+    const MAX_VIDEO_SIZE = 50 * 1024 * 1024
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || [])
         if (files.length === 0) return
-        const imageFiles = files.filter((f) => f.type.startsWith('image/'))
-        if (imageFiles.length === 0) {
-            toast.error('Vui lòng chọn file hình ảnh (JPG, PNG, WEBP, GIF,...)')
+        const mediaFiles = files.filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'))
+        if (mediaFiles.length === 0) {
+            toast.error('Vui lòng chọn file hình ảnh hoặc video')
             return
         }
-        const newPreviews = imageFiles.map((file) => URL.createObjectURL(file))
-        setSelectedFiles((prev) => [...prev, ...imageFiles])
+        const oversizedVideo = mediaFiles.find((f) => f.type.startsWith('video/') && f.size > MAX_VIDEO_SIZE)
+        if (oversizedVideo) {
+            toast.error(`Video "${oversizedVideo.name}" vượt quá dung lượng tối đa 50MB!`)
+            return
+        }
+        const newPreviews = mediaFiles.map((file) => URL.createObjectURL(file))
+        setSelectedFiles((prev) => [...prev, ...mediaFiles])
         setPreviewUrls((prev) => [...prev, ...newPreviews])
         if (fileInputRef.current) {
             fileInputRef.current.value = ''
@@ -245,18 +251,22 @@ export default function ChatArea({
         }
         const items = e.clipboardData?.items
         if (!items) return
-        const imageFiles: File[] = []
+        const mediaFiles: File[] = []
         for (let i = 0; i < items.length; i++) {
-            if (items[i].type.startsWith('image/')) {
+            if (items[i].type.startsWith('image/') || items[i].type.startsWith('video/')) {
                 const file = items[i].getAsFile()
                 if (file) {
-                    imageFiles.push(file)
+                    if (file.type.startsWith('video/') && file.size > MAX_VIDEO_SIZE) {
+                        toast.error(`Video "${file.name}" vượt quá dung lượng tối đa 50MB!`)
+                        continue
                 }
+                    mediaFiles.push(file)
             }
         }
-        if (imageFiles.length > 0) {
-            const newPreviews = imageFiles.map((file) => URL.createObjectURL(file))
-            setSelectedFiles((prev) => [...prev, ...imageFiles])
+        }
+        if (mediaFiles.length > 0) {
+            const newPreviews = mediaFiles.map((file) => URL.createObjectURL(file))
+            setSelectedFiles((prev) => [...prev, ...mediaFiles])
             setPreviewUrls((prev) => [...prev, ...newPreviews])
         }
     }
@@ -359,12 +369,14 @@ export default function ChatArea({
         const savedHtml = draftHtmlRef.current
         const savedFiles = [...selectedFiles]
         const savedDocFiles = [...selectedDocFiles]
+        const imageFiles = savedFiles.filter((f) => f.type.startsWith('image/'))
+        const videoFiles = savedFiles.filter((f) => f.type.startsWith('video/'))
         setInputValue('')
         setEditorHtml('')
         handleClearSelectedFiles()
         setSelectedDocFiles([])
         editorRef.current?.focus()
-        dispatch(sendChat({ text: savedInput, images: savedFiles, files: savedDocFiles })).unwrap().catch((err) => {
+        dispatch(sendChat({ text: savedInput, images: imageFiles, videos: videoFiles, files: savedDocFiles })).unwrap().catch((err) => {
             if (err !== SEND_CHAT_DELIVERY_FAILED && err !== SEND_CHAT_ALREADY_DELIVERED) {
                 setInputValue(savedInput)
                 setEditorHtml(savedHtml)
@@ -633,14 +645,16 @@ export default function ChatArea({
                             }
                             const extracted = extractMessageContent(msg.mes)
                             const imageAttachments = extracted.attachments.filter((a) => a.type === 'image')
+                            const videoAttachments = extracted.attachments.filter((a) => a.type === 'video')
                             const fileAttachments = extracted.attachments.filter((a) => a.type === 'file')
                             const stickerAttachments = extracted.attachments.filter((a) => a.type === 'sticker')
                             const hasImages = imageAttachments.length > 0
+                            const hasVideos = videoAttachments.length > 0
                             const hasFiles = fileAttachments.length > 0
                             const hasStickers = stickerAttachments.length > 0
-                            const isStickerOnly = hasStickers && !extracted.text && !hasImages && !hasFiles
-                            const emojiInfo = !hasImages && !hasStickers && !hasFiles ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
-                            const isOnlyEmoji = !hasImages && !hasStickers && !hasFiles && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
+                            const isStickerOnly = hasStickers && !extracted.text && !hasImages && !hasVideos && !hasFiles
+                            const emojiInfo = !hasImages && !hasVideos && !hasStickers && !hasFiles ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
+                            const isOnlyEmoji = !hasImages && !hasVideos && !hasStickers && !hasFiles && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
                             return (
                                 <div
                                     key={msg.id}
@@ -702,13 +716,13 @@ export default function ChatArea({
                                             </div>
                                         ) : (
                                             <div
-                                                className={`${!extracted.text && hasImages && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
+                                                className={`${!extracted.text && (hasImages || hasVideos) && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                     ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                     : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                                     }`}
                                             >
                                                 {hasStickers && (
-                                                    <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text || hasImages || hasFiles ? 'border-b border-white/20 pb-2' : ''}`}>
+                                                    <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text || hasImages || hasVideos || hasFiles ? 'border-b border-white/20 pb-2' : ''}`}>
                                                         {stickerAttachments.map((stk, stkIdx) => (
                                                             <div key={stkIdx} className="w-24 h-24 p-1">
                                                                 <img src={stk.url} alt={stk.name || 'Nhãn dán'} loading="lazy" className="w-full h-full object-contain" />
@@ -716,10 +730,19 @@ export default function ChatArea({
                                                         ))}
                                                     </div>
                                                 )}
+                                                {hasVideos && (
+                                                    <div className={`flex flex-col gap-2 ${extracted.text || hasImages || hasFiles ? 'mb-2' : ''}`}>
+                                                        {videoAttachments.map((vid, vidIdx) => (
+                                                            <div key={vidIdx} className="rounded-lg overflow-hidden bg-black/10 max-w-sm sm:max-w-md">
+                                                                <video src={vid.url} controls playsInline preload="metadata" className="w-full max-h-80 rounded-lg bg-black object-contain shadow-xs" onLoadedData={handleMessageMediaLoaded}/>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
                                                 {hasImages && (<div className={`grid gap-1.5 ${imageAttachments.length === 1 ? 'grid-cols-1' : imageAttachments.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'} ${extracted.text || hasFiles ? 'mb-2' : ''}`}>
                                                     {imageAttachments.map((img, imgIdx) => (
                                                         <div key={imgIdx} onClick={() => handleOpenLightbox(imageAttachments.map((a) => a.url), imgIdx)} className="relative rounded-lg overflow-hidden bg-black/5 group cursor-pointer" title="Bấm để xem ảnh phóng to">
-                                                            <img src={img.url} alt="Ảnh đính kèm" loading="lazy" className={`w-full object-cover rounded-lg transition duration-150 group-hover:opacity-95 ${imageAttachments.length === 1 ? 'max-h-80 w-auto' : 'h-32 sm:h-36'}`}/>
+                                                            <img src={img.url} alt="Ảnh đính kèm" loading="lazy" className={`w-full object-cover rounded-lg transition duration-150 group-hover:opacity-95 ${imageAttachments.length === 1 ? 'max-h-80 w-auto' : 'h-32 sm:h-36'}`} onLoad={handleMessageMediaLoaded}/>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -868,14 +891,29 @@ export default function ChatArea({
                         </div>
                         {(previewUrls.length > 0 || selectedDocFiles.length > 0) && (
                             <div className="flex items-center gap-2 p-2 px-4 bg-slate-50 border-b border-slate-200 overflow-x-auto select-none">
-                                {previewUrls.map((url, idx) => (
+                                {previewUrls.map((url, idx) => {
+                                    const file = selectedFiles[idx]
+                                    const isVideo = file?.type.startsWith('video/')
+                                    return (
                                     <div key={idx} className="relative group shrink-0 w-16 h-16 rounded-lg overflow-hidden border border-slate-300 bg-black/5">
+                                            {isVideo ? (
+                                                <div className="w-full h-full relative bg-slate-900 flex items-center justify-center">
+                                                    <video src={url} className="w-full h-full object-cover opacity-80" muted playsInline />
+                                                    <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                                                        <i className="fa-solid fa-play text-white text-xs" aria-hidden="true" />
+                                                    </div>
+                                                    <span className="absolute bottom-0.5 right-0.5 bg-black/75 text-white text-[8px] font-bold px-1 rounded">
+                                                        VIDEO
+                                                    </span>
+                                                </div>) : (
                                         <img src={url} alt={`Ảnh xem trước ${idx + 1}`} className="w-full h-full object-cover"/>
-                                        <button type="button" onClick={() => handleRemoveSelectedFile(idx)} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa ảnh này">
+                                            )}
+                                        <button type="button" onClick={() => handleRemoveSelectedFile(idx)} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa tệp này">
                                             <i className="fa-solid fa-xmark" aria-hidden="true" />
                                         </button>
                                     </div>
-                                ))}
+                                    )
+                                })}
                                 {selectedDocFiles.map((doc, idx) => {
                                     const iconInfo = getFileIconInfo(doc.name)
                                     return (
@@ -907,8 +945,8 @@ export default function ChatArea({
                                     className="w-full min-w-0 min-h-[2.5rem] max-h-32 overflow-y-auto select-text whitespace-pre-wrap break-words bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] data-[empty=true]:before:content-[attr(data-placeholder)] before:text-slate-400 before:pointer-events-none before:float-left before:w-0 before:whitespace-nowrap [&_h3]:text-lg [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:font-mono [&_code]:bg-slate-200 [&_code]:rounded [&_code]:px-1 [&_pre]:font-mono [&_pre]:bg-slate-200 [&_pre]:rounded [&_pre]:p-2 [&_a]:text-blue-600 [&_a]:underline"
                                 />
                             </div>
-                            <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*" multiple className="hidden"/>
-                            <button type="button" onClick={() => fileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh" aria-label="Gửi hình ảnh">
+                            <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*,video/*" multiple className="hidden"/>
+                            <button type="button" onClick={() => fileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh, video" aria-label="Gửi hình ảnh, video">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
                             </button>
                             <input type="file" ref={docFileInputRef} onChange={handleDocFileSelect} multiple className="hidden"/>

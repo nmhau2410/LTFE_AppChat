@@ -84,6 +84,27 @@ export const uploadImageToCloudinary = async (file: File, options?: UploadImageO
 export const uploadMultipleImages = async (files: File[], options?: UploadImageOptions): Promise<string[]> => {
     return Promise.all(files.map((file) => uploadImageToCloudinary(file, options)))
 }
+export const uploadVideoToCloudinary = async (file: File): Promise<string> => {
+    const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
+    const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('upload_preset', uploadPreset)
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/video/upload`, {
+        method: 'POST',
+        body: formData,
+    })
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        const errorMessage = errorData.error?.message || `Lỗi tải video (${response.status})`
+        throw new Error(errorMessage)
+    }
+    const data = await response.json()
+    return data.secure_url
+}
+export const uploadMultipleVideos = async (files: File[]): Promise<string[]> => {
+    return Promise.all(files.map((file) => uploadVideoToCloudinary(file)))
+}
 export interface UploadedFileInfo {
     url: string
     name: string
@@ -120,6 +141,8 @@ export const uploadService = {
     optimizeImageToWebp,
     uploadImage: uploadImageToCloudinary,
     uploadMultipleImages,
+    uploadVideo: uploadVideoToCloudinary,
+    uploadMultipleVideos,
     uploadFile: uploadRawFileToCloudinary,
     uploadMultipleFiles,
 }

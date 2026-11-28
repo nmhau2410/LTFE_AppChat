@@ -1,10 +1,19 @@
 import { LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 
 export interface MessageAttachment {
-    type: 'image' | 'file' | 'sticker'
+    type: 'image' | 'video' | 'file' | 'sticker'
     url: string
     name?: string
     size?: number
+}
+export interface MediaItem {
+    type: 'image' | 'video'
+    url: string
+    name?: string
+}
+export function isVideoUrl(url?: string): boolean {
+    if (!url || typeof url !== 'string') return false
+    return /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.includes('/video/upload/')
 }
 export type SystemActionType = 'update_group_avatar' | string
 export interface SystemMessageData {
@@ -55,6 +64,7 @@ export interface ExtractedMessage {
     attachments: MessageAttachment[]
     hasAttachments: boolean
     isImageMessage: boolean
+    isVideoMessage: boolean
     isFileMessage: boolean
     isStickerMessage: boolean
     isEmojiMessage: boolean
@@ -68,7 +78,7 @@ export function createMessagePayload(text: string, attachments?: Array<string | 
     const normalizedAttachments: MessageAttachment[] = attachments.map((att) => {
         if (typeof att === 'string') {
             return {
-                type: 'image',
+                type: isVideoUrl(att) ? 'video' : 'image',
                 url: att,
             }
         }
@@ -126,6 +136,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
             attachments: [],
             hasAttachments: false,
             isImageMessage: false,
+            isVideoMessage: false,
             isFileMessage: false,
             isStickerMessage: false,
             isEmojiMessage: false,
@@ -138,6 +149,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
             attachments: [],
             hasAttachments: false,
             isImageMessage: false,
+            isVideoMessage: false,
             isFileMessage: false,
             isStickerMessage: false,
             isEmojiMessage: false,
@@ -155,14 +167,16 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                     const rawAttachments: unknown[] = parsed.attachments
                     attachments = rawAttachments.map((item: unknown): MessageAttachment | null => {
                         if (typeof item === 'string' && item.trim()) {
-                            return { type: 'image', url: item.trim() }
+                            const url = item.trim()
+                            return { type: isVideoUrl(url) ? 'video' : 'image', url }
                         }
                         if (item && typeof item === 'object' && 'url' in item) {
                             const obj = item as { type?: string; url: string; name?: string; size?: number }
-                            const type = obj.type === 'sticker' ? 'sticker' : obj.type === 'file' ? 'file' : 'image'
+                            const url = String(obj.url)
+                            const type: 'image' | 'video' | 'file' | 'sticker' = obj.type === 'sticker' ? 'sticker' : obj.type === 'video' ? 'video' : obj.type === 'file' ? 'file' : isVideoUrl(url) ? 'video' : 'image'
                             return {
                                 type,
-                                url: String(obj.url),
+                                url,
                                 name: obj.name ? String(obj.name) : undefined,
                                 size: typeof obj.size === 'number' ? obj.size : undefined,
                             }
@@ -171,13 +185,17 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                     }).filter((a: MessageAttachment | null): a is MessageAttachment => a !== null && Boolean(a.url))
                 } else if (Array.isArray(parsed.images)) {
                     const rawImages: unknown[] = parsed.images
-                    attachments = rawImages.filter((url: unknown): url is string => typeof url === 'string' && Boolean(url.trim())).map((url: string) => ({ type: 'image' as const, url: url.trim() }))
+                    attachments = rawImages.filter((url: unknown): url is string => typeof url === 'string' && Boolean(url.trim())).map((url: string) => {
+                        const trimmedUrl = url.trim()
+                        return { type: isVideoUrl(trimmedUrl) ? 'video' : 'image' as const, url: trimmedUrl }
+                    })
                 } else if (parsed.url && typeof parsed.url === 'string') {
-                    const type = parsed.type === 'sticker' ? 'sticker' : parsed.type === 'file' ? 'file' : 'image'
+                    const url = parsed.url.trim()
+                    const type: 'image' | 'video' | 'file' | 'sticker' = parsed.type === 'sticker' ? 'sticker' : parsed.type === 'video' ? 'video' : parsed.type === 'file' ? 'file' : isVideoUrl(url) ? 'video' : 'image'
                     attachments = [
                         {
                             type,
-                            url: parsed.url.trim(),
+                            url,
                             name: parsed.name ? String(parsed.name) : undefined,
                             size: typeof parsed.size === 'number' ? parsed.size : undefined,
                         },
@@ -189,6 +207,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                         attachments,
                         hasAttachments: true,
                         isImageMessage: attachments.some((a) => a.type === 'image'),
+                        isVideoMessage: attachments.some((a) => a.type === 'video'),
                         isFileMessage: attachments.some((a) => a.type === 'file'),
                         isStickerMessage: attachments.some((a) => a.type === 'sticker'),
                         isEmojiMessage: false,
@@ -208,6 +227,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                         attachments: [],
                         hasAttachments: false,
                         isImageMessage: false,
+                        isVideoMessage: false,
                         isFileMessage: false,
                         isStickerMessage: false,
                         isEmojiMessage: true,
@@ -225,26 +245,31 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
         attachments: [],
         hasAttachments: false,
         isImageMessage: false,
+        isVideoMessage: false,
         isFileMessage: false,
         isStickerMessage: false,
         isEmojiMessage: emojiCheck.isOnlyEmoji || isLikeEmoji,
         unifiedEmoji: isLikeEmoji ? LIKE_EMOJI_UNIFIED : undefined,
     }
 }
-export function getMediaFromMessages(messages: Array<{ mes: string } | string>, options?: { reverse?: boolean }): string[] {
-    const urls: string[] = []
+export function getMediaFromMessages(messages: Array<{ mes: string } | string>, options?: { reverse?: boolean }): MediaItem[] {
+    const items: MediaItem[] = []
     const shouldReverse = options?.reverse ?? true
     for (const item of messages) {
         const rawMes = typeof item === 'string' ? item : item?.mes
         if (!rawMes) continue
         const extracted = extractMessageContent(rawMes)
         for (const att of extracted.attachments) {
-            if (att.type === 'image' && att.url) {
-                urls.push(att.url)
+            if ((att.type === 'image' || att.type === 'video') && att.url) {
+                items.push({
+                    type: att.type,
+                    url: att.url,
+                    name: att.name,
+                })
             }
         }
     }
-    return shouldReverse ? urls.reverse() : urls
+    return shouldReverse ? items.reverse() : items
 }
 export function formatFileSize(bytes?: number): string {
     if (!bytes || bytes <= 0) return ''

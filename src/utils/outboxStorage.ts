@@ -11,6 +11,7 @@ export interface StoredOutgoingMessage {
     createAt: string
     text: string
     images: File[]
+    videos?: File[]
     files: File[]
     sendFailed: boolean
     sentAt?: number

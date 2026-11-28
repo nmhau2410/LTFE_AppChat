@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useAppSelector } from '@/store/hooks'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { getConversationPinKey, togglePin } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
@@ -30,13 +31,15 @@ export default function ConversationInfo({
     isGroup = true,
     name = 'Project Team',
 }: ConversationInfoProps) {
+    const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const messages = useAppSelector((state) => state.chat.messages)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const activeName = currentChatTarget?.name ?? name
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const [isMuted, setIsMuted] = useState(false)
-    const [isPinned, setIsPinned] = useState(false)
+    const pinKey = getConversationPinKey(activeName, isGroupChat ? 1 : 0)
+    const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
     const [isMediaOpen, setIsMediaOpen] = useState(true)
     const [showAllMedia, setShowAllMedia] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false)
@@ -102,8 +105,8 @@ export default function ConversationInfo({
                             </div>
                             <span className="[font-size:0.6875rem] text-slate-500">{isMuted ? 'Tắt chuông' : 'Bật chuông'}</span>
                         </button>
-                        <button type="button" onClick={() => setIsPinned(!isPinned)} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
-                            <div className={`w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 [.conversation-action-item:hover_&]:text-slate-900 ${isPinned ? 'text-blue-600 bg-blue-50' : ''}`}>
+                        <button type="button" onClick={() => dispatch(togglePin(pinKey))} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                            <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm [transition:all_0.15s] ${isPinned ? 'bg-blue-50 text-blue-600 [.conversation-action-item:hover_&]:bg-blue-100' : 'bg-slate-100 text-slate-600 [.conversation-action-item:hover_&]:bg-slate-200 [.conversation-action-item:hover_&]:text-slate-900'}`}>
                                 <i className="fa-solid fa-thumbtack" aria-hidden="true" />
                             </div>
                             <span className="[font-size:0.6875rem] text-slate-500">{isPinned ? 'Bỏ ghim' : 'Ghim hội thoại'}</span>

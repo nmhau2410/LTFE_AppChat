@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, refreshConversationList } from '@/store/slices/chatSlice'
+import { getConversationPinKey } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
@@ -107,13 +108,17 @@ export default function ChatSidebar({
     useOnlineStatusPolling(directUsers)
 
     const selectedTarget = currentChatTarget?.name ?? selectedName ?? selectedId
-    const filteredConversations = conversations.filter((item) => {
-        const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
-        if (!matchesSearch) return false
-        if (currentFilter === 'group') return item.type === 1
-        if (currentFilter === 'direct') return item.type === 0
-        return true
-    })
+    const pinnedKeys = useAppSelector((state) => state.ui.pinned)
+    const isConversationPinned = (item: ConversationItem) => pinnedKeys.includes(getConversationPinKey(item.name, item.type))
+    const filteredConversations = conversations
+        .filter((item) => {
+            const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
+            if (!matchesSearch) return false
+            if (currentFilter === 'group') return item.type === 1
+            if (currentFilter === 'direct') return item.type === 0
+            return true
+        })
+        .sort((a, b) => Number(isConversationPinned(b)) - Number(isConversationPinned(a)))
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
             <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
@@ -270,7 +275,10 @@ export default function ChatSidebar({
                                                         {displayName}
                                                     </span>
                                                 </div>
-                                                <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0">
+                                                <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                                                    {isConversationPinned(item) && (
+                                                        <i className="fa-solid fa-thumbtack text-blue-500 [font-size:0.625rem]" title="Đã ghim" aria-label="Đã ghim" />
+                                                    )}
                                                     {item.actionTime ? formatActionTime(item.actionTime) : ''}
                                                 </span>
                                             </div>

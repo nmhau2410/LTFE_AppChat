@@ -6,6 +6,7 @@ import ImageModal from '@/components/common/ImageModal'
 import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import toast from 'react-hot-toast'
+import { useHref } from 'react-router-dom'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom } from '@/store/slices/chatSlice'
 import { getConversationPinKey, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
@@ -20,7 +21,6 @@ interface GroupInfoProps {
     onClose?: () => void
     groupName?: string
     memberCount?: number
-    inviteLink?: string
 }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -43,9 +43,9 @@ function getInitial(name: string): string {
 export default function GroupInfo({
     onClose,
     groupName = 'Project Team',
-    inviteLink = 'longchat.io/join/nlu-web-group',
 }: GroupInfoProps) {
     const dispatch = useAppDispatch()
+    const inviteLink = window.location.origin + useHref(`/join/${encodeURIComponent(groupName)}`)
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
     const messages = useAppSelector((state) => state.chat.messages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
@@ -109,9 +109,20 @@ export default function GroupInfo({
         setShowLeave(false)
     }
     const handleCopyLink = () => {
-        navigator.clipboard.writeText(`https://${inviteLink}`)
+        navigator.clipboard.writeText(inviteLink)
         setCopied(true)
         setTimeout(() => setCopied(false), 2000)
+    }
+    const handleShareLink = async () => {
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: `Tham gia nhóm ${groupName}`, url: inviteLink })
+            } catch {
+            }
+            return
+        }
+        handleCopyLink()
+        toast.success('Đã sao chép link tham gia nhóm')
     }
     const toggleMemberMenu = (id: string) => {
         setActiveMenuMemberId((prev) => (prev === id ? null : id))
@@ -379,7 +390,7 @@ export default function GroupInfo({
                                     <button type="button" onClick={handleCopyLink} className="bg-transparent border-0 text-slate-500 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 hover:bg-slate-200" title={copied ? 'Đã sao chép' : 'Sao chép liên kết'} aria-label="Sao chép liên kết">
                                         <i className={copied ? 'fa-solid fa-check text-green-500' : 'fa-regular fa-copy'} aria-hidden="true" />
                                     </button>
-                                    <button type="button" className="bg-transparent border-0 text-slate-500 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 hover:bg-slate-200" title="Chia sẻ liên kết" aria-label="Chia sẻ liên kết">
+                                    <button type="button" onClick={() => void handleShareLink()} className="bg-transparent border-0 text-slate-500 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 hover:bg-slate-200" title="Chia sẻ liên kết" aria-label="Chia sẻ liên kết">
                                         <i className="fa-solid fa-share-nodes" aria-hidden="true" />
                                     </button>
                                 </div>

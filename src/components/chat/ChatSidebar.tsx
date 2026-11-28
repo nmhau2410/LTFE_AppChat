@@ -7,7 +7,7 @@ import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
-import { extractMessageContent, formatUnreadCount, parseSystemMessage } from '@/utils/messageUtil'
+import { formatPreviewMessage, formatUnreadCount } from '@/utils/messageUtil'
 export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -43,41 +43,6 @@ function formatActionTime(actionTime?: string): string {
     } catch {
         return actionTime
     }
-}
-function formatPreviewMessage(mes?: string): string {
-    if (!mes) return ''
-    const sys = parseSystemMessage(mes)
-    if (sys.isSystem) {
-        return sys.text || 'Thông báo'
-    }
-    const extracted = extractMessageContent(mes)
-    if (extracted.unifiedEmoji) {
-        return String.fromCodePoint(...extracted.unifiedEmoji.split('-').map((code) => parseInt(code, 16)))
-    }
-    const textToClean = extracted.hasAttachments ? extracted.text : mes
-    const cleanText = textToClean
-        .replace(/\[([^\]]+)\]\s*url\(([^)]*)\)/gi, '$1')
-        .replace(/url\(([^)]*)\)/gi, '$1')
-        .replace(/\[([^\]]+)\]\(([^)]*)\)/g, '$1')
-        .replace(/<\/?(?:center|div|u|s|del|strong|em|code|a|h3)(?:\s+[^>]*)?>/gi, '')
-        .replace(/```([\s\S]*?)```/g, '$1')
-        .replace(/`([^`]+)`/g, '$1')
-        .replace(/\*\*([^*]+)\*\*/g, '$1')
-        .replace(/\*([^*]+)\*/g, '$1')
-        .replace(/~~([^~]+)~~/g, '$1')
-        .replace(/^(?:#{1,6}|>|-)\s+/gm, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-    if (extracted.isVideoMessage) {
-        return cleanText ? `[Video] ${cleanText}` : '[Video]'
-    }
-    if (extracted.isImageMessage) {
-        return cleanText ? `[Hình ảnh] ${cleanText}` : '[Hình ảnh]'
-    }
-    if (extracted.isFileMessage) {
-        return cleanText ? `[Tệp tin] ${cleanText}` : '[Tệp tin]'
-    }
-    return cleanText
 }
 interface ChatSidebarProps {
     selectedName?: string

@@ -4,7 +4,7 @@ import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
-import { createMessagePayload, extractMessageContent, parseSystemMessage } from '@/utils/messageUtil'
+import { createMessagePayload, extractMessageContent, formatPreviewMessage, parseSystemMessage } from '@/utils/messageUtil'
 import { uploadMultipleFiles, uploadMultipleImages, uploadMultipleVideos, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 import toast from 'react-hot-toast'
@@ -1372,7 +1372,34 @@ export const chatSlice = createSlice({
             })
     },
 })
-export const initChatWebSocketListener = (dispatch: (action: unknown) => void) => {
+export interface IncomingMessageNotice {
+    title: string
+    preview: string
+}
+
+export const getIncomingMessageNotice = (
+    message: ChatMessageItem,
+): ThunkAction<IncomingMessageNotice | null, { chat: ChatState; user: { currentUser: string | null } }, unknown, UnknownAction> =>
+    (_, getState) => {
+        const { chat, user } = getState()
+        if (!user.currentUser || message.name.trim().toLowerCase() === user.currentUser.trim().toLowerCase()) return null
+        if (parseSystemMessage(message.mes).isSystem) return null
+        const conversationName = message.type === 1 ? message.to.trim() : message.name.trim()
+        const target = chat.currentChatTarget
+        const isViewing = chat.isChatOpen
+            && target !== null
+            && getConversationKey(target) === getConversationKey({ name: conversationName, type: message.type })
+        if (isViewing) return null
+        return {
+            title: message.type === 1 ? `${message.name} · ${conversationName}` : message.name,
+            preview: formatPreviewMessage(message.mes) || 'Tin nhắn mới',
+        }
+    }
+
+export const initChatWebSocketListener = (
+    dispatch: (action: unknown) => void,
+    onIncomingMessage: (message: ChatMessageItem) => void,
+) => {
     return ws.setChatListener((res) => {
         if (res.event !== WsEvent.SEND_CHAT) {
             return
@@ -1421,6 +1448,7 @@ export const initChatWebSocketListener = (dispatch: (action: unknown) => void) =
             }
         }
         dispatch(receiveChatMessage({ message: messageItem, currentUser }))
+        onIncomingMessage(messageItem)
     })
 }
 export const selectTotalUnread = (state: { chat: ChatState }) =>

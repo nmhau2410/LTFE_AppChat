@@ -252,10 +252,11 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
         unifiedEmoji: isLikeEmoji ? LIKE_EMOJI_UNIFIED : undefined,
     }
 }
-export function getMediaFromMessages(messages: Array<{ mes: string } | string>, options?: { reverse?: boolean }): MediaItem[] {
+export function getMediaFromMessages(messages: Array<{ mes: string; sendFailed?: boolean } | string>, options?: { reverse?: boolean }): MediaItem[] {
     const items: MediaItem[] = []
     const shouldReverse = options?.reverse ?? true
     for (const item of messages) {
+        if (typeof item === 'object' && item?.sendFailed) continue
         const rawMes = typeof item === 'string' ? item : item?.mes
         if (!rawMes) continue
         const extracted = extractMessageContent(rawMes)
@@ -328,10 +329,11 @@ export function getFileIconInfo(fileName?: string) {
             return { icon: 'fa-solid fa-file-lines', color: 'text-slate-500', bg: 'bg-slate-100 dark:bg-slate-800' }
     }
 }
-export function getFilesFromMessages(messages: Array<{ mes: string } | string>, options?: { reverse?: boolean }): MessageAttachment[] {
+export function getFilesFromMessages(messages: Array<{ mes: string; sendFailed?: boolean } | string>, options?: { reverse?: boolean }): MessageAttachment[] {
     const files: MessageAttachment[] = []
     const shouldReverse = options?.reverse ?? true
     for (const item of messages) {
+        if (typeof item === 'object' && item?.sendFailed) continue
         const rawMes = typeof item === 'string' ? item : item?.mes
         if (!rawMes) continue
         const extracted = extractMessageContent(rawMes)
@@ -342,6 +344,29 @@ export function getFilesFromMessages(messages: Array<{ mes: string } | string>, 
         }
     }
     return shouldReverse ? files.reverse() : files
+}
+export async function downloadFile(url: string, fileName?: string): Promise<void> {
+    try {
+        const res = await fetch(url)
+        const blob = await res.blob()
+        const blobUrl = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = blobUrl
+        a.download = fileName || 'file'
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        URL.revokeObjectURL(blobUrl)
+    } catch {
+        const a = document.createElement('a')
+        a.href = url
+        a.download = fileName || 'file'
+        a.target = '_blank'
+        a.rel = 'noopener noreferrer'
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+    }
 }
 export const formatUnreadCount = (count: number) => (count > 99 ? '99+' : String(count))
 

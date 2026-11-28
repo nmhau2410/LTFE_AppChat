@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getConversationPinKey, togglePin } from '@/store/slices/uiSlice'
+import { getConversationPinKey, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
@@ -37,8 +37,8 @@ export default function ConversationInfo({
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const activeName = currentChatTarget?.name ?? name
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
-    const [isMuted, setIsMuted] = useState(false)
     const pinKey = getConversationPinKey(activeName, isGroupChat ? 1 : 0)
+    const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
     const [isMediaOpen, setIsMediaOpen] = useState(true)
     const [showAllMedia, setShowAllMedia] = useState(false)
@@ -99,11 +99,11 @@ export default function ConversationInfo({
                         </div>
                     </div>
                     <div className="flex items-center justify-around w-full mb-3">
-                        <button type="button" onClick={() => setIsMuted(!isMuted)} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                        <button type="button" onClick={() => dispatch(toggleMute(pinKey))} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                             <div className={`w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 [.conversation-action-item:hover_&]:text-slate-900 ${isMuted ? 'text-blue-600 bg-blue-50' : ''}`}>
                                 <i className={`fa-${isMuted ? 'solid fa-bell-slash' : 'regular fa-bell'}`} aria-hidden="true" />
                             </div>
-                            <span className="[font-size:0.6875rem] text-slate-500">{isMuted ? 'Tắt chuông' : 'Bật chuông'}</span>
+                            <span className="[font-size:0.6875rem] text-slate-500">{isMuted ? 'Bật chuông' : 'Tắt chuông'}</span>
                         </button>
                         <button type="button" onClick={() => dispatch(togglePin(pinKey))} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                             <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm [transition:all_0.15s] ${isPinned ? 'bg-blue-50 text-blue-600 [.conversation-action-item:hover_&]:bg-blue-100' : 'bg-slate-100 text-slate-600 [.conversation-action-item:hover_&]:bg-slate-200 [.conversation-action-item:hover_&]:text-slate-900'}`}>

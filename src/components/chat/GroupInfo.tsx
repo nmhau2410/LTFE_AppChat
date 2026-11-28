@@ -7,7 +7,7 @@ import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import toast from 'react-hot-toast'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom } from '@/store/slices/chatSlice'
-import { getConversationPinKey, togglePin } from '@/store/slices/uiSlice'
+import { getConversationPinKey, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
@@ -67,8 +67,8 @@ export default function GroupInfo({
         setLightboxIndex(index)
         setLightboxOpen(true)
     }
-    const [isMuted, setIsMuted] = useState(false)
     const pinKey = getConversationPinKey(groupName, 1)
+    const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
     const [copied, setCopied] = useState(false)
     const [showLeave, setShowLeave] = useState(false)
@@ -215,12 +215,12 @@ export default function GroupInfo({
                             </button>
                             </div>
                         <div className="flex items-center justify-around w-full [max-width:17rem] mb-2">
-                            <button type="button" onClick={() => setIsMuted(!isMuted)} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                            <button type="button" onClick={() => dispatch(toggleMute(pinKey))} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                                 <div className={`[width:2.375rem] [height:2.375rem] rounded-full bg-slate-50 text-slate-600 [border:1px_solid_var(--palette-f1f5f9)] flex items-center justify-center text-sm [transition:all_0.15s] [.group-action-item:hover_&]:bg-slate-100 [.group-action-item:hover_&]:text-slate-900 [.group-action-item:hover_&]:border-slate-200 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:border-blue-200 ${isMuted ? 'active' : ''}`}>
                                     <i className={`fa-${isMuted ? 'solid fa-bell-slash' : 'regular fa-bell'}`} aria-hidden="true" />
                                     </div>
                                 <span className="[font-size:0.6875rem] text-slate-600 font-medium">
-                                        {isMuted ? 'Tắt chuông' : 'Bật chuông'}
+                                        {isMuted ? 'Bật chuông' : 'Tắt chuông'}
                                    </span>
                             </button>
                             <button type="button" onClick={() => dispatch(togglePin(pinKey))} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">

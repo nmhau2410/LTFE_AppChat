@@ -4,9 +4,11 @@ export interface ProfilePreviewProps {
     displayName: string
     bio: string
     gender: string
+    birthday: string
+    phone: string
 }
 
-export default function ProfilePreviewCard({ avatarUrl, coverUrl, displayName, bio, gender }: ProfilePreviewProps) {
+export default function ProfilePreviewCard({ avatarUrl, coverUrl, displayName, bio, gender, birthday, phone,}: ProfilePreviewProps) {
     return (
         <aside className="w-full shrink-0 min-[1024px]:w-80" aria-label="Xem trước hồ sơ">
             <span className="block text-xs font-bold [letter-spacing:0.05em] text-slate-400 uppercase mb-3">
@@ -27,9 +29,10 @@ export default function ProfilePreviewCard({ avatarUrl, coverUrl, displayName, b
                         {displayName || 'Chưa đặt tên'}
                     </h3>
 
-                    <div className="bg-slate-50 [border:1px_solid_var(--palette-f1f5f9)] [border-radius:0.625rem] [padding:0.5rem_0.75rem] flex items-center gap-2 text-xs text-slate-600 font-medium mb-3.5 dark:[background-color:rgba(30,_41,_59,_0.6)] dark:border-slate-800 dark:text-slate-300">
-                        <i className="fa-solid fa-venus-mars text-slate-400" aria-hidden="true" />
-                        <span>Giới tính: {gender || 'Khác'}</span>
+                    <div className="bg-slate-50 [border:1px_solid_var(--palette-f1f5f9)] [border-radius:0.625rem] [padding:0.5rem_0.75rem] flex items-center justify-between text-xs text-slate-600 font-medium mb-3.5 dark:[background-color:rgba(30,_41,_59,_0.6)] dark:border-slate-800 dark:text-slate-300">
+                        <span>{gender || 'Chưa rõ'}</span>
+                        <span>{birthday || '23/08/2005'}</span>
+                        <span>{phone || 'Chưa có SĐT'}</span>
                     </div>
 
                     <p className="text-xs text-slate-600 [line-height:1.5] [margin:0_0_1.25rem_0] [white-space:pre-wrap] [word-break:break-word] min-h-12 dark:text-slate-300">

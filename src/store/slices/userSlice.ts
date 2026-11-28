@@ -12,58 +12,10 @@ export interface UserProfile {
     displayName: string
     bio: string
     gender: string
+    birthday: string
+    phone: string
     avatarUrl: string
     coverUrl: string
-}
-export const DEFAULT_AVATAR = 'https://i.pinimg.com/736x/20/ef/6b/20ef6b554ea249790281e6677abc4160.jpg'
-export const DEFAULT_COVER = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80'
-export function getDefaultProfile(username?: string | null): UserProfile {
-    return {
-        displayName: username?.trim() || '',
-        bio: '',
-        gender: 'Khác',
-        avatarUrl: DEFAULT_AVATAR,
-        coverUrl: DEFAULT_COVER,
-    }
-}
-export const PROFILE_STORAGE_PREFIX = 'yumechat_profile_'
-export function getProfileStorageKey(username: string): string {
-    return `${PROFILE_STORAGE_PREFIX}${username.trim()}`
-}
-export function loadStoredProfile(username?: string | null): UserProfile | null {
-    if (!username || !username.trim()) return null
-    try {
-        const raw = localStorage.getItem(getProfileStorageKey(username))
-        if (!raw) return null
-        const data = JSON.parse(raw)
-        if (data && typeof data === 'object') {
-            return {
-                displayName: typeof data.displayName === 'string' ? data.displayName : username.trim(),
-                bio: typeof data.bio === 'string' ? data.bio : '',
-                gender: typeof data.gender === 'string' ? data.gender : 'Khác',
-                avatarUrl: typeof data.avatarUrl === 'string' && !data.avatarUrl.startsWith('data:') ? data.avatarUrl : DEFAULT_AVATAR,
-                coverUrl: typeof data.coverUrl === 'string' && !data.coverUrl.startsWith('data:') ? data.coverUrl : DEFAULT_COVER,
-            }
-        }
-    } catch (e) {
-        console.error('Không thể đọc hồ sơ:', e)
-    }
-    return null
-}
-export function saveStoredProfile(username: string, profile: UserProfile): void {
-    if (!username || !username.trim()) return
-    try {
-        const cleanProfile: UserProfile = {
-            displayName: profile.displayName,
-            bio: profile.bio,
-            gender: profile.gender,
-            avatarUrl: profile.avatarUrl.startsWith('data:') ? DEFAULT_AVATAR : profile.avatarUrl,
-            coverUrl: profile.coverUrl.startsWith('data:') ? DEFAULT_COVER : profile.coverUrl,
-        }
-        localStorage.setItem(getProfileStorageKey(username), JSON.stringify(cleanProfile))
-    } catch (e) {
-        console.error('Không thể lưu hồ sơ:', e)
-    }
 }
 export interface UserState {
     currentUser: string | null
@@ -278,16 +230,12 @@ const userSlice = createSlice({
         },
         updateProfile: (state, action: PayloadAction<UserProfile>) => {
             state.profile = action.payload
-            if (state.currentUser) {
-                saveStoredProfile(state.currentUser, action.payload)
-            }
         },
         sessionExpired: (state, action: PayloadAction<string>) => {
             state.currentUser = null
             state.authStatus = 'unauthenticated'
             state.error = action.payload
             state.userOnlineMap = {}
-            state.profile = null
         },
     },
     extraReducers: (b) => {
@@ -308,7 +256,6 @@ const userSlice = createSlice({
                 s.status = 'idle'
                 s.currentUser = a.payload.user
                 s.authStatus = 'authenticated'
-                s.profile = loadStoredProfile(a.payload.user) ?? getDefaultProfile(a.payload.user)
             })
             .addCase(login.rejected, (s, a) => {
                 s.status = 'idle'
@@ -333,7 +280,6 @@ const userSlice = createSlice({
             .addCase(restoreSession.fulfilled, (s, a) => {
                 s.currentUser = a.payload.user
                 s.authStatus = 'authenticated'
-                s.profile = loadStoredProfile(a.payload.user) ?? getDefaultProfile(a.payload.user)
             })
             .addCase(restoreSession.rejected, (s, a) => {
                 s.currentUser = null
@@ -348,13 +294,11 @@ const userSlice = createSlice({
                 s.currentUser = null
                 s.authStatus = 'unauthenticated'
                 s.userOnlineMap = {}
-                s.profile = null
             })
             .addCase(logoutUser.rejected, (s) => {
                 s.currentUser = null
                 s.authStatus = 'unauthenticated'
                 s.userOnlineMap = {}
-                s.profile = null
             })
     },
 })

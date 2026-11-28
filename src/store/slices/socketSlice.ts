@@ -94,6 +94,7 @@ const reLoginWithStoredSession = async () => {
         const code = response.data?.RE_LOGIN_CODE
         if (!code) throw new SessionRejectedError('Máy chủ không trả về mã phiên mới')
         updateSessionCode(session, code)
+        ws.markAuthenticated()
     } catch (error) {
         if (error instanceof WsServerError) throw new ReLoginRejectedError(error.message)
         throw error

@@ -1033,6 +1033,7 @@ export const chatSlice = createSlice({
             })
             .addCase(getRoomChatMes.pending, (state, action) => {
                 if (!isOpenConversation(state, action.meta.arg.name, 1)) return
+                if ((action.meta.arg.page ?? 1) > 1) return
                 state.messagesStatus = 'loading'
                 state.messagesError = null
                 if (state.messages.length === 0) {
@@ -1056,6 +1057,7 @@ export const chatSlice = createSlice({
             })
             .addCase(getRoomChatMes.rejected, (state, action) => {
                 if (!isOpenConversation(state, action.meta.arg.name, 1)) return
+                if ((action.meta.arg.page ?? 1) > 1) return
                 state.messagesStatus = 'failed'
                 state.messagesError = action.payload ?? 'Room not found or You not in room'
                 if (state.messages.length === 0) {
@@ -1065,6 +1067,7 @@ export const chatSlice = createSlice({
             })
             .addCase(getPeopleChatMes.pending, (state, action) => {
                 if (!isOpenConversation(state, action.meta.arg.name, 0)) return
+                if ((action.meta.arg.page ?? 1) > 1) return
                 state.messagesStatus = 'loading'
                 state.messagesError = null
                 if (state.messages.length === 0) {
@@ -1088,6 +1091,7 @@ export const chatSlice = createSlice({
             })
             .addCase(getPeopleChatMes.rejected, (state, action) => {
                 if (!isOpenConversation(state, action.meta.arg.name, 0)) return
+                if ((action.meta.arg.page ?? 1) > 1) return
                 state.messagesStatus = 'failed'
                 state.messagesError = action.payload ?? 'Không thể tải tin nhắn trò chuyện'
                 if (state.messages.length === 0) {

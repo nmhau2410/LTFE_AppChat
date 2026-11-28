@@ -44,10 +44,29 @@ class WebSocketInstance {
     private requestQueues = new Map<string, Promise<unknown>>()
     private recovery: Promise<void> | null = null
     private pendingRequests = new Set<PendingRequest>()
+    private hasLoggedInUser = false
+    private authenticatedSocket: WebSocket | null = null
     onClose: (() => void) | null = null
     connect(): Promise<void> {
         if (this.recovery) return this.recovery
+        if (this.hasLoggedInUser && !this.isAuthenticated()) {
+            this.onClose?.()
+            if (this.recovery) return this.recovery
+        }
         return this.openConnection()
+    }
+
+    markLoggedIn() {
+        this.hasLoggedInUser = true
+    }
+
+    markAuthenticated() {
+        this.hasLoggedInUser = true
+        this.authenticatedSocket = this.socket
+    }
+
+    isAuthenticated() {
+        return this.isOpen() && this.socket === this.authenticatedSocket
     }
 
     openConnection(): Promise<void> {
@@ -299,6 +318,8 @@ class WebSocketInstance {
     }
 
     disconnect() {
+        this.hasLoggedInUser = false
+        this.authenticatedSocket = null
         this.setChatListener(null)
         this.requestQueues.clear()
         this.recovery = null

@@ -132,6 +132,7 @@ export const login = createAsyncThunk<
         await ws.connect()
         const res = await ws.request<{ RE_LOGIN_CODE: string }>(WsEvent.LOGIN, { user, pass })
         saveSession({ user, code: res.data!.RE_LOGIN_CODE })
+        ws.markAuthenticated()
         return { user }
     } catch (e) {
         return rejectWithValue(e instanceof Error ? e.message : 'Login error, Wrong Username or Password')
@@ -161,9 +162,11 @@ export const restoreSession = createAsyncThunk<
             if (!code) throw new WsServerError('Máy chủ không trả về mã phiên mới')
 
             updateSessionCode(session, code)
+            ws.markAuthenticated()
             return { user: session.user }
         } catch (error) {
             if (session && isSessionValid(session)) {
+                ws.markLoggedIn()
                 return { user: session.user }
             }
             clearSession()

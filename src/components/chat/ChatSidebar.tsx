@@ -75,7 +75,9 @@ export default function ChatSidebar({
 
     const selectedTarget = currentChatTarget?.name ?? selectedName ?? selectedId
     const pinnedKeys = useAppSelector((state) => state.ui.pinned)
+    const mutedKeys = useAppSelector((state) => state.ui.muted)
     const isConversationPinned = (item: ConversationItem) => pinnedKeys.includes(getConversationPinKey(item.name, item.type))
+    const isConversationMuted = (item: ConversationItem) => mutedKeys.includes(getConversationPinKey(item.name, item.type))
     const filteredConversations = conversations
         .filter((item) => {
             const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
@@ -248,6 +250,9 @@ export default function ChatSidebar({
                                                     )}
                                                 </div>
                                                 <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                                                    {isConversationMuted(item) && (
+                                                        <i className="fa-solid fa-bell-slash text-slate-400 [font-size:0.625rem]" title="Đã tắt chuông" aria-label="Đã tắt chuông" />
+                                                    )}
                                                     {isConversationPinned(item) && (
                                                         <i className="fa-solid fa-thumbtack text-blue-500 [font-size:0.625rem]" title="Đã ghim" aria-label="Đã ghim" />
                                                     )}

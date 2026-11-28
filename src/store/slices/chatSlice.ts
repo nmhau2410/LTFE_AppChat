@@ -1380,16 +1380,18 @@ export interface IncomingMessageNotice {
 
 export const getIncomingMessageNotice = (
     message: ChatMessageItem,
-): ThunkAction<IncomingMessageNotice | null, { chat: ChatState; user: { currentUser: string | null } }, unknown, UnknownAction> =>
+): ThunkAction<IncomingMessageNotice | null, { chat: ChatState; user: { currentUser: string | null }; ui: { muted: string[] } }, unknown, UnknownAction> =>
     (_, getState) => {
-        const { chat, user } = getState()
+        const { chat, user, ui } = getState()
         if (!user.currentUser || message.name.trim().toLowerCase() === user.currentUser.trim().toLowerCase()) return null
         if (parseSystemMessage(message.mes).isSystem) return null
         const conversationName = message.type === 1 ? message.to.trim() : message.name.trim()
+        const conversationKey = getConversationKey({ name: conversationName, type: message.type })
+        if (ui.muted.includes(conversationKey)) return null
         const target = chat.currentChatTarget
         const isViewing = chat.isChatOpen
             && target !== null
-            && getConversationKey(target) === getConversationKey({ name: conversationName, type: message.type })
+            && getConversationKey(target) === conversationKey
         if (isViewing) return null
         return {
             title: message.type === 1 ? `${message.name} · ${conversationName}` : message.name,

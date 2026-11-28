@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, type KeyboardEvent } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -116,7 +116,9 @@ export default function ChatArea({
         setLightboxIndex(index)
         setLightboxOpen(true)
     }
-    const messagesEndRef = useRef<HTMLDivElement>(null)
+    const messagesContainerRef = useRef<HTMLDivElement>(null)
+    const scrolledConversationRef = useRef<string | null>(null)
+    const isNearBottomRef = useRef(true)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const docFileInputRef = useRef<HTMLInputElement>(null)
@@ -248,12 +250,26 @@ export default function ChatArea({
         }
     }, [dispatch, isGroupChat, activeName])
     useOnlineStatusPolling(isGroupChat ? [] : [activeName])
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const conversationKey = `${isGroupChat ? 1 : 0}-${activeName?.trim().toLowerCase() ?? ''}`
+    const scrollToLatestMessage = (behavior: ScrollBehavior) => {
+        const container = messagesContainerRef.current
+        if (!container) return
+        container.scrollTo({ top: container.scrollHeight, behavior })
     }
-    useEffect(() => {
-        scrollToBottom()
-    }, [roomMessages.length])
+    useLayoutEffect(() => {
+        if (roomMessages.length === 0) return
+        const isFirstScroll = scrolledConversationRef.current !== conversationKey
+        scrollToLatestMessage(isFirstScroll ? 'auto' : 'smooth')
+        if (messagesStatus !== 'loading') scrolledConversationRef.current = conversationKey
+    }, [roomMessages.length, messagesStatus, conversationKey])
+    const handleMessagesScroll = () => {
+        const container = messagesContainerRef.current
+        if (!container) return
+        isNearBottomRef.current = container.scrollHeight - container.scrollTop - container.clientHeight < 80
+    }
+    const handleMessageMediaLoaded = () => {
+        if (isNearBottomRef.current) scrollToLatestMessage('auto')
+    }
     const handleLoadMore = async () => {
         const trimmed = activeName?.trim()
         if (loadingMore || !hasMoreMessages || !trimmed) return
@@ -1005,7 +1021,7 @@ export default function ChatArea({
                 </div>
             )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} className="flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                 {isNotInRoom ? (
                     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center max-w-sm mx-auto my-auto select-none">
                         <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mb-4 shadow-sm border border-blue-100">
@@ -1283,7 +1299,6 @@ export default function ChatArea({
                         })}
                     </>
                 )}
-                <div ref={messagesEndRef} />
             </div>
             <footer className="bg-white [border-top:1px_solid_var(--palette-e2e8f0)] flex flex-col select-none">
                 {isNotInRoom ? (

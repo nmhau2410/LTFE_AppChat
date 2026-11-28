@@ -809,6 +809,12 @@ const initialState: ChatState = {
     sendingError: null,
     groupAvatars: loadCachedGroupAvatars(),
 }
+const isOpenConversation = (state: ChatState, name: string, type: 0 | 1) => {
+    const target = state.currentChatTarget
+    if (!target || target.type !== type) return false
+    return target.name.trim().toLowerCase() === name.trim().toLowerCase()
+}
+
 const isInConversation = (message: ChatMessageItem, target: ChatTarget | null) => {
     if (!target || target.type !== message.type) return false
     return target.name.trim().toLowerCase() === message.to.trim().toLowerCase()
@@ -1025,7 +1031,8 @@ export const chatSlice = createSlice({
                 state.status = 'failed'
                 state.error = action.payload ?? 'Có lỗi xảy ra'
             })
-            .addCase(getRoomChatMes.pending, (state) => {
+            .addCase(getRoomChatMes.pending, (state, action) => {
+                if (!isOpenConversation(state, action.meta.arg.name, 1)) return
                 state.messagesStatus = 'loading'
                 state.messagesError = null
                 if (state.messages.length === 0) {
@@ -1034,6 +1041,7 @@ export const chatSlice = createSlice({
                 state.roomUsers = []
             })
             .addCase(getRoomChatMes.fulfilled, (state, action) => {
+                if (!isOpenConversation(state, action.meta.arg.name, 1)) return
                 state.messagesStatus = 'succeeded'
                 state.messagesError = null
                 state.roomUsers = action.payload.user
@@ -1047,6 +1055,7 @@ export const chatSlice = createSlice({
                 state.hasMoreMessages = incoming.length >= 50
             })
             .addCase(getRoomChatMes.rejected, (state, action) => {
+                if (!isOpenConversation(state, action.meta.arg.name, 1)) return
                 state.messagesStatus = 'failed'
                 state.messagesError = action.payload ?? 'Room not found or You not in room'
                 if (state.messages.length === 0) {
@@ -1054,7 +1063,8 @@ export const chatSlice = createSlice({
                 }
                 state.roomUsers = []
             })
-            .addCase(getPeopleChatMes.pending, (state) => {
+            .addCase(getPeopleChatMes.pending, (state, action) => {
+                if (!isOpenConversation(state, action.meta.arg.name, 0)) return
                 state.messagesStatus = 'loading'
                 state.messagesError = null
                 if (state.messages.length === 0) {
@@ -1063,6 +1073,7 @@ export const chatSlice = createSlice({
                 state.roomUsers = []
             })
             .addCase(getPeopleChatMes.fulfilled, (state, action) => {
+                if (!isOpenConversation(state, action.meta.arg.name, 0)) return
                 state.messagesStatus = 'succeeded'
                 state.messagesError = null
                 state.roomUsers = []
@@ -1076,6 +1087,7 @@ export const chatSlice = createSlice({
                 state.hasMoreMessages = incoming.length >= 50
             })
             .addCase(getPeopleChatMes.rejected, (state, action) => {
+                if (!isOpenConversation(state, action.meta.arg.name, 0)) return
                 state.messagesStatus = 'failed'
                 state.messagesError = action.payload ?? 'Không thể tải tin nhắn trò chuyện'
                 if (state.messages.length === 0) {

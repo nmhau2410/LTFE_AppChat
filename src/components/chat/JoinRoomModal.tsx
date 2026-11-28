@@ -7,6 +7,17 @@ interface JoinRoomModalProps {
     onClose: () => void
     onJoinRoom?: (roomName: string) => void
 }
+const getRoomNameFromInput = (value: string) => {
+    const text = value.trim()
+    const index = text.indexOf('/join/')
+    if (index === -1) return text
+    const encodedName = text.slice(index + '/join/'.length).split(/[?#/]/)[0]
+    try {
+        return decodeURIComponent(encodedName).trim()
+    } catch {
+        return ''
+    }
+}
 export default function JoinRoomModal({
     isOpen,
     onClose,
@@ -25,9 +36,10 @@ export default function JoinRoomModal({
     }
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        const trimmedName = roomName.trim()
+        const isInviteLink = roomName.includes('/join/')
+        const trimmedName = getRoomNameFromInput(roomName)
         if (!trimmedName) {
-            setError('Room not found')
+            setError(isInviteLink ? 'Link mời không hợp lệ' : 'Room not found')
             return
         }
         setError('')
@@ -61,7 +73,7 @@ export default function JoinRoomModal({
                 <form onSubmit={handleSubmit}>
                     <div className="mb-4">
                         <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                            Tên phòng muốn tham gia
+                            Tên phòng hoặc link mời
                         </label>
                         <input
                             type="text"
@@ -69,7 +81,7 @@ export default function JoinRoomModal({
                             onChange={(e) => { setRoomName(e.target.value)
                                  if (error) setError('')
                             }}
-                            placeholder="Nhập tên phòng muốn tham gia..."
+                            placeholder="Nhập tên phòng hoặc dán link mời..."
                             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                             autoFocus disabled={isLoading}/>
                             {error && (

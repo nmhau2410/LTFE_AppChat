@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, LogIn } from 'lucide-react'
 import AuthBanner from './AuthBanner'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
@@ -9,6 +9,8 @@ import { isValidUsername } from '@/utils/validators'
 
 export default function Login() {
     const navigate = useNavigate()
+    const location = useLocation()
+    const from = (location.state as { from?: string } | null)?.from ?? '/chat'
     const dispatch = useAppDispatch()
     const [username, setUsername] = useState('')
     const [password, setPassword] = useState('')
@@ -28,7 +30,7 @@ export default function Login() {
         setError('')
         try {
             await dispatch(login({ user, pass: password })).unwrap()
-            navigate('/chat', { replace: true })
+            navigate(from, { replace: true })
         } catch (err) {
             setError(typeof err === 'string' ? err : 'Login error, Wrong Username or Password')
         }

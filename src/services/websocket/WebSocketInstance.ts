@@ -85,7 +85,8 @@ class WebSocketInstance {
         if (this.socket?.readyState === WebSocket.OPEN) return Promise.resolve()
         if (this.connecting) return this.connecting
         this.connecting = new Promise<void>((resolve, reject) => {
-            const socket = new WebSocket(import.meta.env.VITE_WS_URL)
+            const wsUrl = import.meta.env.VITE_WS_URL || 'wss://chat.longapp.io.vn/chat/chat'
+            const socket = new WebSocket(wsUrl)
             this.socket = socket
             let settled = false
             const connectTimer = setTimeout(() => {

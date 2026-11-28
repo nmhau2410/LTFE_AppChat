@@ -12,6 +12,28 @@ function getNowFormatted(): string {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
 }
+export function normalizeServerTimeToLocal(timeStr?: string): string {
+    if (!timeStr) return ''
+    const cleanStr = String(timeStr).trim()
+    if (!cleanStr) return ''
+    let date: Date
+    if (cleanStr.endsWith('Z') || /[+-]\d{2}:\d{2}$/.test(cleanStr)) {
+        date = new Date(cleanStr)
+    } else {
+        const withoutMs = cleanStr.replace(/\.\d+$/, '')
+        date = new Date(withoutMs.replace(' ', 'T') + 'Z')
+    }
+    if (Number.isNaN(date.getTime())) {
+        return cleanStr
+    }
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    const hours = String(date.getHours()).padStart(2, '0')
+    const minutes = String(date.getMinutes()).padStart(2, '0')
+    const seconds = String(date.getSeconds()).padStart(2, '0')
+    return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+}
 export function isWithinTimeWindow(timeAStr: string, timeBStr: string, windowMs = 10000): boolean {
     const timeA = new Date(timeAStr).getTime()
     const timeB = new Date(timeBStr).getTime()
@@ -116,7 +138,7 @@ const parseRoomChatMessages = (rawData: Record<string, unknown>, roomName: strin
         name: String(m.name ?? m.own ?? ''),
         to: String(m.to ?? roomName),
         mes: String(m.mes ?? m.message ?? ''),
-        createAt: String(m.createAt ?? m.createTime ?? ''),
+        createAt: normalizeServerTimeToLocal(String(m.createAt ?? m.createTime ?? '')),
         type: 1 as const,
     }))
 }
@@ -135,7 +157,7 @@ const parsePeopleChatMessages = (rawData: unknown, partnerName: string): ChatMes
         name: String(m.name ?? m.sender ?? ''),
         to: String(m.to ?? partnerName),
         mes: String(m.mes ?? m.message ?? ''),
-        createAt: String(m.createAt ?? m.createTime ?? ''),
+        createAt: normalizeServerTimeToLocal(String(m.createAt ?? m.createTime ?? '')),
         type: 0 as const,
     }))
 }
@@ -156,7 +178,7 @@ export const getUserList = createAsyncThunk<
         return rawList.map((item) => ({
             name: String(item.name ?? ''),
             type: (item.type === 1 || item.type === '1' ? 1 : 0) as 0 | 1,
-            actionTime: item.actionTime ? String(item.actionTime) : undefined,
+            actionTime: item.actionTime ? normalizeServerTimeToLocal(String(item.actionTime)) : undefined,
             lastMessage: item.lastMessage ? String(item.lastMessage) : item.mes ? String(item.mes) : item.message ? String(item.message) : undefined,
         }))
     } catch (e) {
@@ -307,9 +329,7 @@ export const createRoom = createAsyncThunk<
             userList?: Array<{ id: number; name: string }>
             chatMess?: unknown[]
         }>(WsEvent.CREATE_ROOM, { name: roomName })
-        const now = new Date()
-        const actionTime = res.data?.createTime ??
-        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+        const actionTime = getNowFormatted()
         return {
             name: res.data?.name ?? roomName,
             actionTime,
@@ -330,9 +350,7 @@ export const joinRoom = createAsyncThunk<
             chatMess?: unknown[]
             createTime?: string
         }>(WsEvent.JOIN_ROOM, { name: roomName })
-        const now = new Date()
-        const actionTime =
-            res.data?.createTime ?? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`
+        const actionTime = getNowFormatted()
         return {
             name: res.data?.name ?? roomName,
             actionTime,
@@ -1300,12 +1318,14 @@ export const initChatWebSocketListener = (dispatch: (action: unknown) => void) =
         const mes = String(raw.mes ?? raw.message ?? '').trim()
         if (!mes) return
         const isRoom = raw.type === 'room' || raw.type === 1 || raw.type === '1'
+        const rawTime = raw.createAt ?? raw.createTime
+        const createAt = rawTime ? normalizeServerTimeToLocal(String(rawTime)) : getNowFormatted()
         const messageItem: ChatMessageItem = {
             id: Number(raw.id ?? Date.now()),
             name: String(raw.name ?? raw.sender ?? raw.own ?? '').trim(),
             to: String(raw.to ?? '').trim(),
             mes,
-            createAt: String(raw.createAt ?? raw.createTime ?? getNowFormatted()),
+            createAt,
             type: isRoom ? 1 : 0,
         }
         const session = loadSession()

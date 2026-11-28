@@ -45,9 +45,15 @@ function getInitial(name: string): string {
 function formatMessageTime(timeStr?: string): string {
     if (!timeStr) return ''
     try {
-        const parts = timeStr.split(' ')
-        if (parts.length >= 2) {
+        const parts = timeStr.trim().split(/[ T]/)
+        if (parts.length >= 2 && parts[1].length >= 5) {
             return parts[1].slice(0, 5)
+        }
+        const d = new Date(timeStr)
+        if (!Number.isNaN(d.getTime())) {
+            const h = String(d.getHours()).padStart(2, '0')
+            const m = String(d.getMinutes()).padStart(2, '0')
+            return `${h}:${m}`
         }
         return timeStr
     } catch {

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { checkUserOnline } from '@/store/slices/userSlice'
+import { useState } from 'react'
+import { useAppSelector } from '@/store/hooks'
+import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
 import GroupInfo from './GroupInfo'
@@ -30,7 +30,6 @@ export default function ConversationInfo({
     isGroup = true,
     name = 'Project Team',
 }: ConversationInfoProps) {
-    const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const messages = useAppSelector((state) => state.chat.messages)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
@@ -47,11 +46,7 @@ export default function ConversationInfo({
         setLightboxIndex(index)
         setLightboxOpen(true)
     }
-    useEffect(() => {
-        if (!isGroupChat && activeName) {
-            dispatch(checkUserOnline(activeName.trim()))
-        }
-    }, [isGroupChat, activeName, dispatch])
+    useOnlineStatusPolling(isGroupChat ? [] : [activeName])
 
     if (isGroupChat) {
         return (

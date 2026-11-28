@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, getUserList } from '@/store/slices/chatSlice'
-import { checkMultipleUsersOnline } from '@/store/slices/userSlice'
+import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
@@ -81,14 +81,11 @@ export default function ChatSidebar({
     const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
     const [isJoinRoomOpen, setIsJoinRoomOpen] = useState(false)
 
-    useEffect(() => {
-        const directUsers = conversations
-            .filter((c) => c.type === 0 && c.name?.trim())
-            .map((c) => c.name.trim())
-        if (directUsers.length > 0) {
-            dispatch(checkMultipleUsersOnline(directUsers))
-        }
-    }, [conversations, dispatch])
+    const directUsers = useMemo(
+        () => conversations.filter((c) => c.type === 0).map((c) => c.name),
+        [conversations],
+    )
+    useOnlineStatusPolling(directUsers)
 
     const selectedTarget = currentChatTarget?.name ?? selectedName ?? selectedId
     const filteredConversations = conversations.filter((item) => {

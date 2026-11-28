@@ -77,32 +77,37 @@ export const checkUserOnline = createAsyncThunk<
     }
 })
 
+export type CheckMultipleUsersOnlineArg = string[] | { usernames: string[]; force?: boolean }
+
 export const checkMultipleUsersOnline = createAsyncThunk<
     Record<string, boolean>,
-    string[],
+    CheckMultipleUsersOnlineArg,
     UserThunkConfig
->('user/checkMultipleUsersOnline', async (usernames: string[], { getState, dispatch }) => {
-    const cached = getState().user.userOnlineMap
-    const toCheck = Array.from(new Set(usernames))
-        .map((u) => u.trim())
-        .filter((u) => Boolean(u) && cached[u] === undefined)
+>(
+    'user/checkMultipleUsersOnline',
+    async (arg, { getState, dispatch }) => {
+        const usernames = Array.isArray(arg) ? arg : arg.usernames
+        const force = Array.isArray(arg) ? false : Boolean(arg.force)
+        const cached = getState().user.userOnlineMap
+        const toCheck = Array.from(new Set(usernames.map((u) => u.trim())))
+            .filter((u) => Boolean(u) && (force || cached[u] === undefined))
 
-    if (toCheck.length === 0) {
-        return {}
-    }
-
-    const results: Record<string, boolean> = {}
-    for (const user of toCheck) {
-        try {
-            const isOnline = await dispatch(checkUserOnline(user)).unwrap()
-            results[user] = isOnline
-        } catch {
-            results[user] = false
+        const results: Record<string, boolean> = {}
+        for (const user of toCheck) {
+            if (getState().user.authStatus !== 'authenticated') break
+            try {
+                results[user] = await dispatch(checkUserOnline(user)).unwrap()
+            } catch {
+                if (!force || cached[user] === undefined) results[user] = false
+            }
         }
-    }
 
-    return results
-})
+        return results
+    },
+    {
+        condition: (_, { getState }) => getState().user.authStatus === 'authenticated',
+    },
+)
 
 export const register = createAsyncThunk<
     string,
@@ -175,7 +180,6 @@ export const logoutUser = createAsyncThunk<boolean, void, UserThunkConfig>(
             await ws.request<string>(WsEvent.LOGOUT, undefined, 5000)
             serverNotified = true
         } catch {
-            // Still clear the local session if the server cannot be reached.
         } finally {
             clearSession()
             try { localStorage.removeItem('yumechat_cached_conversations') } catch {}

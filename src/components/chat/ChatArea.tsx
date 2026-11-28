@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
@@ -317,21 +317,100 @@ export default function ChatArea({
     }
     const [searchKey, setSearchKey] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState('')
+    const [selectedSearchId, setSelectedSearchId] = useState<number | null>(null)
+    const [searchLoadedCount, setSearchLoadedCount] = useState<number | null>(null)
+    const [autoSearchKey, setAutoSearchKey] = useState<string | null>(null)
+    const stopSearchLoadRef = useRef(false)
+    const latestConversationKeyRef = useRef(conversationKey)
+    const firstMessageIdRef = useRef<number | undefined>(undefined)
     const isSearchOpen = searchKey === conversationKey
+    const normalizeSearch = (text: string) => text.normalize('NFC').toLowerCase()
+    const searchKeyword = normalizeSearch(searchQuery.trim())
+    const searchResults = isSearchOpen && searchKeyword
+        ? roomMessages.filter((m) => normalizeSearch(getMessageSearchText(m.mes)).includes(searchKeyword)).map((m) => m.id)
+        : []
+    const activeSearchId = selectedSearchId !== null && searchResults.includes(selectedSearchId) ? selectedSearchId : searchResults[searchResults.length - 1] ?? null
+    const activeSearchIndex = activeSearchId === null ? -1 : searchResults.indexOf(activeSearchId)
+    const searchRunKey = isSearchOpen && searchKeyword ? `${conversationKey}|${searchKeyword}` : null
     const openSearch = () => {
         setSearchKey(conversationKey)
         setSearchQuery('')
+        setSelectedSearchId(null)
     }
     const closeSearch = () => {
+        stopSearchLoadRef.current = true
         setSearchKey(null)
         setSearchQuery('')
+        setSelectedSearchId(null)
+    }
+    const stopSearchLoad = () => {
+        stopSearchLoadRef.current = true
+    }
+    const moveSearch = (step: number) => {
+        if (activeSearchIndex === -1) return
+        const nextId = searchResults[activeSearchIndex + step]
+        if (nextId !== undefined) setSelectedSearchId(nextId)
     }
     const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Escape') {
             e.preventDefault()
             closeSearch()
+        } else if (e.key === 'Enter') {
+            e.preventDefault()
+            moveSearch(e.shiftKey ? 1 : -1)
         }
     }
+    useEffect(() => {
+        latestConversationKeyRef.current = conversationKey
+        firstMessageIdRef.current = roomMessages[0]?.id
+    }, [conversationKey, roomMessages])
+    useEffect(() => {
+        if (activeSearchId === null) return
+        messagesContainerRef.current?.querySelector(`[data-message-id="${activeSearchId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, [activeSearchId])
+    const handleSearchLoadAll = async () => {
+        const trimmed = activeName?.trim()
+        if (searchLoadedCount !== null || loadingMore || !hasMoreMessages || !trimmed) return
+        const startKey = conversationKey
+        let page = messagesPage
+        let loaded = 0
+        stopSearchLoadRef.current = false
+        setSearchLoadedCount(0)
+        try {
+            for (;;) {
+                if (stopSearchLoadRef.current || latestConversationKeyRef.current !== startKey) break
+                const container = messagesContainerRef.current
+                const firstMessageId = firstMessageIdRef.current
+                olderMessagesAnchorRef.current = container && firstMessageId !== undefined
+                    ? { conversationKey: startKey, firstMessageId, scrollHeight: container.scrollHeight, scrollTop: container.scrollTop }
+                    : null
+                const result = isGroupChat
+                    ? await dispatch(getRoomChatMes({ name: trimmed, page: page + 1 })).unwrap()
+                    : await dispatch(getPeopleChatMes({ name: trimmed, page: page + 1 })).unwrap()
+                page = result.page
+                loaded += result.chatMess.length
+                setSearchLoadedCount(loaded)
+                if (result.chatMess.length < 50) break
+            }
+        } catch (err) {
+            olderMessagesAnchorRef.current = null
+            toast.error(typeof err === 'string' ? err : 'Không thể tải thêm tin nhắn cũ')
+        } finally {
+            setSearchLoadedCount(null)
+        }
+    }
+    const searchLoadRef = useRef(handleSearchLoadAll)
+    useEffect(() => {
+        searchLoadRef.current = handleSearchLoadAll
+    })
+    useEffect(() => {
+        if (!searchRunKey || !hasMoreMessages || searchLoadedCount !== null || autoSearchKey === searchRunKey) return
+        const timer = setTimeout(() => {
+            setAutoSearchKey(searchRunKey)
+            void searchLoadRef.current()
+        }, 600)
+        return () => clearTimeout(timer)
+    }, [searchRunKey, hasMoreMessages, searchLoadedCount, autoSearchKey])
     const handleLoadMore = async () => {
         const trimmed = activeName?.trim()
         if (loadingMore || !hasMoreMessages || !trimmed) return
@@ -529,15 +608,22 @@ export default function ChatArea({
                 <div className="flex items-center gap-2 [padding:0.5rem_1.25rem] bg-white [border-bottom:1px_solid_var(--palette-e2e8f0)] shrink-0 [z-index:6]">
                     <div className="flex-1 flex items-center gap-2 bg-slate-100 rounded-full px-3 py-1.5 min-w-0">
                         <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs" aria-hidden="true" />
-                        <input type="text" value={searchQuery} autoFocus onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={handleSearchKeyDown} placeholder="Tìm tin nhắn trong cuộc trò chuyện..." className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm text-slate-800 placeholder:text-slate-400" aria-label="Tìm tin nhắn" />
+                        <input type="text" value={searchQuery} autoFocus onChange={(e) => { setSearchQuery(e.target.value); setSelectedSearchId(null) }} onKeyDown={handleSearchKeyDown} placeholder="Tìm tin nhắn trong cuộc trò chuyện..." className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm text-slate-800 placeholder:text-slate-400" aria-label="Tìm tin nhắn" />
                     </div>
-                    {searchQuery.trim() && (
-                        <span className="text-xs text-slate-500 whitespace-nowrap">0/0</span>
+                    {searchLoadedCount !== null && (
+                        <span className="flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap">
+                            <i className="fa-solid fa-spinner fa-spin text-blue-600" aria-hidden="true" />
+                            Đang tìm trong tin cũ…
+                            <button type="button" onClick={stopSearchLoad} className="px-2 py-0.5 text-xs font-medium text-slate-600 bg-slate-100 border-0 rounded-full hover:bg-slate-200 cursor-pointer">Dừng</button>
+                        </span>
                     )}
-                    <button type="button" disabled className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-default" title="Kết quả cũ hơn" aria-label="Kết quả cũ hơn">
+                    {searchQuery.trim() && (
+                        <span className="text-xs text-slate-500 whitespace-nowrap">{searchResults.length > 0 ? `${activeSearchIndex + 1}/${searchResults.length}` : 'Không tìm thấy'}</span>
+                    )}
+                    <button type="button" onClick={() => moveSearch(-1)} disabled={activeSearchIndex <= 0} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-default" title="Kết quả cũ hơn" aria-label="Kết quả cũ hơn">
                         <i className="fa-solid fa-chevron-up text-xs" aria-hidden="true" />
                     </button>
-                    <button type="button" disabled className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-default" title="Kết quả mới hơn" aria-label="Kết quả mới hơn">
+                    <button type="button" onClick={() => moveSearch(1)} disabled={activeSearchIndex === -1 || activeSearchIndex >= searchResults.length - 1} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-default" title="Kết quả mới hơn" aria-label="Kết quả mới hơn">
                         <i className="fa-solid fa-chevron-down text-xs" aria-hidden="true" />
                     </button>
                     <button type="button" onClick={closeSearch} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer hover:bg-slate-100" title="Đóng tìm kiếm" aria-label="Đóng tìm kiếm">
@@ -695,7 +781,8 @@ export default function ChatArea({
                             return (
                                 <div
                                     key={msg.id}
-                                    className={`chat-message-row flex items-start gap-3 [max-width:70%] ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
+                                    data-message-id={msg.id}
+                                    className={`chat-message-row flex items-start gap-3 [max-width:70%] ${isSearchOpen && activeSearchId === msg.id ? 'rounded-2xl ring-2 ring-amber-400 ring-offset-4' : ''} ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
                                     }`}
                                 >
                                     {!isSelf && (

@@ -343,3 +343,4 @@ export function getFilesFromMessages(messages: Array<{ mes: string } | string>, 
     }
     return shouldReverse ? files.reverse() : files
 }
+export const formatUnreadCount = (count: number) => (count > 99 ? '99+' : String(count))

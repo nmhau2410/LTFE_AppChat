@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getConversationPinKey, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
-import { getMediaFromMessages } from '@/utils/messageUtil'
+import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
 import GroupInfo from './GroupInfo'
 export { default as GroupInfo } from './GroupInfo'
@@ -42,9 +42,12 @@ export default function ConversationInfo({
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
     const [isMediaOpen, setIsMediaOpen] = useState(true)
     const [showAllMedia, setShowAllMedia] = useState(false)
+    const [isFilesOpen, setIsFilesOpen] = useState(false)
+    const [showAllFiles, setShowAllFiles] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false)
     const [lightboxIndex, setLightboxIndex] = useState(0)
     const mediaList = getMediaFromMessages(messages)
+    const fileList = getFilesFromMessages(messages)
     const handleOpenLightbox = (index: number) => {
         setLightboxIndex(index)
         setLightboxOpen(true)
@@ -161,14 +164,54 @@ export default function ConversationInfo({
                         )
                     )}
                 </div>
-                <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))]">
-                    <div className="flex items-center justify-between cursor-pointer">
+                <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5">
+                    <button type="button" onClick={() => setIsFilesOpen(!isFilesOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
                         <div className="flex items-center gap-2 [font-size:0.8125rem] font-semibold text-slate-900">
                             <i className="fa-regular fa-folder text-slate-500 text-sm" aria-hidden="true" />
-                            <span>Tài liệu đã chia sẻ (0)</span>
+                            <span>Tài liệu đã chia sẻ ({fileList.length})</span>
                         </div>
-                        <i className="fa-solid fa-chevron-right text-slate-400 text-xs" aria-hidden="true" />
+                        <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isFilesOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
+                    </button>
+                    {isFilesOpen && (
+                        fileList.length === 0 ? (
+                            <div className="text-center py-3 text-xs text-slate-400">
+                                Chưa có tài liệu nào được chia sẻ
+                            </div>
+                        ) : (
+                            <div className="flex flex-col gap-1.5">
+                                {(showAllFiles ? fileList : fileList.slice(0, 5)).map((file, index) => {
+                                    const iconInfo = getFileIconInfo(file.name)
+                                    const fileName = file.name || file.url.split('/').pop()?.split('?')[0] || 'Tệp đính kèm'
+                                    return (
+                                        <div key={index} onClick={() => void downloadFile(file.url, fileName)} className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 border border-slate-100 hover:bg-slate-100/80 transition cursor-pointer group" title="Bấm để tải về">
+                                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 ${iconInfo.bg} ${iconInfo.color}`}>
+                                                <i className={iconInfo.icon} aria-hidden="true" />
+                                            </div>
+                                            <div className="flex-1 min-w-0 pr-1">
+                                                <p className="text-xs font-semibold text-slate-800 truncate m-0" title={fileName}>
+                                                    {fileName}
+                                                </p>
+                                                <span className="text-[10px] text-slate-400 block mt-0.5">
+                                                    {formatFileSize(file.size) || 'Tệp tin'}
+                                                </span>
+                                            </div>
+                                            <button type="button" onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    void downloadFile(file.url, fileName)
+                                                }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition text-xs cursor-pointer bg-white hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200 shadow-xs" title={`Tải xuống ${fileName}`} aria-label={`Tải xuống ${fileName}`}>
+                                                <i className="fa-solid fa-download" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    )
+                                })}
+                                {fileList.length > 5 && (
+                                    <button type="button" onClick={() => setShowAllFiles(!showAllFiles)} className="text-center text-xs text-blue-600 font-semibold cursor-pointer bg-transparent border-0 mt-1 hover:underline">
+                                        {showAllFiles ? 'Thu gọn' : `Xem tất cả (${fileList.length}) >`}
+                                    </button>
+                                )}
                     </div>
+                        )
+                    )}
                 </div>
                 <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5 pb-8">
                     <div className="[font-size:0.8125rem] font-semibold text-slate-900 mb-1">Cài đặt cuộc trò chuyện</div>

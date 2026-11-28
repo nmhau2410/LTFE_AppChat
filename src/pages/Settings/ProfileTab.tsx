@@ -3,45 +3,32 @@ import toast from 'react-hot-toast'
 import ProfilePreviewCard from './ProfilePreviewCard'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { updateProfile } from '@/store/slices/userSlice'
-const DEFAULT_AVATAR = 'https://i.pinimg.com/736x/20/ef/6b/20ef6b554ea249790281e6677abc4160.jpg'
-const DEFAULT_COVER = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1200&q=80'
-
-const INITIAL_PROFILE = {
-    displayName: 'Nguyễn Minh Hậu',
-    bio: 'Sinh viên Khoa Công nghệ Thông tin.',
-    gender: 'Nam',
-    birthday: '24 tháng 10, 2005',
-    phone: '+84 962 967 942',
-}
+import {updateProfile, DEFAULT_AVATAR, DEFAULT_COVER,getDefaultProfile,} from '@/store/slices/userSlice'
 
 export default function ProfileTab() {
     const dispatch = useAppDispatch()
+    const currentUser = useAppSelector((state) => state.user.currentUser)
     const reduxProfile = useAppSelector((state) => state.user.profile)
+    const initialProfile = reduxProfile ?? getDefaultProfile(currentUser)
     const [formData, setFormData] = useState({
-        displayName: reduxProfile?.displayName ?? INITIAL_PROFILE.displayName,
-        bio: reduxProfile?.bio ?? INITIAL_PROFILE.bio,
-        gender: reduxProfile?.gender ?? INITIAL_PROFILE.gender,
-        birthday: reduxProfile?.birthday ?? INITIAL_PROFILE.birthday,
-        phone: reduxProfile?.phone ?? INITIAL_PROFILE.phone,
+        displayName: initialProfile.displayName,
+        bio: initialProfile.bio,
+        gender: initialProfile.gender,
     })
-    const [avatarUrl, setAvatarUrl] = useState<string>(reduxProfile?.avatarUrl ?? DEFAULT_AVATAR)
+    const [avatarUrl, setAvatarUrl] = useState<string>(initialProfile.avatarUrl)
     const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
-    const [coverUrl, setCoverUrl] = useState<string>(reduxProfile?.coverUrl ?? DEFAULT_COVER)
+    const [coverUrl, setCoverUrl] = useState<string>(initialProfile.coverUrl)
     const [isUploadingCover, setIsUploadingCover] = useState(false)
     useEffect(() => {
-        if (reduxProfile) {
+        const current = reduxProfile ?? getDefaultProfile(currentUser)
             setFormData({
-                displayName: reduxProfile.displayName,
-                bio: reduxProfile.bio,
-                gender: reduxProfile.gender,
-                birthday: reduxProfile.birthday,
-                phone: reduxProfile.phone,
+                displayName: current.displayName,
+                bio: current.bio,
+                gender: current.gender,
             })
-            setAvatarUrl(reduxProfile.avatarUrl)
-            setCoverUrl(reduxProfile.coverUrl)
-        }
-    }, [reduxProfile])
+            setAvatarUrl(current.avatarUrl)
+            setCoverUrl(current.coverUrl)
+        }, [reduxProfile, currentUser])
 
     const avatarInputRef = useRef<HTMLInputElement>(null)
     const coverInputRef = useRef<HTMLInputElement>(null)
@@ -108,48 +95,34 @@ export default function ProfileTab() {
     }
 
     const handleReset = () => {
-        if (reduxProfile) {
+            const restored = reduxProfile ?? getDefaultProfile(currentUser)
             setFormData({
-                displayName: reduxProfile.displayName,
-                bio: reduxProfile.bio,
-                gender: reduxProfile.gender,
-                birthday: reduxProfile.birthday,
-                phone: reduxProfile.phone,
+                displayName: restored.displayName,
+                bio: restored.bio,
+                gender: restored.gender,
             })
-            setAvatarUrl(reduxProfile.avatarUrl)
-            setCoverUrl(reduxProfile.coverUrl)
-        } else {
-        setFormData(INITIAL_PROFILE)
-        setAvatarUrl(DEFAULT_AVATAR)
-        setCoverUrl(DEFAULT_COVER)
-        }
+            setAvatarUrl(restored.avatarUrl)
+            setCoverUrl(restored.coverUrl)
         toast('Đã hủy các thay đổi')
     }
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
+        if (isUploadingAvatar || isUploadingCover) {
+            toast.error('Vui lòng đợi ảnh tải lên hoàn tất trước khi lưu')
+            return
+        }
         dispatch(updateProfile({
-                displayName: formData.displayName,
-                bio: formData.bio,
+                displayName: formData.displayName.trim() || currentUser || 'Người dùng',
+                bio: formData.bio.trim(),
                 gender: formData.gender,
-                birthday: formData.birthday,
-                phone: formData.phone,
                 avatarUrl,
                 coverUrl,
             }))
         toast.success('Cập nhật hồ sơ thành công!')
     }
 
-    const formatPreviewBirthday = (str: string) => {
-        const parts = str.match(/\d+/g)
-        if (parts && parts.length >= 3) {
-            const day = parts[0].padStart(2, '0')
-            const month = parts[1].padStart(2, '0')
-            const year = parts[2]
-            return `${day}/${month}/${year}`
-        }
-        return str
-    }
+    const isUploading = isUploadingAvatar || isUploadingCover
 
     return (
         <div className="flex flex-col gap-8 items-start w-full [max-width:80rem] min-[1024px]:flex-row">
@@ -161,6 +134,10 @@ export default function ProfileTab() {
                     <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0] dark:text-slate-400">
                         Thông tin tài khoản hiển thị trên hệ thống YumeChat
                     </p>
+                    <div className="mt-3 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-2 dark:bg-amber-950/30 dark:border-amber-900/50 dark:text-amber-300">
+                        <i className="fa-solid fa-circle-info shrink-0" aria-hidden="true" />
+                        <span>Hồ sơ chỉ hiển thị trên thiết bị này</span>
+                    </div>
                 </div>
 
                 <div className="flex items-center gap-5 mb-6">
@@ -176,7 +153,7 @@ export default function ProfileTab() {
                     </div>
                     <div className="flex flex-col">
                         <span className="[font-size:0.9375rem] font-bold [color:var(--foreground,_var(--palette-0f172a))] mb-1.5 dark:text-slate-50">
-                            {formData.displayName}
+                            {formData.displayName || currentUser || 'Người dùng'}
                         </span>
                         <div className="flex items-center gap-2.5">
                             <input type="file" ref={avatarInputRef} onChange={handleAvatarChange} accept="image/*" className="hidden" />
@@ -250,8 +227,7 @@ export default function ProfileTab() {
                     />
                 </div>
 
-                <div className="grid [grid-template-columns:1fr] gap-4 mb-5 min-[640px]:[grid-template-columns:1fr_1fr]">
-                    <div>
+                    <div className="mb-5">
                         <label htmlFor="gender" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
                             Giới tính
                         </label>
@@ -262,59 +238,20 @@ export default function ProfileTab() {
                                 onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                                 className="w-full [height:2.625rem] [border-radius:0.75rem] [background-color:rgba(241,_245,_249,_0.8)] [border:1px_solid_transparent] [padding:0_2rem_0_0.875rem] text-sm text-slate-900 [appearance:none] cursor-pointer [transition:all_0.15s_ease-in-out] box-border focus:outline-none focus:bg-white focus:border-slate-300 focus:[box-shadow:0_0_0_2px_rgba(37,_99,_235,_0.08)] dark:[background-color:rgba(30,_41,_59,_0.7)] dark:text-slate-50 dark:focus:bg-slate-900 dark:focus:border-slate-700"
                             >
-                                <option value="Nữ">Nữ</option>
-                                <option value="Nam">Nam</option>
                                 <option value="Khác">Khác</option>
+                                <option value="Nam">Nam</option>
+                                <option value="Nữ">Nữ</option>
                             </select>
                             <i className="fa-solid fa-chevron-down absolute right-3.5 [top:50%] [transform:translateY(-50%)] text-slate-400 [pointer-events:none] text-sm" aria-hidden="true" />
                         </div>
-                    </div>
-
-                    <div>
-                        <label htmlFor="birthday" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
-                            Ngày sinh
-                        </label>
-                        <div className="relative w-full">
-                            <input
-                                id="birthday"
-                                type="text"
-                                value={formData.birthday}
-                                onChange={(e) => setFormData({ ...formData, birthday: e.target.value })}
-                                className="w-full [height:2.625rem] [border-radius:0.75rem] [background-color:rgba(241,_245,_249,_0.8)] [border:1px_solid_transparent] [padding:0_0.875rem] text-sm text-slate-900 [transition:all_0.15s_ease-in-out] box-border focus:outline-none focus:bg-white focus:border-slate-300 focus:[box-shadow:0_0_0_2px_rgba(37,_99,_235,_0.08)] dark:[background-color:rgba(30,_41,_59,_0.7)] dark:text-slate-50 dark:focus:bg-slate-900 dark:focus:border-slate-700 pr-9"
-                                placeholder="dd/mm/yyyy"
-                            />
-                            <i className="fa-regular fa-calendar absolute right-3.5 [top:50%] [transform:translateY(-50%)] text-slate-400 [pointer-events:none] text-sm" aria-hidden="true" />
-                        </div>
-                    </div>
-                </div>
-
-                <div className="mb-5">
-                    <label htmlFor="phone" className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
-                        Điện thoại
-                    </label>
-                    <div className="relative w-full">
-                        <input
-                            id="phone"
-                            type="text"
-                            value={formData.phone}
-                            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                            className="w-full [height:2.625rem] [border-radius:0.75rem] [background-color:rgba(241,_245,_249,_0.8)] [border:1px_solid_transparent] [padding:0_0.875rem] text-sm text-slate-900 [transition:all_0.15s_ease-in-out] box-border focus:outline-none focus:bg-white focus:border-slate-300 focus:[box-shadow:0_0_0_2px_rgba(37,_99,_235,_0.08)] dark:[background-color:rgba(30,_41,_59,_0.7)] dark:text-slate-50 dark:focus:bg-slate-900 dark:focus:border-slate-700 pr-9"
-                            placeholder="+84 ..."
-                        />
-                        <i className="fa-solid fa-lock absolute right-3.5 [top:50%] [transform:translateY(-50%)] text-slate-400 [pointer-events:none] text-sm" aria-hidden="true" />
-                    </div>
-                    <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-1.5 dark:text-slate-400">
-                        <i className="fa-solid fa-circle-info" aria-hidden="true" />
-                        Chỉ bạn bè có lưu số của bạn trong danh bạ máy xem được số này
-                    </p>
                 </div>
 
                 <div className="[border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] pt-5 mt-6 flex items-center justify-end gap-3">
                     <button type="button" onClick={handleReset} className="[padding:0.5rem_1rem] text-sm font-medium text-slate-500 bg-transparent border-0 [border-radius:0.5rem] cursor-pointer [transition:color_0.15s] hover:text-slate-900" >
                         Hủy
                     </button>
-                    <button type="submit" className="[padding:0.5rem_1.25rem] text-sm font-semibold text-white bg-blue-600 border-0 [border-radius:0.5rem] cursor-pointer [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:background-color_0.15s] hover:bg-blue-700" >
-                        Lưu thay đổi
+                    <button type="submit" disabled={isUploading} className="[padding:0.5rem_1.25rem] text-sm font-semibold text-white bg-blue-600 border-0 [border-radius:0.5rem] cursor-pointer [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:background-color_0.15s] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                        {isUploading ? (<span className="flex items-center gap-1.5"><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />Đang tải ảnh</span>) : ('Lưu thay đổi')}
                     </button>
                 </div>
             </form>
@@ -325,8 +262,6 @@ export default function ProfileTab() {
                 displayName={formData.displayName}
                 bio={formData.bio}
                 gender={formData.gender}
-                birthday={formatPreviewBirthday(formData.birthday)}
-                phone={formData.phone}
             />
         </div>
     )

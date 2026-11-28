@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react'
 import { useAppDispatch } from '@/store/hooks'
-import { createRoom, setGroupAvatar } from '@/store/slices/chatSlice'
+import { createRoom, joinRoom, setGroupAvatar, sendChat } from '@/store/slices/chatSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
+import { loadSession } from '@/utils/session'
 import toast from 'react-hot-toast'
 
 interface CreateRoomModalProps {
@@ -50,10 +51,20 @@ export default function CreateRoomModal({
         setIsLoading(true)
         try {
             await dispatch(createRoom(trimmedName)).unwrap()
+            await dispatch(joinRoom(trimmedName)).unwrap().catch(() => {})
             if (avatarFile) {
                 try {
                     const url = await uploadImageToCloudinary(avatarFile, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
                     dispatch(setGroupAvatar({ groupName: trimmedName, avatarUrl: url }))
+                    try {
+                        const currentUser = loadSession()?.user?.trim() || 'Người dùng'
+                        const payload = JSON.stringify({
+                            text: `${currentUser} đã cập nhật ảnh nhóm`,
+                            avatarUrl: url,
+                            systemAction: 'update_group_avatar',
+                        })
+                        dispatch(sendChat(payload))
+                    } catch {}
                 } catch {
                     toast.error('Không thể cập nhật ảnh đại diện nhóm')
                 }

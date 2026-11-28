@@ -6,7 +6,7 @@ import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
-import { extractMessageContent } from '@/utils/messageUtil'
+import { extractMessageContent, parseSystemMessage } from '@/utils/messageUtil'
 export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -45,6 +45,10 @@ function formatActionTime(actionTime?: string): string {
 }
 function formatPreviewMessage(mes?: string): string {
     if (!mes) return ''
+    const sys = parseSystemMessage(mes)
+    if (sys.isSystem) {
+        return sys.text || 'Thông báo'
+    }
     const extracted = extractMessageContent(mes)
     if (extracted.unifiedEmoji) {
         return String.fromCodePoint(...extracted.unifiedEmoji.split('-').map((code) => parseInt(code, 16)))

@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, initChatWebSocketListener, isPendingMessage, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo,} from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
@@ -603,9 +603,8 @@ export default function ChatArea({
                             const isLatestSent = msg.id === latestSentOwnMessageId
                             const palette = getAvatarPalette(msg.name)
                             const initial = getInitial(msg.name)
-                            const extracted = extractMessageContent(msg.mes)
-                            const rawText = (extracted.text || msg.mes).trim()
-                            const isAvatarUpdateMessage = rawText.includes('đã cập nhật ảnh đại diện nhóm') || msg.mes.includes('đã cập nhật ảnh đại diện nhóm')
+                            const sysMsg = parseSystemMessage(msg.mes)
+                            const isAvatarUpdateMessage = sysMsg.isSystem && sysMsg.action === 'update_group_avatar'
                             if (isAvatarUpdateMessage) {
                                 return (
                                     <div key={msg.id} className="w-full flex items-center justify-center my-3 select-none">
@@ -619,6 +618,20 @@ export default function ChatArea({
                                     </div>
                                 )
                             }
+                            if (sysMsg.isSystem) {
+                                return (
+                                    <div key={msg.id} className="w-full flex items-center justify-center my-3 select-none">
+                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 text-slate-500 text-xs font-medium border border-slate-200/60 shadow-xs">
+                                            <i className="fa-solid fa-circle-info text-slate-400 text-[11px]" aria-hidden="true" />
+                                            <span>{sysMsg.text}</span>
+                                            <span className="text-[10px] text-slate-400 ml-1">
+                                                {formatMessageTime(msg.createAt)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                )
+                            }
+                            const extracted = extractMessageContent(msg.mes)
                             const imageAttachments = extracted.attachments.filter((a) => a.type === 'image')
                             const fileAttachments = extracted.attachments.filter((a) => a.type === 'file')
                             const stickerAttachments = extracted.attachments.filter((a) => a.type === 'sticker')

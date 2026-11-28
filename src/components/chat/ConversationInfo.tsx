@@ -33,10 +33,12 @@ export default function ConversationInfo({
 }: ConversationInfoProps) {
     const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
+    const currentUser = useAppSelector((state) => state.user.currentUser)
     const messages = useAppSelector((state) => state.chat.messages)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const activeName = currentChatTarget?.name ?? name
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
+    const isSelf = !isGroupChat && Boolean(currentUser && activeName.toLowerCase() === currentUser.toLowerCase())
     const pinKey = getConversationPinKey(activeName, isGroupChat ? 1 : 0)
     const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
@@ -52,7 +54,7 @@ export default function ConversationInfo({
         setLightboxIndex(index)
         setLightboxOpen(true)
     }
-    useOnlineStatusPolling(isGroupChat ? [] : [activeName])
+    useOnlineStatusPolling(isGroupChat || isSelf ? [] : [activeName])
 
     if (isGroupChat) {
         return (
@@ -76,6 +78,12 @@ export default function ConversationInfo({
             <div className="flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                 <div className="flex flex-col items-center [padding:1.25rem_1rem_1rem_1rem]">
                     <div className="relative mb-3">
+                        {isSelf ? (
+                            <div className="[width:4.75rem] [height:4.75rem] rounded-full font-bold text-2xl flex items-center justify-center shadow-sm bg-blue-100 text-blue-600">
+                                <i className="fa-solid fa-cloud text-3xl" aria-hidden="true" />
+                            </div>
+                        ) : (
+                            <>
                         <div
                             className="[width:4.75rem] [height:4.75rem] rounded-full font-bold text-2xl flex items-center justify-center shadow-sm"
                             style={{
@@ -91,16 +99,25 @@ export default function ConversationInfo({
                             } [box-shadow:0_0_0_2px_var(--palette-ffffff)]`}
                             title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                         />
+                            </>
+                        )}
                     </div>
                     <div className="flex flex-col items-center gap-1 mb-5">
-                        <span className="text-base font-bold text-slate-900">{activeName}</span>
+                        <span className="text-base font-bold text-slate-900">{isSelf ? 'Cloud của tôi' : activeName}</span>
+                        {isSelf ? (
+                            <span className="text-xs text-slate-500 text-center">
+                                Lưu tin nhắn, ảnh và tệp của bạn
+                            </span>
+                        ) : (
                         <div className="flex items-center gap-1.5">
                             <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
                             <span className={`text-xs ${isOnline ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
                                 {isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                             </span>
                         </div>
+                        )}
                     </div>
+                    {!isSelf && (
                     <div className="flex items-center justify-around w-full mb-3">
                         <button type="button" onClick={() => dispatch(toggleMute(pinKey))} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                             <div className={`w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 [.conversation-action-item:hover_&]:text-slate-900 ${isMuted ? 'text-blue-600 bg-blue-50' : ''}`}>
@@ -121,6 +138,7 @@ export default function ConversationInfo({
                             <span className="[font-size:0.6875rem] text-slate-500">Tạo nhóm</span>
                         </button>
                     </div>
+                    )}
                 </div>
                 <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-3">
                     <button type="button" onClick={() => setIsMediaOpen(!isMediaOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
@@ -221,12 +239,14 @@ export default function ConversationInfo({
                         </span>
                         <span>Xóa lịch sử trò chuyện</span>
                     </button>
+                    {!isSelf && (
                     <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:hover:text-red-700 danger">
                         <span className="text-sm w-5 flex justify-center">
                             <i className="fa-solid fa-ban" aria-hidden="true" />
                         </span>
                         <span>Chặn {activeName}</span>
                     </button>
+                    )}
                 </div>
             </div>
             <ImageModal

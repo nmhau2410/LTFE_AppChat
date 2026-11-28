@@ -58,6 +58,7 @@ export default function ChatSidebar({
     const conversations = useAppSelector((state) => state.chat.conversations)
     const unreadCounts = useAppSelector((state) => state.chat.unread)
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
+    const currentUser = useAppSelector((state) => state.user.currentUser)
     const status = useAppSelector((state) => state.chat.status)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
@@ -68,8 +69,8 @@ export default function ChatSidebar({
     const [isJoinRoomOpen, setIsJoinRoomOpen] = useState(false)
 
     const directUsers = useMemo(
-        () => conversations.filter((c) => c.type === 0).map((c) => c.name),
-        [conversations],
+        () => conversations.filter((c) => c.type === 0 && (!currentUser || c.name.toLowerCase() !== currentUser.toLowerCase())).map((c) => c.name),
+        [conversations, currentUser],
     )
     useOnlineStatusPolling(directUsers)
 
@@ -78,7 +79,28 @@ export default function ChatSidebar({
     const mutedKeys = useAppSelector((state) => state.ui.muted)
     const isConversationPinned = (item: ConversationItem) => pinnedKeys.includes(getConversationPinKey(item.name, item.type))
     const isConversationMuted = (item: ConversationItem) => mutedKeys.includes(getConversationPinKey(item.name, item.type))
-    const filteredConversations = conversations
+    const nonSelfConversations = useMemo(() => {
+        return conversations.filter((item) => {
+            if (!currentUser) return true
+            return !(item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
+        })
+    }, [conversations, currentUser])
+    const selfConv = useMemo(() => {
+        if (!currentUser) return null
+        return conversations.find((item) => item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
+    }, [conversations, currentUser])
+    const cloudConversation: ConversationItem | null = useMemo(() => {
+        if (!currentUser) return null
+        return {
+            name: currentUser,
+            type: 0,
+            lastMessage: selfConv?.lastMessage ?? '',
+            actionTime: selfConv?.actionTime ?? '',
+            lastMessageAt: selfConv?.lastMessageAt,
+        }
+    }, [currentUser, selfConv])
+    const filteredConversations = useMemo(() => {
+        const list = nonSelfConversations
         .filter((item) => {
             const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
             if (!matchesSearch) return false
@@ -87,6 +109,15 @@ export default function ChatSidebar({
             return true
         })
         .sort((a, b) => Number(isConversationPinned(b)) - Number(isConversationPinned(a)))
+        if (cloudConversation && currentFilter !== 'group') {
+            const trimmedQ = searchQuery.toLowerCase().trim()
+            const matchesCloudSearch = !trimmedQ || 'cloud của tôi'.includes(trimmedQ) || 'cloud'.includes(trimmedQ) || trimmedQ.includes('cloud') || currentUser?.toLowerCase().includes(trimmedQ)
+            if (matchesCloudSearch) {
+                return [cloudConversation, ...list]
+            }
+        }
+        return list
+    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, currentUser])
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
             <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
@@ -180,12 +211,13 @@ export default function ChatSidebar({
                             </div>
                         ) : (
                             filteredConversations.map((item) => {
+                                const isCloudItem = Boolean(currentUser && item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
                                 const isActive = Boolean(selectedTarget && selectedTarget === item.name)
-                                const displayName = item.name?.trim() || '(Phòng chưa đặt tên)'
-                                const unreadCount = unreadCounts[getConversationKey(item)] ?? 0
+                                const displayName = isCloudItem ? 'Cloud của tôi' : item.name?.trim() || '(Phòng chưa đặt tên)'
+                                const unreadCount = isCloudItem ? 0 : unreadCounts[getConversationKey(item)] ?? 0
                                 const palette = getAvatarPalette(displayName)
                                 const initial = getInitial(displayName)
-                                const isOnline = item.type === 0 ? Boolean(userOnlineMap[item.name.trim()]) : false
+                                const isOnline = item.type === 0 && !isCloudItem ? Boolean(userOnlineMap[item.name.trim()]) : false
                                 const isGroup = item.type === 1
                                 const groupAvatar = isGroup ? groupAvatars[item.name] : undefined
                                 return (
@@ -201,7 +233,11 @@ export default function ChatSidebar({
                                         }`}
                                     >
                                         <div className="relative shrink-0">
-                                            {isGroup && groupAvatar ? (
+                                            {isCloudItem ? (
+                                                <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-base bg-blue-100 text-blue-600 shrink-0 shadow-sm">
+                                                    <i className="fa-solid fa-cloud text-lg" aria-hidden="true" />
+                                                </div>
+                                            ) : isGroup && groupAvatar ? (
                                                 <img src={groupAvatar} alt={displayName} className="w-11 h-11 rounded-full object-cover shrink-0"/>) : (
                                             <div
                                                 className="w-11 h-11 rounded-full flex items-center justify-center font-bold [font-size:0.875rem]"
@@ -213,7 +249,7 @@ export default function ChatSidebar({
                                                 {initial}
                                             </div>
                                             )}
-                                            {item.type === 1 ? (
+                                            {isCloudItem ? null : item.type === 1 ? (
                                                 <span
                                                     className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]"
                                                     title="Nhóm"
@@ -232,7 +268,9 @@ export default function ChatSidebar({
                                         <div className="flex-1 min-w-0 flex flex-col [gap:0.15rem]">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex items-center gap-1.5 min-w-0">
-                                                    {item.type === 1 ? (
+                                                    {isCloudItem ? (
+                                                        <i className="fa-solid fa-cloud text-blue-500 text-xs shrink-0" title="Cloud của tôi" aria-hidden="true" />
+                                                    ) : item.type === 1 ? (
                                                         <i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />
                                                     ) : (
                                                         <span
@@ -260,7 +298,7 @@ export default function ChatSidebar({
                                                 </span>
                                             </div>
                                             <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
-                                                {formatPreviewMessage(item.lastMessage) || (item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng')}
+                                                {formatPreviewMessage(item.lastMessage) || (isCloudItem ? 'Lưu trữ đám mây cá nhân' : item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng')}
                                             </span>
                                         </div>
                                     </button>

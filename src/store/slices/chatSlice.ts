@@ -788,7 +788,7 @@ export const sendChat = createAsyncThunk<
     }
     const sendTo = target.name.trim()
     if (target.type === 0 && currentUser.toLowerCase() === sendTo.toLowerCase()) {
-        return rejectWithValue('Không thể gửi tin nhắn cho chính mình')
+        return rejectWithValue('Tính năng đang phát triển')
     }
     const tempId = nextTempId()
     let mes = trimmed

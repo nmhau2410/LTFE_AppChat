@@ -110,8 +110,9 @@ export default function ChatArea({
     const uploadProgressMap = useAppSelector((state) => state.chat.uploadProgressMap)
     const activeName = currentChatTarget?.name ?? conversationName
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
+    const isSelfChat = !isGroupChat && Boolean(currentUser && activeName.toLowerCase() === currentUser.toLowerCase())
     const isNotInRoom = isGroupChat && messagesError === 'Room not found or You not in room'
-    const isOnline = !isGroupChat && activeName ? Boolean(userOnlineMap[activeName.trim()]) : false
+    const isOnline = !isGroupChat && !isSelfChat && activeName ? Boolean(userOnlineMap[activeName.trim()]) : false
     const currentGroupAvatar = isGroupChat ? groupAvatars[activeName] : undefined
     const headerPalette = getAvatarPalette(activeName)
     const headerInitial = getInitial(activeName)
@@ -287,7 +288,7 @@ export default function ChatArea({
             }
         }
     }, [dispatch, isGroupChat, activeName])
-    useOnlineStatusPolling(isGroupChat ? [] : [activeName])
+    useOnlineStatusPolling(isGroupChat || isSelfChat ? [] : [activeName])
     const conversationKey = `${isGroupChat ? 1 : 0}-${activeName?.trim().toLowerCase() ?? ''}`
     const scrollToLatestMessage = (behavior: ScrollBehavior) => {
         const container = messagesContainerRef.current
@@ -544,7 +545,13 @@ export default function ChatArea({
         <section className="flex-1 flex flex-col h-screen bg-white min-w-0 relative select-none" aria-label="Khu vực trò chuyện">
             <header className="[height:4.25rem] [padding:0_1.25rem] flex items-center justify-between [border-bottom:1px_solid_var(--palette-e2e8f0)] bg-white shrink-0 [z-index:10]">
                 <div className="flex items-center gap-3 min-w-0 overflow-hidden">
-                    {isGroupChat ? (
+                    {isSelfChat ? (
+                        <div className="relative shrink-0">
+                            <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg bg-blue-100 text-blue-600 shadow-sm shrink-0">
+                                <i className="fa-solid fa-cloud" aria-hidden="true" />
+                            </div>
+                        </div>
+                    ) : isGroupChat ? (
                         <div className="relative shrink-0">
                             {currentGroupAvatar ? (<img src={currentGroupAvatar} alt={activeName} className="w-10 h-10 rounded-full object-cover shrink-0"/>) : (
                                 <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm bg-blue-100 text-blue-700">{headerInitial}</div>
@@ -573,9 +580,13 @@ export default function ChatArea({
                     )}
                     <div className="flex flex-col min-w-0">
                         <span className="[font-size:1.0625rem] font-bold text-slate-900 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
-                            {activeName}
+                            {isSelfChat ? 'Cloud của tôi' : activeName}
                         </span>
-                        {isGroupChat ? (
+                        {isSelfChat ? (
+                            <span className="text-xs text-slate-500 font-normal mt-0.5">
+                                Lưu tin nhắn, ảnh và tệp của bạn
+                            </span>
+                        ) : isGroupChat ? (
                             <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className="text-xs text-slate-500 font-medium">
                                     {roomUsers.length > 0 ? `${roomUsers.length} thành viên` : 'Nhóm trò chuyện'}
@@ -590,10 +601,16 @@ export default function ChatArea({
                     </div>
                 </div>
                 <div className="flex items-center [gap:0.2rem] shrink-0">
-                    <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Gọi thoại" aria-label="Gọi thoại">                        <i className="fa-solid fa-phone" aria-hidden="true" />
-                    </button>
-                    <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Gọi video" aria-label="Gọi video">                        <i className="fa-solid fa-video" aria-hidden="true" />
-                    </button>
+                    {!isSelfChat && (
+                        <>
+                            <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Gọi thoại" aria-label="Gọi thoại">
+                                <i className="fa-solid fa-phone" aria-hidden="true" />
+                            </button>
+                            <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Gọi video" aria-label="Gọi video">
+                                <i className="fa-solid fa-video" aria-hidden="true" />
+                            </button>
+                        </>
+                    )}
                     <button type="button" onClick={() => (isSearchOpen ? closeSearch() : openSearch())} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 ${isSearchOpen ? 'bg-blue-50 text-blue-600' : ''}`} title="Tìm kiếm" aria-label="Tìm kiếm">                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
                     </button>
                     <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Thông tin" aria-label="Thông tin">                        <i className="fa-solid fa-circle-info" aria-hidden="true" />
@@ -726,9 +743,11 @@ export default function ChatArea({
 
                         {messagesStatus !== 'loading' && roomMessages.length === 0 && !messagesError && (
                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
-                                <i className="fa-regular fa-comments text-3xl text-slate-300" aria-hidden="true" />
+                                <i className={`text-3xl text-slate-300 ${isSelfChat ? 'fa-solid fa-cloud text-blue-400' : 'fa-regular fa-comments'}`} aria-hidden="true" />
                                 <span className="text-sm">{isGroupChat
                                     ? 'Chưa có tin nhắn nào trong phòng này'
+                                    : isSelfChat
+                                    ? 'Gửi ghi chú, ảnh hoặc tệp để lưu lại'
                                     : 'Chưa có tin nhắn nào giữa hai bạn'}</span>
                             </div>
                         )}

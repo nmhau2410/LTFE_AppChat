@@ -41,7 +41,7 @@ export function parseSystemMessage(mes?: string): SystemMessageData {
                 return {
                     isSystem: true,
                     action: systemAction,
-                    text: text || (systemAction === 'update_group_avatar' ? 'Đã cập nhật ảnh nhóm' : 'Thông báo'),
+                    text: text || (systemAction === 'update_group_avatar' ? (avatarUrl ? 'Đã cập nhật ảnh nhóm' : 'Đã xóa ảnh nhóm') : 'Thông báo'),
                     avatarUrl,
                     raw: parsed,
                 }

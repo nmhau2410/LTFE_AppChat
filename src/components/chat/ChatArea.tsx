@@ -107,6 +107,7 @@ export default function ChatArea({
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
+    const uploadProgressMap = useAppSelector((state) => state.chat.uploadProgressMap)
     const activeName = currentChatTarget?.name ?? conversationName
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const isNotInRoom = isGroupChat && messagesError === 'Room not found or You not in room'
@@ -736,16 +737,18 @@ export default function ChatArea({
                             const isSelf = currentUser ? msg.name === currentUser : false
                             const isWaitingToSend = isPendingMessage(msg) && !msg.sendFailed
                             const isLatestSent = msg.id === latestSentOwnMessageId
+                            const uploadProgress = uploadProgressMap[msg.id]
                             const palette = getAvatarPalette(msg.name)
                             const initial = getInitial(msg.name)
                             const sysMsg = parseSystemMessage(msg.mes)
                             const isAvatarUpdateMessage = sysMsg.isSystem && sysMsg.action === 'update_group_avatar'
                             if (isAvatarUpdateMessage) {
+                                const isRemove = !sysMsg.avatarUrl
                                 return (
                                     <div key={msg.id} className="w-full flex items-center justify-center my-3 select-none">
                                         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 text-slate-500 text-xs font-medium border border-slate-200/60 shadow-xs">
-                                            <i className="fa-solid fa-camera text-slate-400 text-[11px]" aria-hidden="true" />
-                                            <span><strong className="text-slate-700 font-semibold">{msg.name}</strong> đã cập nhật ảnh đại diện nhóm</span>
+                                            <i className={`fa-solid ${isRemove ? 'fa-trash-can' : 'fa-camera'} text-slate-400 text-[11px]`} aria-hidden="true" />
+                                            <span><strong className="text-slate-700 font-semibold">{msg.name}</strong> {isRemove ? 'đã xóa ảnh nhóm' : 'đã cập nhật ảnh đại diện nhóm'}</span>
                                             <span className="text-[10px] text-slate-400 ml-1">
                                                 {formatMessageTime(msg.createAt)}
                                             </span>
@@ -957,7 +960,7 @@ export default function ChatArea({
                                                         <button type="button" onClick={() => dispatch(discardFailedMessage(msg.id))} className="bg-transparent border-0 p-0 font-semibold text-slate-500 underline underline-offset-2 cursor-pointer hover:text-slate-700">Xoá</button>
                                                     </span>
                                                 ) : isWaitingToSend ? (
-                                                    <><i className="fa-regular fa-clock mr-1" aria-hidden="true" />Đang gửi…</>
+                                                    <><i className="fa-regular fa-clock mr-1" aria-hidden="true" />{typeof uploadProgress === 'number' ? `Đang tải lên ${uploadProgress}%` : 'Đang gửi…'}</>
                                                 ) : (
                                                     <>
                                                         {formatMessageTime(msg.createAt)}

@@ -5,7 +5,7 @@ import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatM
 import { loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { createMessagePayload, extractMessageContent, formatPreviewMessage, parseSystemMessage } from '@/utils/messageUtil'
-import { uploadMultipleFiles, uploadMultipleImages, uploadMultipleVideos, type UploadedFileInfo } from '@/services/upload/uploadService'
+import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 import toast from 'react-hot-toast'
 function getNowFormatted(): string {
@@ -486,14 +486,55 @@ const buildLocalPreviewPayload = (attachments: PendingAttachments) =>
 const containsLocalPreview = (mes: string) =>
     extractMessageContent(mes).attachments.some((attachment) => attachment.url.startsWith('blob:'))
 
-const uploadPendingAttachments = async (attachments: PendingAttachments) => {
+const uploadPendingAttachments = async (attachments: PendingAttachments, tempId?: number, dispatch?: ThunkDispatch<ChatThunkConfig['state'], unknown, UnknownAction>,) => {
     await waitUntilOnline()
+    const allFiles = [...attachments.images, ...attachments.videos, ...attachments.files]
+    const totalBytes = allFiles.reduce((sum, f) => sum + (f.size || 0), 0)
+    const loadedMap = new Map<number, number>()
+    const updateProgress = (fileIdx: number, loaded: number) => {
+        if (!tempId || !dispatch || totalBytes <= 0) return
+        loadedMap.set(fileIdx, loaded)
+        let currentTotal = 0
+        loadedMap.forEach((bytes) => {
+            currentTotal += bytes
+        })
+        const pct = Math.min(99, Math.round((currentTotal / totalBytes) * 100))
+        dispatch(chatSlice.actions.setUploadProgress({ tempId, progress: pct }))
+    }
+    if (tempId && dispatch && totalBytes > 0) {
+        dispatch(chatSlice.actions.setUploadProgress({ tempId, progress: 0 }))
+    }
+    try {
+        let globalIndex = 0
+        const imagePromises = attachments.images.map((file) => {
+            const idx = globalIndex++
+            return uploadImageToCloudinary(file, {
+                onProgress: (loaded) => updateProgress(idx, loaded),
+            })
+        })
+        const videoPromises = attachments.videos.map((file) => {
+            const idx = globalIndex++
+            return uploadVideoToCloudinary(file, (loaded) => updateProgress(idx, loaded))
+        })
+        const filePromises = attachments.files.map((file) => {
+            const idx = globalIndex++
+            return uploadRawFileToCloudinary(file, (loaded) => updateProgress(idx, loaded))
+        })
     const [imageUrls, videoUrls, uploadedFiles] = await Promise.all([
-        uploadMultipleImages(attachments.images),
-        uploadMultipleVideos(attachments.videos),
-        uploadMultipleFiles(attachments.files),
+            Promise.all(imagePromises),
+            Promise.all(videoPromises),
+            Promise.all(filePromises),
     ])
+        if (tempId && dispatch) {
+            dispatch(chatSlice.actions.clearUploadProgress(tempId))
+        }
     return buildAttachmentPayload(attachments.text, imageUrls, videoUrls, uploadedFiles)
+    } catch (err) {
+        if (tempId && dispatch) {
+            dispatch(chatSlice.actions.clearUploadProgress(tempId))
+        }
+        throw err
+    }
 }
 
 const releasePendingAttachments = (tempId: number) => {
@@ -620,13 +661,13 @@ const sendUntilServerReceives = async (
     }
 }
 
-const deliverChatMessage = (pending: ChatMessageItem, mode: DeliveryMode, getCurrentUser: () => string | null) =>
+const deliverChatMessage = (pending: ChatMessageItem, mode: DeliveryMode, getCurrentUser: () => string | null, dispatch?: ThunkDispatch<ChatThunkConfig['state'], unknown, UnknownAction>,) =>
     withOutgoingMessageLock(pending.id, async (): Promise<SentChatResult> => {
         if (mode === 'send') await persistOutgoingMessage(pending)
         await ensureStillUndelivered(pending.id, mode)
         if (mode === 'retry') await persistOutgoingMessage({ ...pending, sendFailed: undefined })
         const attachments = pendingAttachments.get(pending.id)
-        const mes = attachments ? await uploadPendingAttachments(attachments) : pending.mes
+        const mes = attachments ? await uploadPendingAttachments(attachments, pending.id, dispatch) : pending.mes
         if (containsLocalPreview(mes)) throw new Error('Tệp đính kèm không còn trong bộ nhớ')
         const payload: SendChatPayload = {
             type: pending.type === 1 ? 'room' : 'people',
@@ -703,8 +744,9 @@ const deliverOutgoingMessage = async (
     dispatch: ThunkDispatch<ChatThunkConfig['state'], unknown, UnknownAction>,
 ): Promise<SentChatResult | string> => {
     try {
-        return await deliverChatMessage(pending, mode, () => getState().user.currentUser)
+        return await deliverChatMessage(pending, mode, () => getState().user.currentUser, dispatch)
     } catch (error) {
+        dispatch(chatSlice.actions.clearUploadProgress(pending.id))
         if (error instanceof AlreadyDeliveredError) {
             forgetOutgoingMessage(pending.id)
             const isStillShownAsPending = Boolean(findOutgoingMessage(getState().chat, pending.id))
@@ -776,7 +818,10 @@ const redeliverOutgoingMessage = (mode: Exclude<DeliveryMode, 'send'>) =>
             if (!outgoingMessage) {
                 return rejectWithValue('Không tìm thấy tin nhắn cần gửi lại')
             }
-            if (mode === 'retry') dispatch(chatSlice.actions.markMessageSending(tempId))
+            if (mode === 'retry') {
+                dispatch(chatSlice.actions.markMessageSending(tempId))
+                dispatch(chatSlice.actions.setUploadProgress({ tempId, progress: 0 }))
+            }
             const outcome = await deliverOutgoingMessage(outgoingMessage, mode, getState, dispatch)
             return typeof outcome === 'string' ? rejectWithValue(outcome) : outcome
         },
@@ -789,6 +834,7 @@ export const discardFailedMessage = createAsyncThunk<void, number, ChatThunkConf
     'chat/discardFailedMessage',
     async (tempId, { dispatch }) => {
         forgetOutgoingMessage(tempId)
+        dispatch(chatSlice.actions.clearUploadProgress(tempId))
         dispatch(chatSlice.actions.removeOptimisticMessage(tempId))
         notifyOtherTabs({ kind: 'removed', id: tempId })
     },
@@ -878,6 +924,7 @@ interface ChatState {
     unread: Record<string, number>
     unreadOwner: string | null
     isChatOpen: boolean
+    uploadProgressMap: Record<number, number>
 }
 const cachedConversations = loadCachedConversations()
 const initialState: ChatState = {
@@ -898,6 +945,7 @@ const initialState: ChatState = {
     unread: {},
     unreadOwner: null,
     isChatOpen: false,
+    uploadProgressMap: {},
 }
 const isOpenConversation = (state: ChatState, name: string, type: 0 | 1) => {
     const target = state.currentChatTarget
@@ -921,6 +969,7 @@ const updateOutgoingMessage = (state: ChatState, tempId: number, update: (messag
 }
 
 const applySentMessage = (state: ChatState, { message, tempId }: SentChatResult) => {
+    delete state.uploadProgressMap[tempId]
     state.outbox = state.outbox.filter((m) => m.id !== tempId)
     const target = state.currentChatTarget
     if (target && target.type === message.type) {
@@ -995,8 +1044,15 @@ export const chatSlice = createSlice({
             state.conversations = updateConversationList(state.conversations, msg.to, msg.type, msg.mes, msg.createAt,)
         },
         removeOptimisticMessage: (state, action: PayloadAction<number>) => {
+            delete state.uploadProgressMap[action.payload]
             state.messages = state.messages.filter((m) => m.id !== action.payload)
             state.outbox = state.outbox.filter((m) => m.id !== action.payload)
+        },
+        setUploadProgress: (state, action: PayloadAction<{ tempId: number; progress: number }>) => {
+            state.uploadProgressMap[action.payload.tempId] = action.payload.progress
+        },
+        clearUploadProgress: (state, action: PayloadAction<number>) => {
+            delete state.uploadProgressMap[action.payload]
         },
         markMessageSendFailed: (state, action: PayloadAction<number>) => {
             updateOutgoingMessage(state, action.payload, (message) => {
@@ -1043,8 +1099,12 @@ export const chatSlice = createSlice({
             if (incoming.type === 1) {
                 targetConversationName = incoming.to.trim()
                 const sys = parseSystemMessage(incoming.mes)
-                if (sys.isSystem && sys.action === 'update_group_avatar' && sys.avatarUrl) {
+                if (sys.isSystem && sys.action === 'update_group_avatar') {
+                    if (sys.avatarUrl) {
                     state.groupAvatars[targetConversationName] = sys.avatarUrl
+                    } else {
+                        delete state.groupAvatars[targetConversationName]
+                    }
                     saveCachedGroupAvatars(state.groupAvatars)
                 }
             } else {
@@ -1096,12 +1156,20 @@ export const chatSlice = createSlice({
             } | undefined>,) => {
             const { tempId, deliveredId, to, mes, errorMsg } = action.payload || {}
             state.sendingStatus = 'failed'
+            if (tempId) {
+                delete state.uploadProgressMap[tempId]
+                state.outbox = state.outbox.filter((m) => m.id !== tempId)
+            }
             if (errorMsg) {
                 state.sendingError = errorMsg
                 if (errorMsg.toLowerCase().includes('not in this room') || errorMsg.toLowerCase().includes('not in room')) {
                     state.messagesError = 'You are not in this room'
                 }
             }
+            const currentTargetName = state.currentChatTarget?.name?.trim().toLowerCase()
+            const failedToName = to?.trim().toLowerCase()
+            const isSameConversation = Boolean(currentTargetName && failedToName && currentTargetName === failedToName)
+            if (isSameConversation) {
             let indexToRemove = -1
             if (deliveredId) {
                 indexToRemove = state.messages.findIndex((m) => m.id === deliveredId)
@@ -1109,21 +1177,10 @@ export const chatSlice = createSlice({
             if (indexToRemove === -1 && tempId) {
                 indexToRemove = state.messages.findIndex((m) => m.id === tempId)
             }
-            if (indexToRemove === -1 && to && mes) {
+            if (indexToRemove === -1 && mes) {
                 for (let i = state.messages.length - 1; i >= 0; i--) {
                     const m = state.messages[i]
-                    if (m.to.trim().toLowerCase() === to.trim().toLowerCase() && m.mes === mes) {
-                        indexToRemove = i
-                        break
-                    }
-                }
-            }
-            if (indexToRemove === -1) {
-                const session = loadSession()
-                const currentUser = session?.user?.trim().toLowerCase()
-                for (let i = state.messages.length - 1; i >= 0; i--) {
-                    const m = state.messages[i]
-                    if (!currentUser || m.name.trim().toLowerCase() === currentUser) {
+                    if (m.mes === mes) {
                         indexToRemove = i
                         break
                     }
@@ -1144,8 +1201,7 @@ export const chatSlice = createSlice({
                         saveCachedConversations(state.conversations)
                     }
                 }
-            } else if (tempId) {
-                state.outbox = state.outbox.filter((m) => m.id !== tempId)
+            }
             }
         },
     },
@@ -1194,8 +1250,12 @@ export const chatSlice = createSlice({
                 incoming.forEach((item) => {
                     if (item.type === 1 && item.lastMessage) {
                         const sys = parseSystemMessage(item.lastMessage)
-                        if (sys.isSystem && sys.action === 'update_group_avatar' && sys.avatarUrl) {
+                        if (sys.isSystem && sys.action === 'update_group_avatar') {
+                            if (sys.avatarUrl) {
                             state.groupAvatars[item.name] = sys.avatarUrl
+                            } else {
+                                delete state.groupAvatars[item.name]
+                            }
                         }
                     }
                 })
@@ -1242,8 +1302,12 @@ export const chatSlice = createSlice({
                     const msg = state.messages[i]
                     if (msg.type === 1 && msg.to.trim().toLowerCase() === roomName.trim().toLowerCase()) {
                         const sys = parseSystemMessage(msg.mes)
-                        if (sys.isSystem && sys.action === 'update_group_avatar' && sys.avatarUrl) {
+                        if (sys.isSystem && sys.action === 'update_group_avatar') {
+                            if (sys.avatarUrl) {
                             state.groupAvatars[roomName] = sys.avatarUrl
+                            } else {
+                                delete state.groupAvatars[roomName]
+                            }
                             saveCachedGroupAvatars(state.groupAvatars)
                             break
                         }
@@ -1457,5 +1521,5 @@ export const initChatWebSocketListener = (
 }
 export const selectTotalUnread = (state: { chat: ChatState }) =>
     Object.values(state.chat.unread).reduce((total, count) => total + count, 0)
-export const {setCurrentChatTarget, setChatOpen, clearMessages, addOptimisticMessage, removeOptimisticMessage, removeFailedSentMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar,} = chatSlice.actions
+export const {setCurrentChatTarget, setChatOpen, clearMessages, addOptimisticMessage, removeOptimisticMessage, removeFailedSentMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar, setUploadProgress, clearUploadProgress,} = chatSlice.actions
 export default chatSlice.reducer

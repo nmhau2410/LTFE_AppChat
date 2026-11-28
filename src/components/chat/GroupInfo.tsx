@@ -167,6 +167,15 @@ export default function GroupInfo({
     const handleRemoveAvatar = () => {
         dispatch(removeGroupAvatar(groupName))
         toast.success('Đã xóa ảnh đại diện nhóm')
+        try {
+            const senderName = currentUser?.trim() || 'Người dùng'
+            const payload = JSON.stringify({
+                text: `${senderName} đã xóa ảnh nhóm`,
+                avatarUrl: '',
+                systemAction: 'update_group_avatar',
+            })
+            dispatch(sendChat(payload))
+        } catch {}
     }
     const groupInitial = groupName.trim().charAt(0).toUpperCase() || 'P'
     return (

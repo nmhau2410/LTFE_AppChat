@@ -1,7 +1,11 @@
 import {NavLink} from 'react-router-dom'
 import useLogout from '@/hooks/useLogout'
+import { useAppSelector } from '@/store/hooks'
+import { selectTotalUnread } from '@/store/slices/chatSlice'
+import { formatUnreadCount } from '@/utils/messageUtil'
 export default function MainSidebar() {
     const { logout, isLoggingOut } = useLogout()
+    const totalUnread = useAppSelector(selectTotalUnread)
 
     return (
         <aside className="w-16 h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col items-center [padding:1rem_0] select-none shrink-0 justify-between [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Sidebar">
@@ -12,11 +16,16 @@ export default function MainSidebar() {
                 <div className="flex flex-col items-center gap-3 w-full [padding:0_0.5rem]">
                     <NavLink
                         to="/chat"
-                        className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 ${isActive ? 'active' : ''}`}
+                        className={({isActive}) => `relative w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 ${isActive ? 'active' : ''}`}
                         title="Đoạn chat"
-                        aria-label="Đoạn chat"
+                        aria-label={totalUnread > 0 ? `Đoạn chat, ${totalUnread} tin nhắn chưa đọc` : 'Đoạn chat'}
                     >
                         <i className="fa-regular fa-message text-xl"/>
+                        {totalUnread > 0 && (
+                            <span className="absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-red-500 text-white [font-size:0.625rem] font-bold leading-none flex items-center justify-center ring-2 ring-white" aria-hidden="true">
+                                {formatUnreadCount(totalUnread)}
+                            </span>
+                        )}
                     </NavLink>
                     <NavLink
                         to="/contacts"

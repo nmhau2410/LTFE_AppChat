@@ -1,13 +1,13 @@
 import { useState, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { setCurrentChatTarget, refreshConversationList } from '@/store/slices/chatSlice'
+import { setCurrentChatTarget, refreshConversationList, getConversationKey } from '@/store/slices/chatSlice'
 import { getConversationPinKey } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
-import { extractMessageContent, parseSystemMessage } from '@/utils/messageUtil'
+import { extractMessageContent, formatUnreadCount, parseSystemMessage } from '@/utils/messageUtil'
 export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -91,6 +91,7 @@ export default function ChatSidebar({
 }: ChatSidebarProps) {
     const dispatch = useAppDispatch()
     const conversations = useAppSelector((state) => state.chat.conversations)
+    const unreadCounts = useAppSelector((state) => state.chat.unread)
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const status = useAppSelector((state) => state.chat.status)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
@@ -214,6 +215,7 @@ export default function ChatSidebar({
                             filteredConversations.map((item) => {
                                 const isActive = Boolean(selectedTarget && selectedTarget === item.name)
                                 const displayName = item.name?.trim() || '(Phòng chưa đặt tên)'
+                                const unreadCount = unreadCounts[getConversationKey(item)] ?? 0
                                 const palette = getAvatarPalette(displayName)
                                 const initial = getInitial(displayName)
                                 const isOnline = item.type === 0 ? Boolean(userOnlineMap[item.name.trim()]) : false
@@ -274,6 +276,11 @@ export default function ChatSidebar({
                                                     <span className="text-sm font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
                                                         {displayName}
                                                     </span>
+                                                    {unreadCount > 0 && (
+                                                        <span className="min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-red-500 text-white [font-size:0.625rem] font-bold leading-none flex items-center justify-center shrink-0" aria-label={`${unreadCount} tin nhắn chưa đọc`}>
+                                                            {formatUnreadCount(unreadCount)}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0 flex items-center gap-1.5">
                                                     {isConversationPinned(item) && (

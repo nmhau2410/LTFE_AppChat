@@ -3,7 +3,7 @@ import ws, { WsConnectionError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
-import { login, logoutUser } from './userSlice'
+import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { createMessagePayload, extractMessageContent, parseSystemMessage } from '@/utils/messageUtil'
 import { uploadMultipleFiles, uploadMultipleImages, uploadMultipleVideos, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
@@ -96,6 +96,32 @@ export function clearCachedConversations(): void {
         localStorage.removeItem(CACHED_CONVERSATIONS_KEY)
     } catch {}
 }
+const getUnreadStorageKey = (owner: string) => `yumechat_unread_${owner}`
+
+function loadUnreadCounts(owner: string): Record<string, number> {
+    try {
+        const raw = localStorage.getItem(getUnreadStorageKey(owner))
+        if (!raw) return {}
+        const parsed: unknown = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        return Object.fromEntries(
+            Object.entries(parsed).filter(([, count]) => Number.isInteger(count) && count > 0),
+        ) as Record<string, number>
+    } catch (error) {
+        console.error('Không thể đọc số tin chưa đọc:', error)
+        return {}
+    }
+}
+
+function saveUnreadCounts(owner: string | null, unread: Record<string, number>): void {
+    if (!owner) return
+    try {
+        localStorage.setItem(getUnreadStorageKey(owner), JSON.stringify(unread))
+    } catch (error) {
+        console.error('Không thể lưu số tin chưa đọc:', error)
+    }
+}
+
 export function updateConversationList(conversations: ConversationItem[], targetName: string, targetType: 0 | 1, lastMessage: string, actionTime: string,): ConversationItem[] {
     const trimmedTarget = targetName.trim()
     if (!trimmedTarget) return conversations
@@ -267,7 +293,7 @@ export const getPeopleChatMes = createAsyncThunk<
         )
     }
 })
-const getConversationKey = (conversation: Pick<ConversationItem, 'name' | 'type'>) =>
+export const getConversationKey = (conversation: Pick<ConversationItem, 'name' | 'type'>) =>
     `${conversation.type}-${conversation.name.trim().toLowerCase()}`
 
 const fetchLatestConversationMessage = async (conversation: ConversationItem) => {
@@ -849,6 +875,9 @@ interface ChatState {
     sendingStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
     sendingError: string | null
     groupAvatars: Record<string, string>
+    unread: Record<string, number>
+    unreadOwner: string | null
+    isChatOpen: boolean
 }
 const cachedConversations = loadCachedConversations()
 const initialState: ChatState = {
@@ -866,6 +895,9 @@ const initialState: ChatState = {
     sendingStatus: 'idle',
     sendingError: null,
     groupAvatars: loadCachedGroupAvatars(),
+    unread: {},
+    unreadOwner: null,
+    isChatOpen: false,
 }
 const isOpenConversation = (state: ChatState, name: string, type: 0 | 1) => {
     const target = state.currentChatTarget
@@ -915,6 +947,10 @@ export const chatSlice = createSlice({
     reducers: {
         setCurrentChatTarget: (state, action: PayloadAction<ChatTarget | null>) => {
             state.currentChatTarget = action.payload
+            if (action.payload) {
+                delete state.unread[getConversationKey(action.payload)]
+                saveUnreadCounts(state.unreadOwner, state.unread)
+            }
             state.messages = getVisibleOutbox(state)
             state.roomUsers = []
             state.messagesStatus = 'idle'
@@ -989,6 +1025,13 @@ export const chatSlice = createSlice({
             state.outbox = action.payload
             state.messages = sortChatMessages([...state.messages.filter((m) => !isPendingMessage(m)), ...getVisibleOutbox(state)])
         },
+        setChatOpen: (state, action: PayloadAction<boolean>) => {
+            state.isChatOpen = action.payload
+            if (action.payload && state.currentChatTarget) {
+                delete state.unread[getConversationKey(state.currentChatTarget)]
+                saveUnreadCounts(state.unreadOwner, state.unread)
+            }
+        },
         receiveChatMessage: (state, action: PayloadAction<ChatMessageItem | {
             message: ChatMessageItem;
             currentUser?: string | null
@@ -1010,7 +1053,13 @@ export const chatSlice = createSlice({
             state.conversations = updateConversationList(state.conversations, targetConversationName, incoming.type, incoming.mes, incoming.createAt,)
             saveCachedConversations(state.conversations)
             const target = state.currentChatTarget
-            if (!target || target.type !== incoming.type || target.name.trim().toLowerCase() !== targetConversationName.toLowerCase()) {
+            const isTargetConversation = target !== null && target.type === incoming.type && target.name.trim().toLowerCase() === targetConversationName.toLowerCase()
+            if (!isSelf && !parseSystemMessage(incoming.mes).isSystem && !(state.isChatOpen && isTargetConversation)) {
+                const unreadKey = getConversationKey({ name: targetConversationName, type: incoming.type })
+                state.unread[unreadKey] = (state.unread[unreadKey] ?? 0) + 1
+                saveUnreadCounts(state.unreadOwner, state.unread)
+            }
+            if (!isTargetConversation) {
                 return
             }
             const existingOptIndex = state.messages.findIndex((m) => (m.id > 0 && incoming.id > 0 && m.id === incoming.id) || (m.id < 0 && m.name.trim().toLowerCase() === incoming.name.trim().toLowerCase() && m.mes === incoming.mes),)
@@ -1102,12 +1151,24 @@ export const chatSlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
-            .addCase(login.fulfilled, (state) => {
+            .addCase(login.fulfilled, (state, action) => {
+                state.unreadOwner = action.payload.user
+                state.unread = loadUnreadCounts(action.payload.user)
                 state.outbox = []
                 state.messages = []
                 recentSentChats = []
             })
+            .addCase(restoreSession.fulfilled, (state, action) => {
+                state.unreadOwner = action.payload.user
+                state.unread = loadUnreadCounts(action.payload.user)
+            })
+            .addCase(sessionExpired, (state) => {
+                state.unread = {}
+                state.unreadOwner = null
+            })
             .addCase(logoutUser.pending, (state) => {
+                state.unread = {}
+                state.unreadOwner = null
                 state.outbox = []
                 state.messages = state.messages.filter((m) => !isPendingMessage(m))
                 recentSentChats = []
@@ -1362,5 +1423,7 @@ export const initChatWebSocketListener = (dispatch: (action: unknown) => void) =
         dispatch(receiveChatMessage({ message: messageItem, currentUser }))
     })
 }
-export const {setCurrentChatTarget, clearMessages, addOptimisticMessage, removeOptimisticMessage, removeFailedSentMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar,} = chatSlice.actions
+export const selectTotalUnread = (state: { chat: ChatState }) =>
+    Object.values(state.chat.unread).reduce((total, count) => total + count, 0)
+export const {setCurrentChatTarget, setChatOpen, clearMessages, addOptimisticMessage, removeOptimisticMessage, removeFailedSentMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar,} = chatSlice.actions
 export default chatSlice.reducer

@@ -315,6 +315,23 @@ export default function ChatArea({
     const handleMessageMediaLoaded = () => {
         if (isNearBottomRef.current) scrollToLatestMessage('auto')
     }
+    const [searchKey, setSearchKey] = useState<string | null>(null)
+    const [searchQuery, setSearchQuery] = useState('')
+    const isSearchOpen = searchKey === conversationKey
+    const openSearch = () => {
+        setSearchKey(conversationKey)
+        setSearchQuery('')
+    }
+    const closeSearch = () => {
+        setSearchKey(null)
+        setSearchQuery('')
+    }
+    const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Escape') {
+            e.preventDefault()
+            closeSearch()
+        }
+    }
     const handleLoadMore = async () => {
         const trimmed = activeName?.trim()
         if (loadingMore || !hasMoreMessages || !trimmed) return
@@ -497,7 +514,7 @@ export default function ChatArea({
                     </button>
                     <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Gọi video" aria-label="Gọi video">                        <i className="fa-solid fa-video" aria-hidden="true" />
                     </button>
-                    <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Tìm kiếm" aria-label="Tìm kiếm">                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+                    <button type="button" onClick={() => (isSearchOpen ? closeSearch() : openSearch())} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 ${isSearchOpen ? 'bg-blue-50 text-blue-600' : ''}`} title="Tìm kiếm" aria-label="Tìm kiếm">                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
                     </button>
                     <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Thông tin" aria-label="Thông tin">                        <i className="fa-solid fa-circle-info" aria-hidden="true" />
                     </button>
@@ -508,6 +525,26 @@ export default function ChatArea({
                     </button>
                 </div>
             </header>
+            {isSearchOpen && (
+                <div className="flex items-center gap-2 [padding:0.5rem_1.25rem] bg-white [border-bottom:1px_solid_var(--palette-e2e8f0)] shrink-0 [z-index:6]">
+                    <div className="flex-1 flex items-center gap-2 bg-slate-100 rounded-full px-3 py-1.5 min-w-0">
+                        <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs" aria-hidden="true" />
+                        <input type="text" value={searchQuery} autoFocus onChange={(e) => setSearchQuery(e.target.value)} onKeyDown={handleSearchKeyDown} placeholder="Tìm tin nhắn trong cuộc trò chuyện..." className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm text-slate-800 placeholder:text-slate-400" aria-label="Tìm tin nhắn" />
+                    </div>
+                    {searchQuery.trim() && (
+                        <span className="text-xs text-slate-500 whitespace-nowrap">0/0</span>
+                    )}
+                    <button type="button" disabled className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-default" title="Kết quả cũ hơn" aria-label="Kết quả cũ hơn">
+                        <i className="fa-solid fa-chevron-up text-xs" aria-hidden="true" />
+                    </button>
+                    <button type="button" disabled className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-default" title="Kết quả mới hơn" aria-label="Kết quả mới hơn">
+                        <i className="fa-solid fa-chevron-down text-xs" aria-hidden="true" />
+                    </button>
+                    <button type="button" onClick={closeSearch} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer hover:bg-slate-100" title="Đóng tìm kiếm" aria-label="Đóng tìm kiếm">
+                        <i className="fa-solid fa-xmark" aria-hidden="true" />
+                    </button>
+                </div>
+            )}
             {isGroupChat && (
                 <div className="flex items-center justify-between [padding:0.5rem_1.25rem] bg-white [border-bottom:1px_solid_var(--palette-f1f5f9)] [font-size:0.8125rem] shrink-0 [z-index:5]">
                     <div className="flex items-center gap-2 text-slate-700 min-w-0 overflow-hidden">
@@ -940,7 +977,7 @@ export default function ChatArea({
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem] relative">
                             <div className="flex-1 relative flex items-center min-w-0">
                                 <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Nội dung tin nhắn" spellCheck={false}
-                                    onInput={updateDraft} onKeyDown={handleKeyDown} onKeyUp={refreshToolbar} onPaste={handlePaste} onDrop={(e) => e.preventDefault()}
+                                    onInput={updateDraft} onFocus={closeSearch} onKeyDown={handleKeyDown} onKeyUp={refreshToolbar} onPaste={handlePaste} onDrop={(e) => e.preventDefault()}
                                     data-empty={!inputValue} data-placeholder={previewUrls.length > 0 || selectedDocFiles.length > 0 ? "Thêm chú thích..." : "Nhập tin nhắn..."}
                                     className="w-full min-w-0 min-h-[2.5rem] max-h-32 overflow-y-auto select-text whitespace-pre-wrap break-words bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] data-[empty=true]:before:content-[attr(data-placeholder)] before:text-slate-400 before:pointer-events-none before:float-left before:w-0 before:whitespace-nowrap [&_h3]:text-lg [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:font-mono [&_code]:bg-slate-200 [&_code]:rounded [&_code]:px-1 [&_pre]:font-mono [&_pre]:bg-slate-200 [&_pre]:rounded [&_pre]:p-2 [&_a]:text-blue-600 [&_a]:underline"
                                 />

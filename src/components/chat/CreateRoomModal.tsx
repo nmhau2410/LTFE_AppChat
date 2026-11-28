@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { useAppDispatch } from '@/store/hooks'
-import { createRoom, joinRoom, setGroupAvatar, sendChat } from '@/store/slices/chatSlice'
+import { createRoom, setGroupAvatar, sendChat } from '@/store/slices/chatSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 import { loadSession } from '@/utils/session'
 import toast from 'react-hot-toast'
@@ -51,7 +51,6 @@ export default function CreateRoomModal({
         setIsLoading(true)
         try {
             await dispatch(createRoom(trimmedName)).unwrap()
-            await dispatch(joinRoom(trimmedName)).unwrap().catch(() => {})
             if (avatarFile) {
                 try {
                     const url = await uploadImageToCloudinary(avatarFile, { maxWidth: 800, maxHeight: 800, quality: 0.85 })

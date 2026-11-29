@@ -1,15 +1,17 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import MainSidebar from '@/components/layout/MainSidebar'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { refreshConversationList, setCurrentChatTarget } from '@/store/slices/chatSlice'
+import { checkUserExist } from '@/store/slices/userSlice'
+import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
+import { isValidUsername } from '@/utils/validators'
 
 interface MockContact {
     name: string
     online: boolean
 }
-const SAMPLE_CONTACTS: MockContact[] = [
-    { name: 'an', online: true },
-    { name: 'binh', online: false },
-    { name: 'chi', online: true },
-]
 const AVATAR_PALETTES = [
     { bg: '#dbe4ff', color: '#1d4ed8' },
     { bg: '#dbeafe', color: '#2563eb' },
@@ -27,19 +29,50 @@ function getAvatarPalette(name: string) {
 }
 type ContactTab = 'all' | 'online' | 'offline'
 export default function Contacts() {
+    const dispatch = useAppDispatch()
+    const navigate = useNavigate()
+    const conversations = useAppSelector((state) => state.chat.conversations)
+    const chatStatus = useAppSelector((state) => state.chat.status)
+    const currentUser = useAppSelector((state) => state.user.currentUser)
+    const authStatus = useAppSelector((state) => state.user.authStatus)
+    const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const [activeTab, setActiveTab] = useState<ContactTab>('all')
     const [filterQuery, setFilterQuery] = useState('')
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
     const [usernameQuery, setUsernameQuery] = useState('')
+    const [isCheckingUser, setIsCheckingUser] = useState(false)
+    useEffect(() => {
+        if (authStatus === 'authenticated') {
+            void dispatch(refreshConversationList())
+        }
+    }, [authStatus, dispatch])
+    const directNames = useMemo(() => {
+        const selfLower = currentUser?.trim().toLowerCase() ?? ''
+        const unique = new Set<string>()
+        for (const conv of conversations) {
+            if (conv.type !== 0) continue
+            const name = conv.name.trim()
+            if (!name) continue
+            if (selfLower && name.toLowerCase() === selfLower) continue
+            unique.add(name)
+        }
+        return Array.from(unique)
+    }, [conversations, currentUser])
+    useOnlineStatusPolling(directNames)
+    const contacts: MockContact[] = useMemo(() => directNames.map((name) => ({
+                name,
+                online: Boolean(userOnlineMap[name]),
+            })),
+        [directNames, userOnlineMap],)
     const filteredContacts = useMemo(() => {
         const q = filterQuery.trim().toLowerCase()
-        return SAMPLE_CONTACTS.filter((c) => {
+        return contacts.filter((c) => {
             if (q && !c.name.toLowerCase().includes(q)) return false
             if (activeTab === 'online') return c.online
             if (activeTab === 'offline') return !c.online
             return true
         }).sort((a, b) => sortOrder === 'asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),)
-    }, [filterQuery, activeTab, sortOrder])
+    }, [contacts, filterQuery, activeTab, sortOrder])
     const groupedContacts = useMemo(() => {
         const groups: Record<string, MockContact[]> = {}
         for (const contact of filteredContacts) {
@@ -49,21 +82,62 @@ export default function Contacts() {
         }
         return Object.entries(groups).sort(([a], [b]) => sortOrder === 'asc' ? a.localeCompare(b) : b.localeCompare(a),)
     }, [filteredContacts, sortOrder])
-    const handleFindUser = (e: React.FormEvent) => {
+    const handleOpenChat = (name: string) => {
+        dispatch(setCurrentChatTarget({ name, type: 0 }))
+        navigate('/chat')
+    }
+    const handleAddFriend = () => {
+        navigate(`/coming-soon?feature=${encodeURIComponent('Kết bạn')}`)
+    }
+    const handleFindUser = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (isCheckingUser) return
+        const trimmed = usernameQuery.trim()
+        if (!trimmed) {
+            toast.error('Vui lòng nhập tên đăng nhập')
+            return
+        }
+        if (!isValidUsername(trimmed)) {
+            toast.error('Tên đăng nhập chỉ được chứa chữ cái, số và dấu gạch dưới')
+            return
+        }
+        if (currentUser && trimmed.toLowerCase() === currentUser.trim().toLowerCase()) {
+            toast.error('Không thể thêm chính mình')
+            return
+        }
+        setIsCheckingUser(true)
+        try {
+            const exists = await dispatch(checkUserExist(trimmed)).unwrap()
+            if (exists) {
+                handleOpenChat(trimmed)
+            } else {
+                toast.error('Tài khoản không tồn tại')
+            }
+        } catch (err) {
+            toast.error(typeof err === 'string' && err ? err : 'Không thể kiểm tra tài khoản, vui lòng thử lại')
+        } finally {
+            setIsCheckingUser(false)
+        }
     }
     const tabTitle = activeTab === 'online' ? 'Hoạt động' : activeTab === 'offline' ? 'Không hoạt động' : 'Danh sách bạn bè'
     return (
         <div className="flex h-screen w-full overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
             <MainSidebar />
+
             <aside className="w-72 lg:w-80 shrink-0 bg-white border-r border-slate-200 flex flex-col dark:bg-slate-900 dark:border-slate-800">
                 <div className="p-3.5 border-b border-slate-100 dark:border-slate-800">
-                    <form onSubmit={handleFindUser} className="flex items-center gap-2">
+                    <form onSubmit={(e) => void handleFindUser(e)} className="flex items-center gap-2">
                         <div className="flex-1 flex items-center gap-2 bg-slate-100 rounded-lg px-2.5 h-9 focus-within:bg-white focus-within:ring-1 focus-within:ring-blue-500 dark:bg-slate-800 dark:focus-within:bg-slate-900">
                             <i className="fa-solid fa-user-plus text-slate-400 text-xs" aria-hidden="true" />
-                            <input id="add-username" type="text" value={usernameQuery} onChange={(e) => setUsernameQuery(e.target.value)} placeholder="Nhập tên đăng nhập..." aria-label="Tìm người để nhắn tin" className="flex-1 min-w-0 bg-transparent border-0 outline-none text-xs text-slate-800 placeholder:text-slate-400 dark:text-slate-100"/>
+                            <input id="add-username" type="text" value={usernameQuery} onChange={(e) => setUsernameQuery(e.target.value)} placeholder="Nhập tên đăng nhập..." aria-label="Tìm người để nhắn tin" disabled={isCheckingUser} className="flex-1 min-w-0 bg-transparent border-0 outline-none text-xs text-slate-800 placeholder:text-slate-400 disabled:opacity-60 dark:text-slate-100"/>
                         </div>
-                        <button type="submit" className="h-9 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold border-0 cursor-pointer transition shrink-0">Tìm</button>
+                        <button type="submit" disabled={isCheckingUser} className="h-9 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold border-0 cursor-pointer transition shrink-0 disabled:opacity-60 disabled:cursor-not-allowed flex items-center gap-1.5">
+                            {isCheckingUser ? (
+                                <>
+                                    <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                                    <span>Đang tìm</span>
+                                </>) : ('Tìm')}
+                        </button>
                     </form>
                 </div>
                 <nav className="flex-1 py-2 flex flex-col gap-0.5" aria-label="Bộ lọc danh bạ">
@@ -117,15 +191,27 @@ export default function Contacts() {
                             </select>
                         </div>
                         <div className="flex-1 overflow-y-auto">
-                            {groupedContacts.length === 0 ? (
+                            {chatStatus === 'loading' && contacts.length === 0 ? (
+                                <div className="py-16 text-center text-sm text-slate-400 flex items-center justify-center gap-2">
+                                    <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
+                                    <span>Đang tải danh bạ</span>
+                                </div>
+                            ) : chatStatus === 'failed' && contacts.length === 0 ? (
+                                <div className="py-16 text-center text-sm text-slate-500 flex flex-col items-center gap-2.5">
+                                    <span>Không thể tải danh sách liên hệ</span>
+                                    <button type="button" onClick={() => void dispatch(refreshConversationList())} className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold border-0 cursor-pointer transition">
+                                        Thử lại
+                                    </button>
+                                </div>
+                            ) : groupedContacts.length === 0 ? (
                                 <div className="py-16 text-center text-sm text-slate-400">
-                                    Không có liên hệ nào phù hợp
+                                    {contacts.length === 0 ? 'Chưa có liên hệ nào' : 'Không có liên hệ nào phù hợp'}
                                 </div>) : (
                                 <div className="pb-3">
-                                    {groupedContacts.map(([letter, contacts]) => (
+                                    {groupedContacts.map(([letter, list]) => (
                                         <div key={letter}>
                                             <div className="px-5 pt-4 pb-1.5 text-xs font-bold text-slate-400 uppercase">{letter}</div>
-                                            {contacts.map((contact) => {
+                                            {list.map((contact) => {
                                                 const palette = getAvatarPalette(contact.name)
                                                 const initial = contact.name.trim().charAt(0).toUpperCase() || '?'
                                                 return (
@@ -147,8 +233,8 @@ export default function Contacts() {
                                                             </div>
                                                         </div>
                                                         <div className="flex items-center gap-2 shrink-0">
-                                                            <button type="button" className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-semibold border-0 cursor-pointer transition dark:bg-blue-950/40 dark:text-blue-400">Nhắn tin</button>
-                                                            <button type="button" className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border-0 cursor-pointer transition dark:bg-slate-800 dark:text-slate-200">Kết bạn</button>
+                                                            <button type="button" onClick={() => handleOpenChat(contact.name)} className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-semibold border-0 cursor-pointer transition dark:bg-blue-950/40 dark:text-blue-400">Nhắn tin</button>
+                                                            <button type="button" onClick={handleAddFriend} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border-0 cursor-pointer transition dark:bg-slate-800 dark:text-slate-200">Kết bạn</button>
                                                         </div>
                                                     </div>
                                                 )

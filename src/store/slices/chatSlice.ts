@@ -926,7 +926,7 @@ interface ChatState {
 const cachedConversations = loadCachedConversations()
 const initialState: ChatState = {
     conversations: cachedConversations,
-    currentChatTarget: cachedConversations.length > 0 ? { name: cachedConversations[0].name, type: cachedConversations[0].type } : null,
+    currentChatTarget: null,
     status: cachedConversations.length > 0 ? 'succeeded' : 'idle',
     error: null,
     messages: [],
@@ -1258,15 +1258,6 @@ export const chatSlice = createSlice({
                     }
                 })
                 saveCachedGroupAvatars(state.groupAvatars)
-                if (!state.currentChatTarget && sortedList.length > 0) {
-                    const firstValid = sortedList.find((c) => c.name && c.name.trim().length > 0) ?? sortedList[0]
-                    if (firstValid && firstValid.name?.trim()) {
-                        state.currentChatTarget = {
-                            name: firstValid.name,
-                            type: firstValid.type,
-                        }
-                    }
-                }
             })
             .addCase(getUserList.rejected, (state, action) => {
                 state.status = 'failed'

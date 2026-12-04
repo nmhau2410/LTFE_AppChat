@@ -12,7 +12,7 @@ export default function HomeFooter() {
         { label: 'Trạng thái hệ thống', path: '#' },
         { label: 'Hỗ trợ', path: '#' },]
     const policyLinks = [
-        { label: 'Điều khoản sử dụng', path: '#' },
+        { label: 'Điều khoản sử dụng', path: '/terms' },
         { label: 'Quyền riêng tư', path: '#' },
         { label: 'Bảo mật dữ liệu', path: '#' },]
     return (
@@ -77,7 +77,9 @@ export default function HomeFooter() {
                         <ul className="mt-4 space-y-2.5 text-xs text-slate-500 sm:text-sm">
                             {policyLinks.map((item) => (
                                 <li key={item.label}>
+                                    {item.path.startsWith('/') ? (<Link to={item.path} className="transition hover:text-blue-600">{item.label}</Link>) : (
                                     <a href={item.path} className="transition hover:text-blue-600">{item.label}</a>
+                                    )}
                                 </li>
                             ))}
                         </ul>
@@ -86,7 +88,7 @@ export default function HomeFooter() {
                 <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-slate-100 pt-8 sm:flex-row">
                     <p className="text-xs text-slate-500">© 2025 Yume Chat. Đồng hành và kết nối.</p>
                     <div className="flex items-center gap-3 text-xs text-slate-500">
-                        <a href="#" className="transition hover:text-slate-800">Điều khoản</a>
+                        <Link to="/terms" className="transition hover:text-slate-800">Điều khoản</Link>
                         <span className="text-slate-300">•</span>
                         <a href="#" className="transition hover:text-slate-800">Riêng tư</a>
                         <span className="text-slate-300">•</span>

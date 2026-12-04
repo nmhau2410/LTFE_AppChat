@@ -345,6 +345,27 @@ export function getFilesFromMessages(messages: Array<{ mes: string } | string>, 
 }
 export const formatUnreadCount = (count: number) => (count > 99 ? '99+' : String(count))
 
+export function getMessageCopyText(mes?: string): string {
+    if (!mes || parseSystemMessage(mes).isSystem) return ''
+    const extracted = extractMessageContent(mes)
+    if (extracted.unifiedEmoji) return ''
+    const text = extracted.hasAttachments ? extracted.text : mes
+    return text
+        .replace(/\[([^\]]+)\]\s*url\(([^)]*)\)/gi, '$1')
+        .replace(/url\(([^)]*)\)/gi, '$1')
+        .replace(/\[([^\]]+)\]\(([^)]*)\)/g, '$1 ($2)')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/?(?:center|div|u|s|del|strong|em|code|a|h3|p)(?:\s+[^>]*)?>/gi, '')
+        .replace(/```\n?([\s\S]*?)\n?```/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\*([^*]+)\*/g, '$1')
+        .replace(/~~([^~]+)~~/g, '$1')
+        .replace(/^(?:#{1,6}|>)\s+/gm, '')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+}
 export function getMessageSearchText(mes?: string): string {
     if (!mes || parseSystemMessage(mes).isSystem) return ''
     const extracted = extractMessageContent(mes)

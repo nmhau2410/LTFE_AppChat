@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
@@ -322,6 +322,15 @@ export default function ChatArea({
     }
     const closeMessageMenu = () => {
         setMessageMenu(null)
+    }
+    const handleCopyMessage = async (text: string) => {
+        setMessageMenu(null)
+        try {
+            await navigator.clipboard.writeText(text)
+            toast.success('Đã sao chép')
+        } catch {
+            toast.error('Không thể sao chép nội dung')
+        }
     }
     useEffect(() => {
         if (openMenuMessageId === null) return
@@ -794,6 +803,7 @@ export default function ChatArea({
                             const isStickerOnly = hasStickers && !extracted.text && !hasImages && !hasVideos && !hasFiles
                             const emojiInfo = !hasImages && !hasVideos && !hasStickers && !hasFiles ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
                             const isOnlyEmoji = !hasImages && !hasVideos && !hasStickers && !hasFiles && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
+                            const copyText = getMessageCopyText(msg.mes)
                             return (
                                 <div
                                     key={msg.id}
@@ -989,10 +999,12 @@ export default function ChatArea({
                                         </button>
                                         {openMenuMessageId === msg.id && (
                                             <div role="menu" className={`absolute top-full mt-1 z-20 w-48 py-1 bg-white rounded-xl border border-slate-200 shadow-lg select-none ${isSelf ? 'right-0' : 'left-0'}`}>
-                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100">
+                                                {copyText && (
+                                                <button type="button" role="menuitem" onClick={() => void handleCopyMessage(copyText)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100">
                                                     <i className="fa-regular fa-copy w-4 text-slate-500" aria-hidden="true" />
                                                     Sao chép nội dung
                                                 </button>
+                                                )}
                                                 <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100">
                                                     <i className="fa-solid fa-reply w-4 text-slate-500" aria-hidden="true" />
                                                     Trả lời

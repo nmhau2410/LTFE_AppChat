@@ -2,16 +2,27 @@ import {NavLink} from 'react-router-dom'
 import useLogout from '@/hooks/useLogout'
 import { useAppSelector } from '@/store/hooks'
 import { selectTotalUnread } from '@/store/slices/chatSlice'
+import { DEFAULT_AVATAR } from '@/store/slices/userSlice'
 import { formatUnreadCount } from '@/utils/messageUtil'
 export default function MainSidebar() {
     const { logout, isLoggingOut } = useLogout()
     const totalUnread = useAppSelector(selectTotalUnread)
-
+    const currentUser = useAppSelector((state) => state.user.currentUser)
+    const profile = useAppSelector((state) => state.user.profile)
+    const displayName = profile?.displayName?.trim() || currentUser?.trim() || ''
+    const initial = currentUser?.trim().charAt(0).toUpperCase() || displayName.charAt(0).toUpperCase() || 'U'
+    const customAvatarUrl = profile?.avatarUrl && profile.avatarUrl !== DEFAULT_AVATAR ? profile.avatarUrl : ''
     return (
         <aside className="w-16 h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col items-center [padding:1rem_0] select-none shrink-0 justify-between [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Sidebar">
             <div className="flex flex-col items-center gap-4 w-full">
                 <div className="[padding:0.25rem_0]">
-                    <div className="w-10 h-10 rounded-full bg-blue-600 text-white text-xs font-bold [letter-spacing:0.025em] flex items-center justify-center cursor-pointer [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:opacity_0.15s] hover:[opacity:0.9]">TN</div>
+                    <NavLink to="/settings" title={displayName ? `Hồ sơ cá nhân (${displayName})` : 'Cài đặt hồ sơ'} aria-label="Đi tới cài đặt hồ sơ" className="block w-10 h-10 rounded-full overflow-hidden [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:opacity_0.15s] hover:[opacity:0.9] no-underline">
+                        {customAvatarUrl ? (<img src={customAvatarUrl} alt={displayName || 'Avatar'} className="w-full h-full object-cover"/>) : (
+                            <div className="w-full h-full bg-blue-600 text-white text-sm font-bold [letter-spacing:0.025em] flex items-center justify-center">
+                                {initial}
+                            </div>
+                        )}
+                    </NavLink>
                 </div>
                 <div className="flex flex-col items-center gap-3 w-full [padding:0_0.5rem]">
                     <NavLink

@@ -8,6 +8,7 @@ import Settings from '@/pages/Settings/settings.tsx'
 import NotFound from '@/pages/NotFound'
 import ComingSoon from '@/pages/ComingSoon'
 import Terms from '@/pages/Terms'
+import Privacy from '@/pages/Privacy'
 import JoinRoomByLink from '@/pages/JoinRoom'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import GuestRoute from '@/routes/GuestRoute'
@@ -31,6 +32,7 @@ export const router = createBrowserRouter(
         ],
         },
         { path: '/terms', element: <Terms /> },
+        { path: '/privacy', element: <Privacy /> },
         { path: '/coming-soon', element: <ComingSoon /> },
         { path: '*', element: <NotFound /> },],
     {basename: import.meta.env.DEV ? RouterBase.Dev : RouterBase.Prod,})

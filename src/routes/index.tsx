@@ -7,6 +7,7 @@ import Contacts from '@/pages/Contacts'
 import Settings from '@/pages/Settings/settings.tsx'
 import NotFound from '@/pages/NotFound'
 import ComingSoon from '@/pages/ComingSoon'
+import Terms from '@/pages/Terms'
 import JoinRoomByLink from '@/pages/JoinRoom'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import GuestRoute from '@/routes/GuestRoute'
@@ -29,6 +30,7 @@ export const router = createBrowserRouter(
         { path: '/join/:roomName', element: <JoinRoomByLink /> },
         ],
         },
+        { path: '/terms', element: <Terms /> },
         { path: '/coming-soon', element: <ComingSoon /> },
         { path: '*', element: <NotFound /> },],
     {basename: import.meta.env.DEV ? RouterBase.Dev : RouterBase.Prod,})

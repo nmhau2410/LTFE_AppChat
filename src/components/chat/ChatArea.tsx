@@ -317,13 +317,32 @@ export default function ChatArea({
     const handleMessageMediaLoaded = () => {
         if (isNearBottomRef.current) scrollToLatestMessage('auto')
     }
+    const REACTION_EMOJIS = [
+        { unified: '1f44d', label: 'Thích' },
+        { unified: '2764-fe0f', label: 'Yêu thích' },
+        { unified: '1f602', label: 'Haha' },
+        { unified: '1f62e', label: 'Wow' },
+        { unified: '1f622', label: 'Buồn' },
+        { unified: '1f621', label: 'Phẫn nộ' },
+    ]
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number } | null>(null)
+    const [reactionPicker, setReactionPicker] = useState<{ key: string; id: number } | null>(null)
     const openMenuMessageId = messageMenu?.key === conversationKey ? messageMenu.id : null
+    const openReactionMessageId = reactionPicker?.key === conversationKey ? reactionPicker.id : null
     const toggleMessageMenu = (id: number) => {
+        setReactionPicker(null)
         setMessageMenu((prev) => (prev?.key === conversationKey && prev.id === id ? null : { key: conversationKey, id }))
     }
     const closeMessageMenu = () => {
         setMessageMenu(null)
+    }
+    const toggleReactionPicker = (id: number) => {
+        setMessageMenu(null)
+        setReactionPicker((prev) => (prev?.key === conversationKey && prev.id === id ? null : { key: conversationKey, id }))
+    }
+    const handleSelectReaction = () => {
+        setReactionPicker(null)
+        toast('Tính năng đang phát triển')
     }
     const handleCopyMessage = async (text: string) => {
         setMessageMenu(null)
@@ -342,6 +361,14 @@ export default function ChatArea({
         document.addEventListener('mousedown', handleClickOutside)
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [openMenuMessageId])
+    useEffect(() => {
+        if (openReactionMessageId === null) return
+        const handleClickOutside = (e: MouseEvent) => {
+            if (!(e.target as HTMLElement).closest('[data-reaction-picker]')) setReactionPicker(null)
+        }
+        document.addEventListener('mousedown', handleClickOutside)
+        return () => document.removeEventListener('mousedown', handleClickOutside)
+    }, [openReactionMessageId])
     const [searchKey, setSearchKey] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState('')
     const [selectedSearchId, setSelectedSearchId] = useState<number | null>(null)
@@ -1015,7 +1042,22 @@ export default function ChatArea({
                                             </span>
                                         )}
                                     </div>
-                                    <div data-message-menu className="relative self-center shrink-0">
+                                    <div className={`flex items-center gap-0.5 self-center shrink-0 ${isSelf ? 'flex-row-reverse' : ''}`}>
+                                        <div data-reaction-picker className="relative">
+                                            <button type="button" onClick={() => toggleReactionPicker(msg.id)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 hover:text-slate-700 ${openReactionMessageId === msg.id ? 'opacity-100 bg-slate-100 text-slate-700' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thả cảm xúc" aria-label="Thả cảm xúc" aria-haspopup="menu" aria-expanded={openReactionMessageId === msg.id}>
+                                                <i className="fa-regular fa-face-smile" aria-hidden="true" />
+                                            </button>
+                                            {openReactionMessageId === msg.id && (
+                                                <div role="menu" className={`absolute bottom-full mb-1.5 z-20 flex items-center gap-1 px-2 py-1.5 bg-white rounded-full border border-slate-200 shadow-lg select-none dark:bg-slate-800 dark:border-slate-700 ${isSelf ? 'right-0' : 'left-0'}`}>
+                                                    {REACTION_EMOJIS.map((reaction) => (
+                                                        <button key={reaction.unified} type="button" role="menuitem" onClick={handleSelectReaction} className="w-8 h-8 rounded-full bg-transparent border-0 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 hover:scale-125 dark:hover:bg-slate-700" title={reaction.label} aria-label={reaction.label}>
+                                                            <Emoji unified={reaction.unified} emojiStyle={EmojiStyle.FACEBOOK} size={22} />
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div data-message-menu className="relative">
                                         <button type="button" onClick={() => toggleMessageMenu(msg.id)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 hover:text-slate-700 ${openMenuMessageId === msg.id ? 'opacity-100 bg-slate-100 text-slate-700' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thao tác" aria-label="Thao tác với tin nhắn" aria-haspopup="menu" aria-expanded={openMenuMessageId === msg.id}>
                                             <i className="fa-solid fa-ellipsis" aria-hidden="true" />
                                         </button>
@@ -1041,6 +1083,7 @@ export default function ChatArea({
                                                 </button>
                                             </div>
                                         )}
+                                        </div>
                                     </div>
                                 </div>
                             )

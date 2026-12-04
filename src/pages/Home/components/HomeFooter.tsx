@@ -13,7 +13,7 @@ export default function HomeFooter() {
         { label: 'Hỗ trợ', path: '#' },]
     const policyLinks = [
         { label: 'Điều khoản sử dụng', path: '/terms' },
-        { label: 'Quyền riêng tư', path: '#' },
+        { label: 'Quyền riêng tư', path: '/privacy' },
         { label: 'Bảo mật dữ liệu', path: '#' },]
     return (
         <footer className="w-full border-t border-slate-200/80 bg-white text-slate-600">
@@ -90,7 +90,7 @@ export default function HomeFooter() {
                     <div className="flex items-center gap-3 text-xs text-slate-500">
                         <Link to="/terms" className="transition hover:text-slate-800">Điều khoản</Link>
                         <span className="text-slate-300">•</span>
-                        <a href="#" className="transition hover:text-slate-800">Riêng tư</a>
+                        <Link to="/privacy" className="transition hover:text-slate-800">Riêng tư</Link>
                         <span className="text-slate-300">•</span>
                         <a href="#" className="transition hover:text-slate-800">Trợ giúp</a>
                     </div>

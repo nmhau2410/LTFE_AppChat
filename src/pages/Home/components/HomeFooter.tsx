@@ -10,7 +10,7 @@ export default function HomeFooter() {
         { label: 'Hướng dẫn nhanh', path: '#' },
         { label: 'Nhật ký cập nhật', path: '#' },
         { label: 'Trạng thái hệ thống', path: '#' },
-        { label: 'Hỗ trợ', path: '#' },]
+        { label: 'Hỗ trợ', path: '/support' },]
     const policyLinks = [
         { label: 'Điều khoản sử dụng', path: '/terms' },
         { label: 'Quyền riêng tư', path: '/privacy' },
@@ -65,8 +65,9 @@ export default function HomeFooter() {
                         <ul className="mt-4 space-y-2.5 text-xs text-slate-500 sm:text-sm">
                             {resourceLinks.map((item) => (
                                 <li key={item.label}>
-                                    <a href={item.path} className="transition hover:text-blue-600">{item.label}
-                                    </a>
+                                    {item.path.startsWith('/') ? (<Link to={item.path} className="transition hover:text-blue-600">{item.label}</Link>) : (
+                                        <a href={item.path} className="transition hover:text-blue-600">{item.label}</a>
+                                    )}
                                 </li>
                             ))}
                         </ul>
@@ -92,7 +93,7 @@ export default function HomeFooter() {
                         <span className="text-slate-300">•</span>
                         <Link to="/privacy" className="transition hover:text-slate-800">Riêng tư</Link>
                         <span className="text-slate-300">•</span>
-                        <a href="#" className="transition hover:text-slate-800">Trợ giúp</a>
+                        <Link to="/support" className="transition hover:text-slate-800">Trợ giúp</Link>
                     </div>
                 </div>
             </div>

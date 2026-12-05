@@ -27,26 +27,26 @@ export default function MainSidebar() {
                 <div className="flex flex-col items-center gap-3 w-full [padding:0_0.5rem]">
                     <NavLink
                         to="/chat"
-                        className={({isActive}) => `relative w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 ${isActive ? 'active' : ''}`}
+                        className={({isActive}) => `relative w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`}
                         title="Đoạn chat"
                         aria-label={totalUnread > 0 ? `Đoạn chat, ${totalUnread} tin nhắn chưa đọc` : 'Đoạn chat'}
                     >
                         <i className="fa-regular fa-message text-xl"/>
                         {totalUnread > 0 && (
-                            <span className="absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-red-500 text-white [font-size:0.625rem] font-bold leading-none flex items-center justify-center ring-2 ring-white" aria-hidden="true">
+                            <span className="absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-red-500 text-white [font-size:0.625rem] font-bold leading-none flex items-center justify-center ring-2 ring-white dark:ring-slate-900" aria-hidden="true">
                                 {formatUnreadCount(totalUnread)}
                             </span>
                         )}
                     </NavLink>
                     <NavLink
                         to="/contacts"
-                        className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 ${isActive ? 'active' : ''}`}
+                        className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`}
                         title="Danh bạ"
                         aria-label="Danh bạ"
                     >
                         <i className="fa-solid fa-user-group text-lg"/>
                     </NavLink>
-                    <button type="button" className="w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700" title="Đánh dấu" aria-label="Đánh dấu">
+                    <button type="button" className="w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300" title="Đánh dấu" aria-label="Đánh dấu">
                         <i className="fa-regular fa-bookmark text-lg"/>
                     </button>
                 </div>
@@ -54,13 +54,13 @@ export default function MainSidebar() {
             <div className="flex flex-col items-center gap-3.5 w-full [padding:0_0.5rem_0.5rem_0.5rem]">
                 <NavLink
                     to="/settings"
-                    className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 ${isActive ? 'active' : ''}`}
+                    className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`}
                     title="Cài đặt"
                     aria-label="Cài đặt"
                 >
                     <i className="fa-solid fa-user-gear text-lg"/>
                 </NavLink>
-                <button type="button" onClick={() => void logout()} disabled={isLoggingOut} className="w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 hover:bg-slate-100 [&.active]:bg-blue-50 [&.active]:text-blue-600 [&.active]:hover:bg-blue-100 [&.active]:hover:text-blue-700 disabled:opacity-50" title="Đăng xuất" aria-label="Đăng xuất">
+                <button type="button" onClick={() => void logout()} disabled={isLoggingOut} className="w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 disabled:opacity-50" title="Đăng xuất" aria-label="Đăng xuất">
                     <i className="fa-solid fa-arrow-right-from-bracket text-lg"/>
                 </button>
             </div>

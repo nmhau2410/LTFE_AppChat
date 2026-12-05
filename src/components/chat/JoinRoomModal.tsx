@@ -57,14 +57,14 @@ export default function JoinRoomModal({
     }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={handleClose}>
-            <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 border border-slate-200" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-                    <h3 className="text-lg font-bold text-slate-900">Tham gia phòng chat</h3>
+            <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 border border-slate-200 dark:border-slate-800" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Tham gia phòng chat</h3>
                     <button
                         type="button"
                         onClick={handleClose}
                         disabled={isLoading}
-                        className="text-slate-400 hover:text-slate-600 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:bg-slate-100 disabled:opacity-50"
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
                         title="Đóng"
                         aria-label="Đóng">
                         <i className="fa-solid fa-xmark text-base" aria-hidden="true" />
@@ -72,7 +72,7 @@ export default function JoinRoomModal({
                 </div>
                 <form onSubmit={handleSubmit}>
                     <div className="mb-4">
-                        <label className="block text-sm font-semibold text-slate-700 mb-1.5">
+                        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
                             Tên phòng hoặc link mời
                         </label>
                         <input
@@ -82,7 +82,7 @@ export default function JoinRoomModal({
                                  if (error) setError('')
                             }}
                             placeholder="Nhập tên phòng hoặc dán link mời..."
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
                             autoFocus disabled={isLoading}/>
                             {error && (
                             <p className="mt-1.5 text-xs text-red-500 font-medium">
@@ -95,7 +95,7 @@ export default function JoinRoomModal({
                             type="button"
                             onClick={handleClose}
                             disabled={isLoading}
-                            className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer disabled:opacity-50">
+                            className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer disabled:opacity-50">
                             Hủy bỏ
                         </button>
                         <button

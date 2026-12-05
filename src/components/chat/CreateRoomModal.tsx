@@ -79,12 +79,12 @@ export default function CreateRoomModal({
     }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={handleClose}>
-            <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 border border-slate-200" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-                    <h3 className="text-lg font-bold text-slate-900">Tạo nhóm chat mới</h3>
+            <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 border border-slate-200 dark:border-slate-800" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Tạo nhóm chat mới</h3>
                     <button type="button" onClick={handleClose}
                             disabled={isLoading}
-                        className="text-slate-400 hover:text-slate-600 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:bg-slate-100"
+                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 w-8 h-8 rounded-full flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800"
                         title="Đóng" aria-label="Đóng">
                         <i className="fa-solid fa-xmark text-base" aria-hidden="true" />
                     </button>
@@ -92,7 +92,7 @@ export default function CreateRoomModal({
                 <form onSubmit={handleSubmit}>
                     <div className="flex flex-col items-center mb-5">
                         <input type="file" ref={fileInputRef} onChange={handleAvatarSelect} accept="image/*" className="hidden"/>
-                        <div onClick={() => fileInputRef.current?.click()} className="relative w-20 h-20 rounded-full border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition group" title="Chọn ảnh đại diện cho nhóm">
+                        <div onClick={() => fileInputRef.current?.click()} className="relative w-20 h-20 rounded-full border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center cursor-pointer overflow-hidden transition group" title="Chọn ảnh đại diện cho nhóm">
                             {avatarPreview ? (<img src={avatarPreview} alt="Xem trước ảnh nhóm" className="w-full h-full object-cover" />) : (
                                 <>
                                     <i className="fa-solid fa-camera text-slate-400 group-hover:text-blue-500 text-xl mb-1 transition" />
@@ -109,14 +109,14 @@ export default function CreateRoomModal({
                                 }} className="mt-1.5 text-xs text-red-500 hover:underline bg-transparent border-0 cursor-pointer font-medium">Xóa ảnh</button>)}
                     </div>
                     <div className="mb-4">
-                        <label className="block text-sm font-semibold text-slate-700 mb-1.5">Tên nhóm
+                        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">Tên nhóm
                         </label>
                         <input type="text" value={roomName}
                             onChange={(e) =>{ setRoomName(e.target.value)
                             if (error) setError('')
                         }}
                             placeholder="Nhập tên nhóm..."
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20" autoFocus />
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20" autoFocus />
                         {error && (
                             <p className="mt-1.5 text-xs text-red-500 font-medium">
                                 {error} </p>
@@ -124,7 +124,7 @@ export default function CreateRoomModal({
                     </div>
                     <div className="flex items-center justify-end gap-2.5 pt-2">
                         <button type="button" onClick={handleClose} disabled={isLoading}
-                            className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer disabled:opacity-50">
+                            className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition cursor-pointer disabled:opacity-50">
                             Hủy bỏ </button>
                         <button type="submit" disabled={isLoading}
                             className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition cursor-pointer shadow-sm  disabled:opacity-70">

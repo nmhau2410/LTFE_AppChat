@@ -8,6 +8,7 @@ import EmojiPicker, {
     EmojiStyle,
     Categories,
 } from 'emoji-picker-react'
+import useTheme from '@/hooks/useTheme'
 
 interface EmojiPickerPopoverProps {
     isOpen: boolean
@@ -182,6 +183,7 @@ export default function EmojiPickerPopover({
     triggerRef,
 }: EmojiPickerPopoverProps) {
     const popoverRef = useRef<HTMLDivElement>(null)
+    const { isDark } = useTheme()
     const [pickerWidth, setPickerWidth] = useState(330)
 
     useEffect(() => {
@@ -225,8 +227,6 @@ export default function EmojiPickerPopover({
     }, [isOpen, onClose, triggerRef])
 
     if (!isOpen) return null
-
-    const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
 
     return (
         <div

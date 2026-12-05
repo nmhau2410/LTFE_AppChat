@@ -14,7 +14,7 @@ export default function HomeFooter() {
     const policyLinks = [
         { label: 'Điều khoản sử dụng', path: '/terms' },
         { label: 'Quyền riêng tư', path: '/privacy' },
-        { label: 'Bảo mật dữ liệu', path: '#' },]
+        { label: 'Bảo mật dữ liệu', path: '/security' },]
     return (
         <footer className="w-full border-t border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300">
             <div className="mx-auto max-w-7xl px-6 py-12 sm:px-8">

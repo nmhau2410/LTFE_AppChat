@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, refreshConversationList, getConversationKey } from '@/store/slices/chatSlice'
 import { getConversationPinKey, isConversationCleared } from '@/store/slices/uiSlice'
@@ -77,6 +78,10 @@ export default function ChatSidebar({
     const selectedTarget = currentChatTarget?.name ?? selectedName ?? selectedId
     const pinnedKeys = useAppSelector((state) => state.ui.pinned)
     const mutedKeys = useAppSelector((state) => state.ui.muted)
+    const savedKeys = useAppSelector((state) => state.ui.saved)
+    const [searchParams] = useSearchParams()
+    const isSavedView = searchParams.get('saved') === '1'
+    const isConversationSaved = (item: ConversationItem) => savedKeys.includes(getConversationPinKey(item.name, item.type))
     const isConversationPinned = (item: ConversationItem) => pinnedKeys.includes(getConversationPinKey(item.name, item.type))
     const isConversationMuted = (item: ConversationItem) => mutedKeys.includes(getConversationPinKey(item.name, item.type))
     const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt)
@@ -106,12 +111,13 @@ export default function ChatSidebar({
         .filter((item) => {
             const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
             if (!matchesSearch) return false
+            if (isSavedView && !savedKeys.includes(getConversationPinKey(item.name, item.type))) return false
             if (currentFilter === 'group') return item.type === 1
             if (currentFilter === 'direct') return item.type === 0
             return true
         })
         .sort((a, b) => Number(isConversationPinned(b)) - Number(isConversationPinned(a)))
-        if (cloudConversation && currentFilter !== 'group') {
+        if (cloudConversation && currentFilter !== 'group' && (!isSavedView || savedKeys.includes(getConversationPinKey(cloudConversation.name, cloudConversation.type)))) {
             const trimmedQ = searchQuery.toLowerCase().trim()
             const matchesCloudSearch = !trimmedQ || 'cloud của tôi'.includes(trimmedQ) || 'cloud'.includes(trimmedQ) || trimmedQ.includes('cloud') || currentUser?.toLowerCase().includes(trimmedQ)
             if (matchesCloudSearch) {
@@ -119,7 +125,7 @@ export default function ChatSidebar({
             }
         }
         return list
-    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, currentUser])
+    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, savedKeys, isSavedView, currentUser])
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
             <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
@@ -209,7 +215,7 @@ export default function ChatSidebar({
                             </div>
                         ) : filteredConversations.length === 0 ? (
                             <div className="text-center p-8 text-sm text-slate-400">
-                                Không có cuộc trò chuyện nào
+                                {isSavedView && savedKeys.length === 0 ? 'Bạn chưa lưu cuộc trò chuyện nào' : 'Không có cuộc trò chuyện nào'}
                             </div>
                         ) : (
                             filteredConversations.map((item) => {
@@ -292,6 +298,9 @@ export default function ChatSidebar({
                                                 <span className="[font-size:0.6875rem] text-slate-400 whitespace-nowrap shrink-0 flex items-center gap-1.5">
                                                     {isConversationMuted(item) && (
                                                         <i className="fa-solid fa-bell-slash text-slate-400 [font-size:0.625rem]" title="Đã tắt chuông" aria-label="Đã tắt chuông" />
+                                                    )}
+                                                    {isConversationSaved(item) && (
+                                                        <i className="fa-solid fa-bookmark text-amber-500 [font-size:0.625rem]" title="Đã lưu" aria-label="Đã lưu" />
                                                     )}
                                                     {isConversationPinned(item) && (
                                                         <i className="fa-solid fa-thumbtack text-blue-500 [font-size:0.625rem]" title="Đã ghim" aria-label="Đã ghim" />

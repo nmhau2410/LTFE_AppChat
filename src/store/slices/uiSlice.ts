@@ -12,6 +12,7 @@ export interface UiState {
     owner: string | null
     pinned: string[]
     muted: string[]
+    saved: string[]
     hidden: HiddenMessage[]
     blocked: string[]
     historyClearedAt: Record<string, number>
@@ -91,6 +92,7 @@ const initialState: UiState = {
     owner: null,
     pinned: [],
     muted: [],
+    saved: [],
     hidden: [],
     blocked: [],
     historyClearedAt: {},
@@ -101,6 +103,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.owner = owner
     state.pinned = preferences.pinned
     state.muted = preferences.muted
+    state.saved = []
     state.hidden = loadHidden(owner)
     state.blocked = preferences.blocked
     state.historyClearedAt = loadHistoryClearedAt(owner)
@@ -110,6 +113,7 @@ const resetPreferences = (state: UiState) => {
     state.owner = null
     state.pinned = []
     state.muted = []
+    state.saved = []
     state.hidden = []
     state.blocked = []
     state.historyClearedAt = {}
@@ -134,6 +138,13 @@ const uiSlice = createSlice({
                 ? state.muted.filter((mutedKey) => mutedKey !== key)
                 : [key, ...state.muted]
             saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, blocked: state.blocked })
+        },
+        toggleSaved: (state, action: PayloadAction<string>) => {
+            if (!state.owner) return
+            const key = action.payload
+            state.saved = state.saved.includes(key)
+                ? state.saved.filter((savedKey) => savedKey !== key)
+                : [key, ...state.saved]
         },
         toggleBlock: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
@@ -162,5 +173,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleBlock, hideMessage, clearConversationHistory } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, clearConversationHistory } = uiSlice.actions
 export default uiSlice.reducer

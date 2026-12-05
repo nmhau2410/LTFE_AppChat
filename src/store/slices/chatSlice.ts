@@ -4,7 +4,7 @@ import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
-import { createMessagePayload, extractMessageContent, formatPreviewMessage, parseSystemMessage } from '@/utils/messageUtil'
+import { createMessagePayload, extractMessageContent, formatPreviewMessage, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
 import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 import toast from 'react-hot-toast'
@@ -408,6 +408,7 @@ export interface OutgoingChatContent {
     images?: File[]
     videos?: File[]
     files?: File[]
+    replyTo?: ReplyToData
 }
 
 interface PendingAttachments {
@@ -418,6 +419,7 @@ interface PendingAttachments {
     imagePreviewUrls: string[]
     videoPreviewUrls: string[]
     filePreviewUrls: string[]
+    replyTo?: ReplyToData
 }
 
 interface SentChatResult {
@@ -458,14 +460,14 @@ const waitUntilOnline = () =>
 const withOutgoingMessageLock = <T,>(tempId: number, task: () => Promise<T>): Promise<T> =>
     navigator.locks ? navigator.locks.request(`yumechat-outbox-${tempId}`, task) : task()
 
-const buildAttachmentPayload = (text: string, imageUrls: string[], videoUrls: string[], files: UploadedFileInfo[]) =>
+const buildAttachmentPayload = (text: string, imageUrls: string[], videoUrls: string[], files: UploadedFileInfo[], replyTo?: ReplyToData) =>
     createMessagePayload(text, [
         ...imageUrls.map((url) => ({ type: 'image' as const, url })),
         ...videoUrls.map((url) => ({ type: 'video' as const, url })),
         ...files.map((file) => ({ type: 'file' as const, url: file.url, name: file.name, size: file.size })),
-    ])
+    ], replyTo)
 
-const createPendingAttachments = (text: string, images: File[], videos: File[], files: File[]): PendingAttachments => ({
+const createPendingAttachments = (text: string, images: File[], videos: File[], files: File[], replyTo?: ReplyToData): PendingAttachments => ({
     text,
     images,
     videos,
@@ -473,6 +475,7 @@ const createPendingAttachments = (text: string, images: File[], videos: File[], 
     imagePreviewUrls: images.map((file) => URL.createObjectURL(file)),
     videoPreviewUrls: videos.map((file) => URL.createObjectURL(file)),
     filePreviewUrls: files.map((file) => URL.createObjectURL(file)),
+    replyTo,
 })
 
 const buildLocalPreviewPayload = (attachments: PendingAttachments) =>
@@ -481,6 +484,7 @@ const buildLocalPreviewPayload = (attachments: PendingAttachments) =>
         attachments.imagePreviewUrls,
         attachments.videoPreviewUrls,
         attachments.files.map((file, index) => ({ url: attachments.filePreviewUrls[index], name: file.name, size: file.size })),
+        attachments.replyTo,
     )
 
 const containsLocalPreview = (mes: string) =>
@@ -528,7 +532,7 @@ const uploadPendingAttachments = async (attachments: PendingAttachments, tempId?
         if (tempId && dispatch) {
             dispatch(chatSlice.actions.clearUploadProgress(tempId))
         }
-    return buildAttachmentPayload(attachments.text, imageUrls, videoUrls, uploadedFiles)
+    return buildAttachmentPayload(attachments.text, imageUrls, videoUrls, uploadedFiles, attachments.replyTo)
     } catch (err) {
         if (tempId && dispatch) {
             dispatch(chatSlice.actions.clearUploadProgress(tempId))
@@ -771,7 +775,7 @@ export const sendChat = createAsyncThunk<
     SentChatResult,
     string | OutgoingChatContent,
     ChatThunkConfig>('chat/sendChat', async (content, { getState, dispatch, rejectWithValue }) => {
-    const { text, images = [], videos = [], files = [] } = typeof content === 'string' ? { text: content } : content
+    const { text, images = [], videos = [], files = [], replyTo } = typeof content === 'string' ? { text: content } : content
     const trimmed = text.trim()
     const hasAttachments = images.length > 0 || videos.length > 0 || files.length > 0
     if (!trimmed && !hasAttachments) {
@@ -788,9 +792,9 @@ export const sendChat = createAsyncThunk<
     }
     const sendTo = target.name.trim()
     const tempId = nextTempId()
-    let mes = trimmed
+    let mes = replyTo ? createMessagePayload(trimmed, undefined, replyTo) : trimmed
     if (hasAttachments) {
-        const attachments = createPendingAttachments(trimmed, images, videos, files)
+        const attachments = createPendingAttachments(trimmed, images, videos, files, replyTo)
         pendingAttachments.set(tempId, attachments)
         mes = buildLocalPreviewPayload(attachments)
     }

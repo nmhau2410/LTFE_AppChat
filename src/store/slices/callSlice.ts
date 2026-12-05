@@ -9,6 +9,7 @@ export interface CallInfo {
     name: string
     isCaller?: boolean
     caller: string
+    isVideo?: boolean
 }
 const initialState: { call: CallInfo | null } = { call: null }
 const getNow = () => {
@@ -16,7 +17,7 @@ const getNow = () => {
     const pad = (n: number) => String(n).padStart(2, '0')
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
-const getEndMessage = (call: CallInfo) => JSON.stringify({ systemAction: 'call_end', roomId: call.roomId, text: 'Cuộc gọi thoại đã kết thúc' })
+const getEndMessage = (call: CallInfo) => JSON.stringify({ systemAction: 'call_end', roomId: call.roomId, text: call.isVideo ? 'Cuộc gọi video đã kết thúc' : 'Cuộc gọi thoại đã kết thúc' })
 export const sendCallEndNow = (call: CallInfo) => {
     try {ws.send(WsEvent.SEND_CHAT, { type: call.isGroup ? 'room' : 'people', to: call.name, mes: getEndMessage(call) }); return true} catch {return false}
 }

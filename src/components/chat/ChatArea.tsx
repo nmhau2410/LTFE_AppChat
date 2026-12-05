@@ -652,14 +652,14 @@ export default function ChatArea({
         }
     }
     const hasContent = inputValue.trim().length > 0 || selectedFiles.length > 0 || selectedDocFiles.length > 0
-    const handleVoiceCall = () => {
+    const handleStartCall = (isVideo: boolean) => {
         if (!activeName.trim() || !currentUser) return
         const roomId = createRoomId()
-        const payload = JSON.stringify({ systemAction: 'call', roomId, text: `${currentUser} đã bắt đầu cuộc gọi thoại` })
+        const payload = JSON.stringify({ systemAction: 'call', roomId, video: isVideo, text: `${currentUser} đã bắt đầu cuộc gọi ${isVideo ? 'video' : 'thoại'}` })
         dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Không thể bắt đầu cuộc gọi'))
-        dispatch(startCall({ roomId, isGroup: isGroupChat, name: activeName.trim(), isCaller: true, caller: currentUser }))
+        dispatch(startCall({ roomId, isGroup: isGroupChat, name: activeName.trim(), isCaller: true, caller: currentUser, isVideo }))
     }
-    const handleJoinCall = (roomId: string, caller: string) => {dispatch(startCall({ roomId, isGroup: isGroupChat, name: activeName.trim(), caller }))}
+    const handleJoinCall = (roomId: string, caller: string, isVideo: boolean) => {dispatch(startCall({ roomId, isGroup: isGroupChat, name: activeName.trim(), caller, isVideo }))}
     const handleSendLike = () => {
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
@@ -819,10 +819,10 @@ export default function ChatArea({
                 <div className="flex items-center [gap:0.2rem] shrink-0">
                     {!isSelfChat && (
                         <>
-                            <button type="button" onClick={handleVoiceCall} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gọi thoại" aria-label="Gọi thoại">
+                            <button type="button" onClick={() => handleStartCall(false)} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gọi thoại" aria-label="Gọi thoại">
                                 <i className="fa-solid fa-phone" aria-hidden="true" />
                             </button>
-                            <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gọi video" aria-label="Gọi video">
+                            <button type="button" onClick={() => handleStartCall(true)} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gọi video" aria-label="Gọi video">
                                 <i className="fa-solid fa-video" aria-hidden="true" />
                             </button>
                         </>
@@ -1008,16 +1008,17 @@ export default function ChatArea({
                             if (sysMsg.isSystem && sysMsg.action === 'call' && typeof sysMsg.raw?.roomId === 'string') {
                                 const roomId = sysMsg.raw.roomId
                                 const isEnded = endedCallIds.has(roomId) || now - getCallStartTime(roomId) >= CALL_LIMIT_MS
+                                const isVideoCall = sysMsg.raw?.video === true
                                 return (<Fragment key={msg.id}>
                                     {dateSeparator}
                                     <div className="w-full flex justify-center my-3 select-none">
                                         <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-                                            <span className={`w-9 h-9 rounded-full flex items-center justify-center ${isEnded ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600'}`}><i className={isEnded ? 'fa-solid fa-phone-slash' : 'fa-solid fa-phone'} aria-hidden="true" /></span>
+                                            <span className={`w-9 h-9 rounded-full flex items-center justify-center ${isEnded ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600'}`}><i className={isVideoCall ? (isEnded ? 'fa-solid fa-video-slash' : 'fa-solid fa-video') : (isEnded ? 'fa-solid fa-phone-slash' : 'fa-solid fa-phone')} aria-hidden="true" /></span>
                                             <div className="flex flex-col">
                                                 <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{sysMsg.text}</span>
                                                 <span className="text-[11px] text-slate-400">{formatMessageTime(msg.createAt)}</span>
                                             </div>
-                                            <button type="button" onClick={() => handleJoinCall(roomId, msg.name)} disabled={isEnded} className="ml-2 px-3.5 py-1.5 rounded-full border-0 bg-emerald-600 text-white text-xs font-semibold cursor-pointer hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed dark:disabled:bg-slate-800 dark:disabled:text-slate-500">Tham gia</button>
+                                            <button type="button" onClick={() => handleJoinCall(roomId, msg.name, isVideoCall)} disabled={isEnded} className="ml-2 px-3.5 py-1.5 rounded-full border-0 bg-emerald-600 text-white text-xs font-semibold cursor-pointer hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed dark:disabled:bg-slate-800 dark:disabled:text-slate-500">Tham gia</button>
                                         </div>
                                     </div>
                                 </Fragment>)

@@ -46,7 +46,7 @@ export default function CallModal() {
         zp.joinRoom({
             container: box,
             scenario: { mode: call.isGroup ? ZegoUIKitPrebuilt.GroupCall : ZegoUIKitPrebuilt.OneONoneCall },
-            showPreJoinView: false, turnOnCameraWhenJoining: false, showMyCameraToggleButton: false,
+            showPreJoinView: false, turnOnCameraWhenJoining: Boolean(call.isVideo), showMyCameraToggleButton: Boolean(call.isVideo),
             showScreenSharingButton: false, showTextChat: false, showLayoutButton: false,
             showRoomTimer: true, showLeavingView: false, showLeaveRoomConfirmDialog: false,
             onJoinRoom: () => {
@@ -85,7 +85,7 @@ export default function CallModal() {
     if (!call) return null
     return (<div className="fixed inset-0 z-[60] flex flex-col bg-slate-950/95">
             <div className="flex items-center justify-between px-5 py-3 text-white">
-                <span className="truncate text-sm font-semibold"><i className="fa-solid fa-phone mr-2 text-emerald-400" aria-hidden="true" />Cuộc gọi thoại · {call.name}</span>
+                <span className="truncate text-sm font-semibold"><i className={`fa-solid ${call.isVideo ? 'fa-video' : 'fa-phone'} mr-2 text-emerald-400`} aria-hidden="true" />{call.isVideo ? 'Cuộc gọi video' : 'Cuộc gọi thoại'} · {call.name}</span>
                 <button type="button" onClick={leaveCall} className="px-4 py-1.5 rounded-full border-0 bg-red-600 text-white text-sm font-semibold cursor-pointer hover:bg-red-700" title="Kết thúc cuộc gọi">Kết thúc</button>
             </div>
             <div ref={boxRef} className="flex-1 min-h-0" />

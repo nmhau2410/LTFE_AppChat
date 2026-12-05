@@ -119,7 +119,7 @@ export default function Contacts() {
             setIsCheckingUser(false)
         }
     }
-    const tabTitle = activeTab === 'online' ? 'Hoạt động' : activeTab === 'offline' ? 'Không hoạt động' : 'Danh sách bạn bè'
+    const tabTitle = activeTab === 'online' ? 'Hoạt động' : activeTab === 'offline' ? 'Không hoạt động' : 'Danh sách bạn nhắn tin'
     return (
         <div className="flex h-screen w-full overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
             <MainSidebar />
@@ -145,7 +145,7 @@ export default function Contacts() {
                             activeTab === 'all' ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400' : 'bg-transparent text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60'
                         }`}>
                         <i className="fa-regular fa-address-book w-5 text-center" aria-hidden="true" />
-                        <span>Danh sách bạn bè</span>
+                        <span>Danh sách bạn nhắn tin</span>
                     </button>
                     <button type="button" onClick={() => setActiveTab('online')} className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium border-0 cursor-pointer text-left transition ${
                             activeTab === 'online' ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400' : 'bg-transparent text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60'
@@ -227,9 +227,14 @@ export default function Contacts() {
                                                                 <span className="text-sm font-semibold text-slate-900 truncate dark:text-white">
                                                                     {contact.name}
                                                                 </span>
-                                                                <span className={`text-xs ${contact.online ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>
-                                                                    {contact.online ? '● online' : '○ offline'}
+                                                                <div className="flex items-center gap-1.5 mt-0.5">
+                                                                    <span className={`w-2 h-2 rounded-full shrink-0 ${
+                                                                            contact.online ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
+                                                                        }`}/>
+                                                                    <span className={`text-xs ${contact.online ? 'text-emerald-600 font-medium dark:text-emerald-400' : 'text-slate-400'}`}>
+                                                                        {contact.online ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                                                 </span>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                         <div className="flex items-center gap-2 shrink-0">

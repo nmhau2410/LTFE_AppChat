@@ -1433,6 +1433,7 @@ export interface IncomingMessageNotice {
     title: string
     preview: string
     target: ChatTarget
+    isReaction?: boolean
 }
 
 export const getIncomingMessageNotice = (
@@ -1443,7 +1444,14 @@ export const getIncomingMessageNotice = (
         if (!user.currentUser || message.name.trim().toLowerCase() === user.currentUser.trim().toLowerCase()) return null
         const conversationName = message.type === 1 ? message.to.trim() : message.name.trim()
         if (message.type === 0 && conversationName.toLowerCase() === user.currentUser.trim().toLowerCase()) return null
-        if (parseSystemMessage(message.mes).isSystem) return null
+        const sys = parseSystemMessage(message.mes)
+        const isReactionNotice = sys.isSystem && sys.action === 'reaction'
+        if (sys.isSystem) {
+            if (!isReactionNotice || !sys.emoji) return null
+            if (!sys.target?.name || sys.target.name.trim().toLowerCase() !== user.currentUser.trim().toLowerCase()) {
+                return null
+            }
+        }
         const conversationKey = getConversationKey({ name: conversationName, type: message.type })
         if (ui.muted.includes(conversationKey)) return null
         const target = chat.currentChatTarget
@@ -1453,8 +1461,9 @@ export const getIncomingMessageNotice = (
         if (isViewing) return null
         return {
             title: message.type === 1 ? `${message.name} · ${conversationName}` : message.name,
-            preview: formatPreviewMessage(message.mes) || 'Tin nhắn mới',
+            preview: isReactionNotice ? (sys.text || `${message.name} đã thả ${sys.emoji} vào một tin nhắn`) : (formatPreviewMessage(message.mes) || 'Tin nhắn mới'),
             target: { name: conversationName, type: message.type },
+            isReaction: isReactionNotice,
         }
     }
 

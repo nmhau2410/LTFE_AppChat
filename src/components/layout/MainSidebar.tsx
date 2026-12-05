@@ -21,8 +21,13 @@ export default function MainSidebar() {
     const isCloudView = pathname === '/chat' && !isSavedView && Boolean(currentUser && chatTarget?.type === 0 && chatTarget.name.toLowerCase() === currentUser.toLowerCase())
     const openCloud = () => {
         if (!currentUser) return
+        const isAlreadyCloudTarget = chatTarget?.type === 0 && chatTarget.name.trim().toLowerCase() === currentUser.trim().toLowerCase()
+        if (!isAlreadyCloudTarget) {
         dispatch(setCurrentChatTarget({ name: currentUser, type: 0 }))
+        }
+        if (pathname !== '/chat' || isSavedView) {
         navigate('/chat')
+        }
     }
     return (
         <aside className="w-16 h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col items-center [padding:1rem_0] select-none shrink-0 justify-between [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Sidebar">

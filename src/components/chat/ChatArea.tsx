@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent } from 'react'
+import { Fragment, useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -14,6 +14,7 @@ import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
+import type { ChatMessageItem } from '@/types/chat'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
@@ -60,6 +61,36 @@ function formatMessageTime(timeStr?: string): string {
         return timeStr
     }
 }
+function parseMessageDate(timeStr?: string): Date | null {
+    if (!timeStr) return null
+    const date = new Date(timeStr.trim().replace(' ', 'T'))
+    return Number.isNaN(date.getTime()) ? null : date
+}
+function getLocalDayKey(date: Date): string {
+    return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+}
+function formatDateSeparatorLabel(date: Date, now: Date): string {
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+    const dayKey = getLocalDayKey(date)
+    if (dayKey === getLocalDayKey(now)) return 'Hôm nay'
+    if (dayKey === getLocalDayKey(yesterday)) return 'Hôm qua'
+    const day = String(date.getDate()).padStart(2, '0')
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    return `${day}/${month}/${date.getFullYear()}`
+}
+function getDateSeparatorLabels(messages: ChatMessageItem[]): Map<number, string> {
+    const labels = new Map<number, string>()
+    const now = new Date()
+    let previousDayKey: string | null = null
+    for (const message of messages) {
+        const date = parseMessageDate(message.createAt)
+        if (!date) continue
+        const dayKey = getLocalDayKey(date)
+        if (dayKey !== previousDayKey) labels.set(message.id, formatDateSeparatorLabel(date, now))
+        previousDayKey = dayKey
+    }
+    return labels
+}
 function getShortUrlLabel(href: string, rawUrl: string): string {
     try {
         const parsed = new URL(href)
@@ -103,6 +134,7 @@ export default function ChatArea({
     const messagesPage = useAppSelector((state) => state.chat.messagesPage)
     const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
+    const dateSeparatorLabels = getDateSeparatorLabels(roomMessages)
     const latestSentOwnMessageId = [...roomMessages].reverse().find((m) => m.name === currentUser && !isPendingMessage(m))?.id
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
@@ -813,10 +845,20 @@ export default function ChatArea({
                             const initial = getInitial(msg.name)
                             const sysMsg = parseSystemMessage(msg.mes)
                             const isAvatarUpdateMessage = sysMsg.isSystem && sysMsg.action === 'update_group_avatar'
+                            const dateSeparatorLabel = dateSeparatorLabels.get(msg.id)
+                            const dateSeparator = dateSeparatorLabel && (
+                                <div className="w-full flex items-center gap-3 my-1 select-none" role="separator" aria-label={dateSeparatorLabel}>
+                                    <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
+                                    <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200/70 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">{dateSeparatorLabel}</span>
+                                    <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
+                                </div>
+                            )
                             if (isAvatarUpdateMessage) {
                                 const isRemove = !sysMsg.avatarUrl
                                 return (
-                                    <div key={msg.id} className="w-full flex items-center justify-center my-3 select-none">
+                                    <Fragment key={msg.id}>
+                                    {dateSeparator}
+                                    <div className="w-full flex items-center justify-center my-3 select-none">
                                         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 text-slate-500 text-xs font-medium border border-slate-200/60 shadow-xs">
                                             <i className={`fa-solid ${isRemove ? 'fa-trash-can' : 'fa-camera'} text-slate-400 text-[11px]`} aria-hidden="true" />
                                             <span><strong className="text-slate-700 font-semibold">{msg.name}</strong> {isRemove ? 'đã xóa ảnh nhóm' : 'đã cập nhật ảnh đại diện nhóm'}</span>
@@ -825,11 +867,14 @@ export default function ChatArea({
                                             </span>
                                         </div>
                                     </div>
+                                    </Fragment>
                                 )
                             }
                             if (sysMsg.isSystem) {
                                 return (
-                                    <div key={msg.id} className="w-full flex items-center justify-center my-3 select-none">
+                                    <Fragment key={msg.id}>
+                                    {dateSeparator}
+                                    <div className="w-full flex items-center justify-center my-3 select-none">
                                         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 text-slate-500 text-xs font-medium border border-slate-200/60 shadow-xs">
                                             <i className="fa-solid fa-circle-info text-slate-400 text-[11px]" aria-hidden="true" />
                                             <span>{sysMsg.text}</span>
@@ -838,6 +883,7 @@ export default function ChatArea({
                                             </span>
                                         </div>
                                     </div>
+                                    </Fragment>
                                 )
                             }
                             const extracted = extractMessageContent(msg.mes)
@@ -854,8 +900,9 @@ export default function ChatArea({
                             const isOnlyEmoji = !hasImages && !hasVideos && !hasStickers && !hasFiles && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
                             const copyText = getMessageCopyText(msg.mes)
                             return (
+                                <Fragment key={msg.id}>
+                                {dateSeparator}
                                 <div
-                                    key={msg.id}
                                     data-message-id={msg.id}
                                     className={`chat-message-row group flex items-start gap-3 [max-width:70%] ${isSearchOpen && activeSearchId === msg.id ? 'rounded-2xl ring-2 ring-amber-400 ring-offset-4' : ''} ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
                                     }`}
@@ -1086,6 +1133,7 @@ export default function ChatArea({
                                         </div>
                                     </div>
                                 </div>
+                                </Fragment>
                             )
                         })}
                     </>

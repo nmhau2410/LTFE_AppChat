@@ -1,7 +1,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { checkUserExist, checkMultipleUsersOnline } from '@/store/slices/userSlice'
+import { getConversationPinKey } from '@/store/slices/uiSlice'
 import type { ConversationItem } from '@/types/chat'
+import LabelFilter from './LabelFilter'
 
 interface SearchPanelProps {
     searchQuery: string
@@ -24,7 +26,10 @@ export default function SearchPanel({
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
-
+    const labels = useAppSelector((state) => state.ui.labels)
+    const conversationLabels = useAppSelector((state) => state.ui.conversationLabels)
+    const [labelFilter, setLabelFilter] = useState('')
+    const activeLabelFilter = labelFilter && labels.some((l) => l.id === labelFilter) ? labelFilter : ''
     const [isCheckingUser, setIsCheckingUser] = useState(false)
     const [userCheckResult, setUserCheckResult] = useState<{ user: string; exists: boolean } | null>(null)
 
@@ -66,13 +71,21 @@ export default function SearchPanel({
         }
     }, [searchQuery, currentUser, dispatch])
 
-    const isCloudMatch = Boolean(currentUser && ('cloud của tôi'.includes(trimmedQuery) || 'cloud'.includes(trimmedQuery) || trimmedQuery.includes('cloud') || currentUser.toLowerCase().includes(trimmedQuery)))
+    const isCloudMatch = Boolean(!activeLabelFilter && currentUser && ('cloud của tôi'.includes(trimmedQuery) || 'cloud'.includes(trimmedQuery) || trimmedQuery.includes('cloud') || currentUser.toLowerCase().includes(trimmedQuery)))
     const allDirect: ConversationItem[] = useMemo(() => {
-        const matchingDirect = conversations.filter(
-            (c) => c.type === 0 && (!currentUser || c.name.toLowerCase() !== currentUser.toLowerCase()) && c.name.toLowerCase().includes(trimmedQuery)
-        )
+        const matchingDirect = conversations.filter((c) => {
+            if (c.type !== 0) return false
+            if (currentUser && c.name.toLowerCase() === currentUser.toLowerCase()) return false
+            if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery)) return false
+            if (activeLabelFilter) {
+                const key = getConversationPinKey(c.name, 0)
+                if (conversationLabels[key] !== activeLabelFilter) return false
+            }
+            return true
+        })
         const result = [...matchingDirect]
         if (
+            !activeLabelFilter &&
             userCheckResult?.exists &&
             (!currentUser || userCheckResult.user.toLowerCase() !== currentUser.toLowerCase()) &&
             !result.some((c) => c.name.toLowerCase() === userCheckResult.user.toLowerCase())
@@ -93,7 +106,7 @@ export default function SearchPanel({
             })
         }
         return result
-    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser])
+    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, activeLabelFilter, conversationLabels])
 
     useEffect(() => {
         const directUsers = allDirect.map((c) => c.name.trim()).filter((name) => Boolean(name) && (!currentUser || name.toLowerCase() !== currentUser.toLowerCase()))
@@ -102,15 +115,22 @@ export default function SearchPanel({
         }
     }, [allDirect, dispatch, currentUser])
 
-    const matchingGroups = conversations.filter(
-        (c) => c.type === 1 && c.name.toLowerCase().includes(trimmedQuery)
-    )
+    const matchingGroups = conversations.filter((c) => {
+        if (c.type !== 1) return false
+        if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery)) return false
+        if (activeLabelFilter) {
+            const key = getConversationPinKey(c.name, 1)
+            if (conversationLabels[key] !== activeLabelFilter) return false
+        }
+        return true
+    })
 
     const hasAnyResults = allDirect.length > 0 || matchingGroups.length > 0
 
     return (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-slate-900">
-            {!trimmedQuery ? (
+            <LabelFilter value={activeLabelFilter} onChange={setLabelFilter} className="shrink-0 px-3 py-2.5 border-b border-slate-100 dark:border-slate-800"/>
+            {!trimmedQuery && !activeLabelFilter ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none">
                     <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 mb-4 shadow-sm">
                         <i className="fa-solid fa-magnifying-glass text-3xl" />
@@ -129,6 +149,7 @@ export default function SearchPanel({
                     </p>
                 </div>
             ) : !hasAnyResults ? (
+                activeLabelFilter ? (<div className="text-center p-8 text-sm text-slate-400">Không có cuộc trò chuyện nào thuộc thẻ này</div>) : (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none">
                     <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 mb-4 shadow-sm">
                         <i className="fa-solid fa-user-xmark text-3xl text-slate-300 dark:text-slate-600" />
@@ -140,6 +161,7 @@ export default function SearchPanel({
                         Không có cuộc trò chuyện hoặc người dùng nào khớp với &ldquo;{searchQuery}&rdquo;
                     </p>
                 </div>
+                )
             ) : (
                 <div className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-200 [&::-webkit-scrollbar-thumb]:rounded-full dark:[&::-webkit-scrollbar-thumb]:bg-slate-700">
                     {allDirect.length > 0 && (

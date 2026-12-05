@@ -10,6 +10,7 @@ import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
 import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, isPinAction, type PinData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
+import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
@@ -922,12 +923,14 @@ export default function ChatArea({
                             <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                                     {roomUsers.length > 0 ? `${roomUsers.length} thành viên` : 'Nhóm trò chuyện'}
-                                </span></div>) : (
+                                </span>
+                                <LabelMenu conversationKey={getConversationPinKey(activeName, 1)} /></div>) : (
                             <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
                                 <span className={`text-xs ${isOnline ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-slate-400'}`}>
                                     {isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                 </span>
+                                <LabelMenu conversationKey={getConversationPinKey(activeName, 0)} />
                             </div>
                         )}
                     </div>

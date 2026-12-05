@@ -4,6 +4,7 @@ export interface ConversationItem {
     actionTime?: string
     lastMessage?: string
     lastMessageAt?: string
+    lastSender?: string
 }
 export interface ChatTarget {
     name: string

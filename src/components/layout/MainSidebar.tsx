@@ -1,7 +1,7 @@
-import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import useLogout from '@/hooks/useLogout'
-import { useAppSelector } from '@/store/hooks'
-import { selectTotalUnread } from '@/store/slices/chatSlice'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { selectTotalUnread, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import { DEFAULT_AVATAR } from '@/store/slices/userSlice'
 import { formatUnreadCount } from '@/utils/messageUtil'
 export default function MainSidebar() {
@@ -15,6 +15,15 @@ export default function MainSidebar() {
     const { pathname } = useLocation()
     const [searchParams] = useSearchParams()
     const isSavedView = pathname === '/chat' && searchParams.get('saved') === '1'
+    const dispatch = useAppDispatch()
+    const navigate = useNavigate()
+    const chatTarget = useAppSelector((state) => state.chat.currentChatTarget)
+    const isCloudView = pathname === '/chat' && !isSavedView && Boolean(currentUser && chatTarget?.type === 0 && chatTarget.name.toLowerCase() === currentUser.toLowerCase())
+    const openCloud = () => {
+        if (!currentUser) return
+        dispatch(setCurrentChatTarget({ name: currentUser, type: 0 }))
+        navigate('/chat')
+    }
     return (
         <aside className="w-16 h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col items-center [padding:1rem_0] select-none shrink-0 justify-between [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Sidebar">
             <div className="flex flex-col items-center gap-4 w-full">
@@ -30,7 +39,7 @@ export default function MainSidebar() {
                 <div className="flex flex-col items-center gap-3 w-full [padding:0_0.5rem]">
                     <NavLink
                         to="/chat"
-                        className={({isActive}) => `relative w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive && !isSavedView ? 'active' : ''}`}
+                        className={({isActive}) => `relative w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive && !isSavedView && !isCloudView ? 'active' : ''}`}
                         title="Đoạn chat"
                         aria-label={totalUnread > 0 ? `Đoạn chat, ${totalUnread} tin nhắn chưa đọc` : 'Đoạn chat'}
                     >
@@ -55,6 +64,9 @@ export default function MainSidebar() {
                 </div>
             </div>
             <div className="flex flex-col items-center gap-3.5 w-full [padding:0_0.5rem_0.5rem_0.5rem]">
+                <button type="button" onClick={openCloud} className={`w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 ${isCloudView ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`} title="Cloud của tôi" aria-label="Cloud của tôi">
+                    <i className="fa-solid fa-cloud text-lg"/>
+                </button>
                 <NavLink
                     to="/settings"
                     className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`}

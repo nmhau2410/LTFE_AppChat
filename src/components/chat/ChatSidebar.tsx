@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, refreshConversationList, getConversationKey } from '@/store/slices/chatSlice'
-import { getConversationPinKey } from '@/store/slices/uiSlice'
+import { getConversationPinKey, isConversationCleared } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
@@ -79,12 +79,14 @@ export default function ChatSidebar({
     const mutedKeys = useAppSelector((state) => state.ui.muted)
     const isConversationPinned = (item: ConversationItem) => pinnedKeys.includes(getConversationPinKey(item.name, item.type))
     const isConversationMuted = (item: ConversationItem) => mutedKeys.includes(getConversationPinKey(item.name, item.type))
+    const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt)
     const nonSelfConversations = useMemo(() => {
         return conversations.filter((item) => {
+            if (isConversationCleared(historyClearedAt[getConversationPinKey(item.name, item.type)], item.lastMessageAt ?? item.actionTime)) return false
             if (!currentUser) return true
             return !(item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
         })
-    }, [conversations, currentUser])
+    }, [conversations, currentUser, historyClearedAt])
     const selfConv = useMemo(() => {
         if (!currentUser) return null
         return conversations.find((item) => item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())

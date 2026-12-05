@@ -5,7 +5,7 @@ import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatM
 import { loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { isUserBlockedForOwner } from './uiSlice'
-import { isHiddenMessage, type HiddenMessage } from './uiSlice'
+import { isClearedFromHistory, isHiddenMessage, type HiddenMessage } from './uiSlice'
 import { createMessagePayload, extractMessageContent, formatPreviewMessage, isPinAction, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
 import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
@@ -298,13 +298,13 @@ export const getPeopleChatMes = createAsyncThunk<
 export const getConversationKey = (conversation: Pick<ConversationItem, 'name' | 'type'>) =>
     `${conversation.type}-${conversation.name.trim().toLowerCase()}`
 
-const fetchLatestConversationMessage = async (conversation: ConversationItem, hidden: HiddenMessage[] = []) => {
+const fetchLatestConversationMessage = async (conversation: ConversationItem, hidden: HiddenMessage[] = [], clearedAt?: number) => {
     const name = conversation.name.trim()
     const messages = conversation.type === 1
         ? parseRoomChatMessages((await ws.request<Record<string, unknown>>(WsEvent.GET_ROOM_CHAT_MES, { name, page: 1 })).data ?? {}, name)
         : parsePeopleChatMessages((await ws.request<unknown>(WsEvent.GET_PEOPLE_CHAT_MES, { name, page: 1 })).data, name)
     const latest = findLatestMessage(messages)
-    const latestShown = findLatestMessage(messages.filter((m) => !isHiddenMessage(hidden, m)))
+    const latestShown = findLatestMessage(messages.filter((m) => !isHiddenMessage(hidden, m) && !isClearedFromHistory(clearedAt, m.createAt)))
     return { latest: latestShown, isLatestHidden: Boolean(latest && latest !== latestShown) }
 }
 
@@ -315,7 +315,7 @@ export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[
         for (const conversation of conversations) {
             if (!getState().user.currentUser) return
             try {
-                const { latest, isLatestHidden } = await fetchLatestConversationMessage(conversation, getState().ui?.hidden)
+                const { latest, isLatestHidden } = await fetchLatestConversationMessage(conversation, getState().ui?.hidden, getState().ui?.historyClearedAt[getConversationKey(conversation)])
                 if (isLatestHidden) {
                     dispatch(chatSlice.actions.conversationPreviewReplaced({ conversation, message: latest }))
                 } else if (latest) {
@@ -406,6 +406,7 @@ interface ChatThunkConfig {
         }
         ui?: {
             hidden: HiddenMessage[]
+            historyClearedAt: Record<string, number>
         }
     }
     rejectValue: string

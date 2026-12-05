@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getConversationPinKey, isHiddenMessage, normalizeBlockedName, toggleBlock, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, toggleBlock, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { conversationPreviewReplaced, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
 import GroupInfo from './GroupInfo'
+import DeleteConversationModal from './DeleteConversationModal'
 export { default as GroupInfo } from './GroupInfo'
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -43,8 +45,17 @@ export default function ConversationInfo({
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const isSelf = !isGroupChat && Boolean(currentUser && activeName.toLowerCase() === currentUser.toLowerCase())
     const isBlocked = !isGroupChat && !isSelf && Boolean(activeName && blockedUsers.includes(normalizeBlockedName(activeName)))
-    const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !blockedUsers.includes(normalizeBlockedName(m.name)),)
     const pinKey = getConversationPinKey(activeName, isGroupChat ? 1 : 0)
+    const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt[pinKey])
+    const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !blockedUsers.includes(normalizeBlockedName(m.name)) && !isClearedFromHistory(historyClearedAt, m.createAt))
+    const [showDeleteConversation, setShowDeleteConversation] = useState(false)
+    const handleDeleteConversation = () => {
+        dispatch(clearConversationHistory({ conversationKey: pinKey, clearedAt: getHistoryClearMark(allMessages) }))
+        dispatch(conversationPreviewReplaced({ conversation: { name: activeName, type: isGroupChat ? 1 : 0 } }))
+        setShowDeleteConversation(false)
+        dispatch(setCurrentChatTarget(null))
+        toast.success('Đã xóa cuộc trò chuyện trên thiết bị này')
+    }
     const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
     const [isMediaOpen, setIsMediaOpen] = useState(true)
@@ -238,11 +249,11 @@ export default function ConversationInfo({
                 </div>
                 <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5 pb-8">
                     <div className="[font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100 mb-1">Cài đặt cuộc trò chuyện</div>
-                    <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400">
+                    <button type="button" onClick={() => setShowDeleteConversation(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400">
                         <span className="text-sm w-5 flex justify-center">
                             <i className="fa-regular fa-trash-can" aria-hidden="true" />
                         </span>
-                        <span>Xóa lịch sử trò chuyện</span>
+                        <span>Xóa trò chuyện</span>
                     </button>
                     {!isSelf && (
                     <button type="button" onClick={() => {
@@ -259,6 +270,7 @@ export default function ConversationInfo({
                     )}
                 </div>
             </div>
+            <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
             <ImageModal
                 isOpen={lightboxOpen}
                 images={mediaList}

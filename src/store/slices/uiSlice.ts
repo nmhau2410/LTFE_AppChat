@@ -14,6 +14,7 @@ export interface UiState {
     muted: string[]
     hidden: HiddenMessage[]
     blocked: string[]
+    historyClearedAt: Record<string, number>
 }
 
 interface StoredUiPreferences {
@@ -28,7 +29,32 @@ const loadHidden = (owner: string): HiddenMessage[] => {
     try {const list = JSON.parse(localStorage.getItem(getHiddenKey(owner)) ?? '[]'); return Array.isArray(list) ? list : []} catch {return []}
 }
 const saveHidden = (owner: string, list: HiddenMessage[]) => {try {localStorage.setItem(getHiddenKey(owner), JSON.stringify(list))} catch {}}
+const getHistoryClearedKey = (owner: string) => `yumechat_history_cleared_${owner}`
+const loadHistoryClearedAt = (owner: string): Record<string, number> => {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(getHistoryClearedKey(owner)) ?? '{}')
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1])))
+    } catch (error) {
+        console.error('Không thể đọc mốc xóa lịch sử trò chuyện:', error)
+        return {}
+    }
+}
+const saveHistoryClearedAt = (owner: string, historyClearedAt: Record<string, number>) => {
+    try {
+        localStorage.setItem(getHistoryClearedKey(owner), JSON.stringify(historyClearedAt))
+    } catch (error) {
+        console.error('Không thể lưu mốc xóa lịch sử trò chuyện:', error)
+    }
+}
 const toTime = (value: string) => new Date(value.replace(' ', 'T')).getTime()
+export const isClearedFromHistory = (clearedAt: number | undefined, createAt: string) => clearedAt !== undefined && toTime(createAt) <= clearedAt
+export const isConversationCleared = (clearedAt: number | undefined, lastActivityAt?: string) =>
+    clearedAt !== undefined && !(lastActivityAt && toTime(lastActivityAt) > clearedAt)
+export const getHistoryClearMark = (messages: Array<{ id: number; createAt: string }>) => {
+    const serverTimes = messages.filter((m) => m.id > 0).map((m) => toTime(m.createAt)).filter(Number.isFinite)
+    return serverTimes.length > 0 ? Math.max(...serverTimes) : Date.now()
+}
 export const isHiddenMessage = (list: HiddenMessage[], m: HiddenMessage) => list.some((h) => (h.id > 0 && h.id === m.id) || (h.name === m.name && h.to === m.to && h.mes === m.mes && Math.abs(toTime(h.createAt) - toTime(m.createAt)) < 2 * 60 * 1000))
 
 export const getConversationPinKey = (name: string, type: 0 | 1) => `${type}-${name.trim().toLowerCase()}`
@@ -67,6 +93,7 @@ const initialState: UiState = {
     muted: [],
     hidden: [],
     blocked: [],
+    historyClearedAt: {},
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -76,6 +103,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.muted = preferences.muted
     state.hidden = loadHidden(owner)
     state.blocked = preferences.blocked
+    state.historyClearedAt = loadHistoryClearedAt(owner)
 }
 
 const resetPreferences = (state: UiState) => {
@@ -84,6 +112,7 @@ const resetPreferences = (state: UiState) => {
     state.muted = []
     state.hidden = []
     state.blocked = []
+    state.historyClearedAt = {}
 }
 
 const uiSlice = createSlice({
@@ -118,6 +147,11 @@ const uiSlice = createSlice({
             state.hidden.push(action.payload)
             saveHidden(state.owner, state.hidden)
         },
+        clearConversationHistory: (state, action: PayloadAction<{ conversationKey: string; clearedAt: number }>) => {
+            if (!state.owner) return
+            state.historyClearedAt[action.payload.conversationKey] = action.payload.clearedAt
+            saveHistoryClearedAt(state.owner, state.historyClearedAt)
+        },
     },
     extraReducers: (b) => {
         b.addCase(login.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
@@ -128,5 +162,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleBlock, hideMessage } = uiSlice.actions
+export const { togglePin, toggleMute, toggleBlock, hideMessage, clearConversationHistory } = uiSlice.actions
 export default uiSlice.reducer

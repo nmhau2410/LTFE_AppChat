@@ -626,22 +626,22 @@ export default function ChatArea({
         if (editorRef.current) editorRef.current.innerHTML = draftHtmlRef.current
     }, [isNotInRoom])
     return (
-        <section className="flex-1 flex flex-col h-screen bg-white min-w-0 relative select-none" aria-label="Khu vực trò chuyện">
-            <header className="[height:4.25rem] [padding:0_1.25rem] flex items-center justify-between [border-bottom:1px_solid_var(--palette-e2e8f0)] bg-white shrink-0 [z-index:10]">
+        <section className="flex-1 flex flex-col h-screen bg-white dark:bg-slate-900 min-w-0 relative select-none" aria-label="Khu vực trò chuyện">
+            <header className="[height:4.25rem] [padding:0_1.25rem] flex items-center justify-between [border-bottom:1px_solid_var(--palette-e2e8f0)] dark:[border-bottom-color:var(--color-slate-800)] bg-white dark:bg-slate-900 shrink-0 [z-index:10]">
                 <div className="flex items-center gap-3 min-w-0 overflow-hidden">
                     {isSelfChat ? (
                         <div className="relative shrink-0">
-                            <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg bg-blue-100 text-blue-600 shadow-sm shrink-0">
+                            <div className="w-10 h-10 rounded-full flex items-center justify-center text-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 shadow-sm shrink-0">
                                 <i className="fa-solid fa-cloud" aria-hidden="true" />
                             </div>
                         </div>
                     ) : isGroupChat ? (
                         <div className="relative shrink-0">
                             {currentGroupAvatar ? (<img src={currentGroupAvatar} alt={activeName} className="w-10 h-10 rounded-full object-cover shrink-0"/>) : (
-                                <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm bg-blue-100 text-blue-700">{headerInitial}</div>
+                                <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">{headerInitial}</div>
                             )}
-                            <span className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center shadow-sm" title="Nhóm">
-                                <i className="fa-solid fa-user-group text-blue-600 text-[9px]" aria-hidden="true" />
+                            <span className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm" title="Nhóm">
+                                <i className="fa-solid fa-user-group text-blue-600 dark:text-blue-400 text-[9px]" aria-hidden="true" />
                             </span>
                         </div>) : (
                         <div className="relative shrink-0">
@@ -655,29 +655,29 @@ export default function ChatArea({
                                 {headerInitial}
                             </div>
                             <span
-                                className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center shadow-sm"
+                                className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm"
                                 title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                             >
-                                <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
                             </span>
                         </div>
                     )}
                     <div className="flex flex-col min-w-0">
-                        <span className="[font-size:1.0625rem] font-bold text-slate-900 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
+                        <span className="[font-size:1.0625rem] font-bold text-slate-900 dark:text-slate-100 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
                             {isSelfChat ? 'Cloud của tôi' : activeName}
                         </span>
                         {isSelfChat ? (
-                            <span className="text-xs text-slate-500 font-normal mt-0.5">
+                            <span className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
                                 Lưu tin nhắn, ảnh và tệp của bạn
                             </span>
                         ) : isGroupChat ? (
                             <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className="text-xs text-slate-500 font-medium">
+                                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                                     {roomUsers.length > 0 ? `${roomUsers.length} thành viên` : 'Nhóm trò chuyện'}
                                 </span></div>) : (
                             <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-                                <span className={`text-xs ${isOnline ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
+                                <span className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                                <span className={`text-xs ${isOnline ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-slate-400'}`}>
                                     {isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                 </span>
                             </div>
@@ -687,19 +687,19 @@ export default function ChatArea({
                 <div className="flex items-center [gap:0.2rem] shrink-0">
                     {!isSelfChat && (
                         <>
-                            <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Gọi thoại" aria-label="Gọi thoại">
+                            <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gọi thoại" aria-label="Gọi thoại">
                                 <i className="fa-solid fa-phone" aria-hidden="true" />
                             </button>
-                            <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Gọi video" aria-label="Gọi video">
+                            <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gọi video" aria-label="Gọi video">
                                 <i className="fa-solid fa-video" aria-hidden="true" />
                             </button>
                         </>
                     )}
-                    <button type="button" onClick={() => (isSearchOpen ? closeSearch() : openSearch())} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 ${isSearchOpen ? 'bg-blue-50 text-blue-600' : ''}`} title="Tìm kiếm" aria-label="Tìm kiếm">                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+                    <button type="button" onClick={() => (isSearchOpen ? closeSearch() : openSearch())} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 ${isSearchOpen ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`} title="Tìm kiếm" aria-label="Tìm kiếm">                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
                     </button>
-                    <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900" title="Thông tin" aria-label="Thông tin">                        <i className="fa-solid fa-circle-info" aria-hidden="true" />
+                    <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Thông tin" aria-label="Thông tin">                        <i className="fa-solid fa-circle-info" aria-hidden="true" />
                     </button>
-                    <button type="button" onClick={onToggleSidebar} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 toggle-sidebar-btn ${isSidebarOpen ? '' : 'inactive'}`} title={isSidebarOpen ? 'Đóng thông tin hội thoại' : 'Mở thông tin hội thoại'} aria-label="Thu gọn/mở rộng thanh thông tin">                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <button type="button" onClick={onToggleSidebar} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 toggle-sidebar-btn ${isSidebarOpen ? '' : 'inactive'}`} title={isSidebarOpen ? 'Đóng thông tin hội thoại' : 'Mở thông tin hội thoại'} aria-label="Thu gọn/mở rộng thanh thông tin">                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <rect width="18" height="18" x="3" y="3" rx="2" />
                         <path d="M15 3v18" />
                     </svg>
@@ -707,47 +707,47 @@ export default function ChatArea({
                 </div>
             </header>
             {isSearchOpen && (
-                <div className="flex items-center gap-2 [padding:0.5rem_1.25rem] bg-white [border-bottom:1px_solid_var(--palette-e2e8f0)] shrink-0 [z-index:6]">
-                    <div className="flex-1 flex items-center gap-2 bg-slate-100 rounded-full px-3 py-1.5 min-w-0">
+                <div className="flex items-center gap-2 [padding:0.5rem_1.25rem] bg-white dark:bg-slate-900 [border-bottom:1px_solid_var(--palette-e2e8f0)] dark:[border-bottom-color:var(--color-slate-800)] shrink-0 [z-index:6]">
+                    <div className="flex-1 flex items-center gap-2 bg-slate-100 dark:bg-slate-800 rounded-full px-3 py-1.5 min-w-0">
                         <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs" aria-hidden="true" />
-                        <input type="text" value={searchQuery} autoFocus onChange={(e) => { setSearchQuery(e.target.value); setSelectedSearchId(null) }} onKeyDown={handleSearchKeyDown} placeholder="Tìm tin nhắn trong cuộc trò chuyện..." className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm text-slate-800 placeholder:text-slate-400" aria-label="Tìm tin nhắn" />
+                        <input type="text" value={searchQuery} autoFocus onChange={(e) => { setSearchQuery(e.target.value); setSelectedSearchId(null) }} onKeyDown={handleSearchKeyDown} placeholder="Tìm tin nhắn trong cuộc trò chuyện..." className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400" aria-label="Tìm tin nhắn" />
                     </div>
                     {searchLoadedCount !== null && (
-                        <span className="flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap">
-                            <i className="fa-solid fa-spinner fa-spin text-blue-600" aria-hidden="true" />
+                        <span className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            <i className="fa-solid fa-spinner fa-spin text-blue-600 dark:text-blue-400" aria-hidden="true" />
                             Đang tìm trong tin cũ…
-                            <button type="button" onClick={stopSearchLoad} className="px-2 py-0.5 text-xs font-medium text-slate-600 bg-slate-100 border-0 rounded-full hover:bg-slate-200 cursor-pointer">Dừng</button>
+                            <button type="button" onClick={stopSearchLoad} className="px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-0 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">Dừng</button>
                         </span>
                     )}
                     {searchQuery.trim() && (
-                        <span className="text-xs text-slate-500 whitespace-nowrap">{searchResults.length > 0 ? `${activeSearchIndex + 1}/${searchResults.length}` : 'Không tìm thấy'}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{searchResults.length > 0 ? `${activeSearchIndex + 1}/${searchResults.length}` : 'Không tìm thấy'}</span>
                     )}
-                    <button type="button" onClick={() => moveSearch(-1)} disabled={activeSearchIndex <= 0} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-default" title="Kết quả cũ hơn" aria-label="Kết quả cũ hơn">
+                    <button type="button" onClick={() => moveSearch(-1)} disabled={activeSearchIndex <= 0} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-default" title="Kết quả cũ hơn" aria-label="Kết quả cũ hơn">
                         <i className="fa-solid fa-chevron-up text-xs" aria-hidden="true" />
                     </button>
-                    <button type="button" onClick={() => moveSearch(1)} disabled={activeSearchIndex === -1 || activeSearchIndex >= searchResults.length - 1} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center hover:bg-slate-100 disabled:opacity-40 disabled:cursor-default" title="Kết quả mới hơn" aria-label="Kết quả mới hơn">
+                    <button type="button" onClick={() => moveSearch(1)} disabled={activeSearchIndex === -1 || activeSearchIndex >= searchResults.length - 1} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-default" title="Kết quả mới hơn" aria-label="Kết quả mới hơn">
                         <i className="fa-solid fa-chevron-down text-xs" aria-hidden="true" />
                     </button>
-                    <button type="button" onClick={closeSearch} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 flex items-center justify-center cursor-pointer hover:bg-slate-100" title="Đóng tìm kiếm" aria-label="Đóng tìm kiếm">
+                    <button type="button" onClick={closeSearch} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800" title="Đóng tìm kiếm" aria-label="Đóng tìm kiếm">
                         <i className="fa-solid fa-xmark" aria-hidden="true" />
                     </button>
                 </div>
             )}
             {isGroupChat && (
-                <div className="flex items-center justify-between [padding:0.5rem_1.25rem] bg-white [border-bottom:1px_solid_var(--palette-f1f5f9)] [font-size:0.8125rem] shrink-0 [z-index:5]">
-                    <div className="flex items-center gap-2 text-slate-700 min-w-0 overflow-hidden">
-                        <span className="text-sm text-blue-600 shrink-0">
+                <div className="flex items-center justify-between [padding:0.5rem_1.25rem] bg-white dark:bg-slate-900 [border-bottom:1px_solid_var(--palette-f1f5f9)] dark:[border-bottom-color:var(--color-slate-800)] [font-size:0.8125rem] shrink-0 [z-index:5]">
+                    <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 min-w-0 overflow-hidden">
+                        <span className="text-sm text-blue-600 dark:text-blue-400 shrink-0">
                             <i className="fa-solid fa-thumbtack" aria-hidden="true" />
                         </span>
                         <span className="whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
                             <strong>Tin ghim:</strong> Hạn chót demo đồ án giữa kỳ: Thứ 6 (20:00). Nhớ...
                         </span>
                     </div>
-                    <button type="button" className="text-blue-600 [font-size:0.8125rem] font-medium bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0 ml-3 hover:[text-decoration:underline]">Mở danh sách (3)</button>
+                    <button type="button" className="text-blue-600 dark:text-blue-400 [font-size:0.8125rem] font-medium bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0 ml-3 hover:[text-decoration:underline]">Mở danh sách (3)</button>
                 </div>
             )}
             {messagesError && !isNotInRoom && (
-                <div className="mx-4 mt-3 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm flex items-center justify-between shrink-0">
+                <div className="mx-4 mt-3 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-700 dark:text-red-400 rounded-lg text-sm flex items-center justify-between shrink-0">
                     <span className="flex items-center gap-2">
                         <i className="fa-solid fa-circle-exclamation text-red-500" aria-hidden="true" />
                         {messagesError}
@@ -771,17 +771,17 @@ export default function ChatArea({
                 </div>
             )}
 
-            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} className="flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} className="flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 dark:bg-slate-950 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                 {isNotInRoom ? (
                     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center max-w-sm mx-auto my-auto select-none">
-                        <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-2xl mb-4 shadow-sm border border-blue-100">
+                        <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-2xl mb-4 shadow-sm border border-blue-100 dark:border-blue-900/50">
                             <i className="fa-solid fa-users" aria-hidden="true" />
                         </div>
-                        <h3 className="text-base font-bold text-slate-800 mb-1.5">
+                        <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 mb-1.5">
                             Bạn chưa tham gia phòng này
                         </h3>
-                        <p className="text-xs text-slate-500 mb-5 leading-relaxed">
-                            Hãy tham gia phòng <span className="font-semibold text-slate-700">"{activeName}"</span> để xem lịch sử cuộc trò chuyện và gửi tin nhắn cùng mọi người.
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mb-5 leading-relaxed">
+                            Hãy tham gia phòng <span className="font-semibold text-slate-700 dark:text-slate-200">"{activeName}"</span> để xem lịch sử cuộc trò chuyện và gửi tin nhắn cùng mọi người.
                         </p>
                         <button
                             type="button"
@@ -801,7 +801,7 @@ export default function ChatArea({
                                     type="button"
                                     onClick={handleLoadMore}
                                     disabled={loadingMore || messagesStatus === 'loading'}
-                                    className="px-3.5 py-1.5 text-xs font-medium text-blue-600 bg-blue-50 border border-blue-200 rounded-full hover:bg-blue-100 cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+                                    className="px-3.5 py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-full hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-colors"
                                 >
                                     {loadingMore ? (
                                         <>
@@ -820,14 +820,14 @@ export default function ChatArea({
 
                         { messagesStatus === 'loading' && roomMessages.length === 0 && (
                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
-                                <i className="fa-solid fa-spinner fa-spin text-2xl text-blue-600" aria-hidden="true" />
+                                <i className="fa-solid fa-spinner fa-spin text-2xl text-blue-600 dark:text-blue-400" aria-hidden="true" />
                                 <span className="text-sm">Đang tải lịch sử tin nhắn...</span>
                             </div>
                         )}
 
                         {messagesStatus !== 'loading' && roomMessages.length === 0 && !messagesError && (
                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
-                                <i className={`text-3xl text-slate-300 ${isSelfChat ? 'fa-solid fa-cloud text-blue-400' : 'fa-regular fa-comments'}`} aria-hidden="true" />
+                                <i className={`text-3xl text-slate-300 dark:text-slate-600 ${isSelfChat ? 'fa-solid fa-cloud text-blue-400' : 'fa-regular fa-comments'}`} aria-hidden="true" />
                                 <span className="text-sm">{isGroupChat
                                     ? 'Chưa có tin nhắn nào trong phòng này'
                                     : isSelfChat
@@ -859,9 +859,9 @@ export default function ChatArea({
                                     <Fragment key={msg.id}>
                                     {dateSeparator}
                                     <div className="w-full flex items-center justify-center my-3 select-none">
-                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 text-slate-500 text-xs font-medium border border-slate-200/60 shadow-xs">
+                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 text-xs font-medium border border-slate-200/60 dark:border-slate-800/60 shadow-xs">
                                             <i className={`fa-solid ${isRemove ? 'fa-trash-can' : 'fa-camera'} text-slate-400 text-[11px]`} aria-hidden="true" />
-                                            <span><strong className="text-slate-700 font-semibold">{msg.name}</strong> {isRemove ? 'đã xóa ảnh nhóm' : 'đã cập nhật ảnh đại diện nhóm'}</span>
+                                            <span><strong className="text-slate-700 dark:text-slate-200 font-semibold">{msg.name}</strong> {isRemove ? 'đã xóa ảnh nhóm' : 'đã cập nhật ảnh đại diện nhóm'}</span>
                                             <span className="text-[10px] text-slate-400 ml-1">
                                                 {formatMessageTime(msg.createAt)}
                                             </span>
@@ -875,7 +875,7 @@ export default function ChatArea({
                                     <Fragment key={msg.id}>
                                     {dateSeparator}
                                     <div className="w-full flex items-center justify-center my-3 select-none">
-                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 text-slate-500 text-xs font-medium border border-slate-200/60 shadow-xs">
+                                        <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 text-xs font-medium border border-slate-200/60 dark:border-slate-800/60 shadow-xs">
                                             <i className="fa-solid fa-circle-info text-slate-400 text-[11px]" aria-hidden="true" />
                                             <span>{sysMsg.text}</span>
                                             <span className="text-[10px] text-slate-400 ml-1">
@@ -904,7 +904,7 @@ export default function ChatArea({
                                 {dateSeparator}
                                 <div
                                     data-message-id={msg.id}
-                                    className={`chat-message-row group flex items-start gap-3 [max-width:70%] ${isSearchOpen && activeSearchId === msg.id ? 'rounded-2xl ring-2 ring-amber-400 ring-offset-4' : ''} ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
+                                    className={`chat-message-row group flex items-start gap-3 [max-width:70%] ${isSearchOpen && activeSearchId === msg.id ? 'rounded-2xl ring-2 ring-amber-400 ring-offset-4 dark:ring-offset-slate-950' : ''} ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
                                     }`}
                                 >
                                     {!isSelf && (
@@ -922,7 +922,7 @@ export default function ChatArea({
                                     <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
                                         {!isSelf && (
                                             <div className="flex items-center gap-2 mb-1">
-                                                <span className="text-xs font-bold text-slate-900">{msg.name}</span>
+                                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{msg.name}</span>
                                                 <span className="[font-size:0.6875rem] text-slate-400">{formatMessageTime(msg.createAt)}</span>
                                             </div>
                                         )}
@@ -964,7 +964,7 @@ export default function ChatArea({
                                             <div
                                                 className={`${!extracted.text && (hasImages || hasVideos) && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                     ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
-                                                    : 'bg-white text-slate-800 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
+                                                    : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                                     }`}
                                             >
                                                 {hasStickers && (
@@ -999,7 +999,7 @@ export default function ChatArea({
                                                             const iconInfo = getFileIconInfo(file.name)
                                                             return (
                                                                 <div key={fileIdx} className={`flex items-center gap-2.5 p-2 rounded-xl transition duration-150 border ${
-                                                                        isSelf ? 'bg-white/15 border-white/25 hover:bg-white/20 text-white' : 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-800'}`}>
+                                                                        isSelf ? 'bg-white/15 border-white/25 hover:bg-white/20 text-white' : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'}`}>
                                                                     <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-base shrink-0 ${
                                                                             isSelf ? 'bg-white/20 text-white' : `${iconInfo.bg} ${iconInfo.color}`}`}>
                                                                         <i className={iconInfo.icon} aria-hidden="true" />
@@ -1009,12 +1009,12 @@ export default function ChatArea({
                                                                             {file.name || 'Tệp đính kèm'}
                                                                         </p>
                                                                         {file.size ? (
-                                                                            <span className={`text-[10px] block mt-0.5 ${isSelf ? 'text-blue-100' : 'text-slate-500'}`}>
+                                                                            <span className={`text-[10px] block mt-0.5 ${isSelf ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
                                                                                 {formatFileSize(file.size)}
                                                                             </span>) : null}
                                                                     </div>
                                                                     <a href={file.url} target="_blank" rel="noopener noreferrer" download={file.name || 'file'} className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition text-xs no-underline cursor-pointer ${
-                                                                            isSelf ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-white hover:bg-slate-200 text-slate-700 shadow-xs border border-slate-200'}`} title={`Tải xuống ${file.name || 'tệp'}`} aria-label={`Tải xuống ${file.name || 'tệp'}`}>
+                                                                            isSelf ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200 dark:border-slate-800'}`} title={`Tải xuống ${file.name || 'tệp'}`} aria-label={`Tải xuống ${file.name || 'tệp'}`}>
                                                                         <i className="fa-solid fa-download" aria-hidden="true" />
                                                                     </a>
                                                                 </div>
@@ -1040,7 +1040,7 @@ export default function ChatArea({
                                                             li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
                                                             a: ({ href, children }) => (
                                                                 <a href={href} target="_blank" rel="noopener noreferrer"
-                                                                    className={`underline underline-offset-2 font-medium break-all ${isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 hover:text-blue-800'}`}>
+                                                                    className={`underline underline-offset-2 font-medium break-all ${isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300'}`}>
                                                                     <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
                                                                     {children}
                                                                 </a>
@@ -1048,18 +1048,18 @@ export default function ChatArea({
                                                             code: ({ className, children }) => {
                                                                 const isBlock = Boolean(className) || String(children).includes('\n')
                                                                 if (isBlock) {
-                                                                    return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-slate-800'}`}>{children}</code>)
+                                                                    return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'}`}>{children}</code>)
                                                                 }
                                                                 return (
                                                                     <code
-                                                                        className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 text-pink-600'}`}>{children}
+                                                                        className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 dark:bg-slate-800 text-pink-600 dark:text-pink-400'}`}>{children}
                                                                     </code>
                                                                 )
                                                             },
                                                             pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
                                                             blockquote: ({ children }) => (
                                                                 <blockquote
-                                                                    className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 text-slate-700'}`}>{children}
+                                                                    className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`}>{children}
                                                                 </blockquote>
                                                             ),
                                                             p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
@@ -1074,9 +1074,9 @@ export default function ChatArea({
                                                 {msg.sendFailed ? (
                                                     <span className="text-red-500">
                                                         <i className="fa-solid fa-circle-exclamation mr-1" aria-hidden="true" />Không thể gửi ·{' '}
-                                                        <button type="button" onClick={() => handleRetrySend(msg.id)} className="bg-transparent border-0 p-0 font-semibold text-red-600 underline underline-offset-2 cursor-pointer hover:text-red-700">Gửi lại</button>
+                                                        <button type="button" onClick={() => handleRetrySend(msg.id)} className="bg-transparent border-0 p-0 font-semibold text-red-600 dark:text-red-400 underline underline-offset-2 cursor-pointer hover:text-red-700 dark:hover:text-red-400">Gửi lại</button>
                                                         {' · '}
-                                                        <button type="button" onClick={() => dispatch(discardFailedMessage(msg.id))} className="bg-transparent border-0 p-0 font-semibold text-slate-500 underline underline-offset-2 cursor-pointer hover:text-slate-700">Xoá</button>
+                                                        <button type="button" onClick={() => dispatch(discardFailedMessage(msg.id))} className="bg-transparent border-0 p-0 font-semibold text-slate-500 dark:text-slate-400 underline underline-offset-2 cursor-pointer hover:text-slate-700 dark:hover:text-slate-200">Xoá</button>
                                                     </span>
                                                 ) : isWaitingToSend ? (
                                                     <><i className="fa-regular fa-clock mr-1" aria-hidden="true" />{typeof uploadProgress === 'number' ? `Đang tải lên ${uploadProgress}%` : 'Đang gửi…'}</>
@@ -1091,7 +1091,7 @@ export default function ChatArea({
                                     </div>
                                     <div className={`flex items-center gap-0.5 self-center shrink-0 ${isSelf ? 'flex-row-reverse' : ''}`}>
                                         <div data-reaction-picker className="relative">
-                                            <button type="button" onClick={() => toggleReactionPicker(msg.id)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 hover:text-slate-700 ${openReactionMessageId === msg.id ? 'opacity-100 bg-slate-100 text-slate-700' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thả cảm xúc" aria-label="Thả cảm xúc" aria-haspopup="menu" aria-expanded={openReactionMessageId === msg.id}>
+                                            <button type="button" onClick={() => toggleReactionPicker(msg.id)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 ${openReactionMessageId === msg.id ? 'opacity-100 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thả cảm xúc" aria-label="Thả cảm xúc" aria-haspopup="menu" aria-expanded={openReactionMessageId === msg.id}>
                                                 <i className="fa-regular fa-face-smile" aria-hidden="true" />
                                             </button>
                                             {openReactionMessageId === msg.id && (
@@ -1105,27 +1105,27 @@ export default function ChatArea({
                                             )}
                                         </div>
                                         <div data-message-menu className="relative">
-                                        <button type="button" onClick={() => toggleMessageMenu(msg.id)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 hover:text-slate-700 ${openMenuMessageId === msg.id ? 'opacity-100 bg-slate-100 text-slate-700' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thao tác" aria-label="Thao tác với tin nhắn" aria-haspopup="menu" aria-expanded={openMenuMessageId === msg.id}>
+                                        <button type="button" onClick={() => toggleMessageMenu(msg.id)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 ${openMenuMessageId === msg.id ? 'opacity-100 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thao tác" aria-label="Thao tác với tin nhắn" aria-haspopup="menu" aria-expanded={openMenuMessageId === msg.id}>
                                             <i className="fa-solid fa-ellipsis" aria-hidden="true" />
                                         </button>
                                         {openMenuMessageId === msg.id && (
-                                            <div role="menu" className={`absolute top-full mt-1 z-20 w-48 py-1 bg-white rounded-xl border border-slate-200 shadow-lg select-none ${isSelf ? 'right-0' : 'left-0'}`}>
+                                            <div role="menu" className={`absolute top-full mt-1 z-20 w-48 py-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg select-none ${isSelf ? 'right-0' : 'left-0'}`}>
                                                 {copyText && (
-                                                <button type="button" role="menuitem" onClick={() => void handleCopyMessage(copyText)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100">
-                                                    <i className="fa-regular fa-copy w-4 text-slate-500" aria-hidden="true" />
+                                                <button type="button" role="menuitem" onClick={() => void handleCopyMessage(copyText)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                    <i className="fa-regular fa-copy w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Sao chép nội dung
                                                 </button>
                                                 )}
-                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100">
-                                                    <i className="fa-solid fa-reply w-4 text-slate-500" aria-hidden="true" />
+                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                    <i className="fa-solid fa-reply w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Trả lời
                                                 </button>
-                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100">
-                                                    <i className="fa-solid fa-thumbtack w-4 text-slate-500" aria-hidden="true" />
+                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                    <i className="fa-solid fa-thumbtack w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Ghim tin nhắn
                                                 </button>
-                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100">
-                                                    <i className="fa-regular fa-bookmark w-4 text-slate-500" aria-hidden="true" />
+                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                    <i className="fa-regular fa-bookmark w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Đánh dấu
                                                 </button>
                                             </div>
@@ -1139,53 +1139,53 @@ export default function ChatArea({
                     </>
                 )}
             </div>
-            <footer className="bg-white [border-top:1px_solid_var(--palette-e2e8f0)] flex flex-col select-none">
+            <footer className="bg-white dark:bg-slate-900 [border-top:1px_solid_var(--palette-e2e8f0)] dark:[border-top-color:var(--color-slate-800)] flex flex-col select-none">
                 {isNotInRoom ? (
-                    <div className="p-4 bg-slate-50 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+                    <div className="p-4 bg-slate-50 dark:bg-slate-950 text-center text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
                         <i className="fa-solid fa-lock text-slate-400" aria-hidden="true" />
                         <span>Bạn cần tham gia phòng để gửi tin nhắn</span>
                     </div> ) : (
                     <>
-                        <div className="flex items-center gap-2 [padding:0.45rem_1.25rem] [border-bottom:1px_solid_var(--palette-f1f5f9)]" role="toolbar" aria-label="Công cụ soạn thảo" onMouseDown={(e) => e.preventDefault()}>
-                            <button type="button" onClick={() => toggleFormat('h')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] font-extrabold ${activeFormats['h'] ? 'active' : ''}`} title="Tiêu đề (Heading)">H</button>
-                            <button type="button" onClick={() => toggleFormat('b')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-weight:900] ${activeFormats['b'] ? 'active' : ''}`} title="In đậm (Ctrl + B)">B</button>
-                            <button type="button" onClick={() => toggleFormat('i')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [font-style:italic] [font-family:Georgia,_'Times_New_Roman',_serif] font-semibold ${activeFormats['i'] ? 'active' : ''}`} title="In nghiêng (Ctrl + I)">I</button>
-                            <button type="button" onClick={() => toggleFormat('u')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [text-decoration:underline] [text-underline-offset:2px] font-bold ${activeFormats['u'] ? 'active' : ''}`} title="Gạch chân (Ctrl + U)">U</button>
-                            <button type="button" onClick={() => toggleFormat('s')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 [font-size:0.9375rem] [text-decoration:line-through] font-bold ${activeFormats['s'] ? 'active' : ''}`} title="Gạch ngang (Strikethrough)">S</button>
+                        <div className="flex items-center gap-2 [padding:0.45rem_1.25rem] [border-bottom:1px_solid_var(--palette-f1f5f9)] dark:[border-bottom-color:var(--color-slate-800)]" role="toolbar" aria-label="Công cụ soạn thảo" onMouseDown={(e) => e.preventDefault()}>
+                            <button type="button" onClick={() => toggleFormat('h')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [font-size:0.9375rem] font-extrabold ${activeFormats['h'] ? 'active' : ''}`} title="Tiêu đề (Heading)">H</button>
+                            <button type="button" onClick={() => toggleFormat('b')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [font-size:0.9375rem] [font-weight:900] ${activeFormats['b'] ? 'active' : ''}`} title="In đậm (Ctrl + B)">B</button>
+                            <button type="button" onClick={() => toggleFormat('i')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [font-size:0.9375rem] [font-style:italic] [font-family:Georgia,_'Times_New_Roman',_serif] font-semibold ${activeFormats['i'] ? 'active' : ''}`} title="In nghiêng (Ctrl + I)">I</button>
+                            <button type="button" onClick={() => toggleFormat('u')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [font-size:0.9375rem] [text-decoration:underline] [text-underline-offset:2px] font-bold ${activeFormats['u'] ? 'active' : ''}`} title="Gạch chân (Ctrl + U)">U</button>
+                            <button type="button" onClick={() => toggleFormat('s')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [font-size:0.9375rem] [text-decoration:line-through] font-bold ${activeFormats['s'] ? 'active' : ''}`} title="Gạch ngang (Strikethrough)">S</button>
                             <button
                                 type="button"
                                 onClick={() => toggleFormat('align')}
-                                className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 ${alignMode !== 'left' ? 'bg-blue-50 text-blue-600' : ''}`}
+                                className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 ${alignMode !== 'left' ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`}
                                 title={`Căn lề (Hiện tại: ${
                                 alignMode === 'center' ? 'Giữa' : alignMode === 'right' ? 'Phải' : 'Trái'} - Bấm để chuyển tiếp)`}>
                                 {alignMode === 'center' && <i className="fa-solid fa-align-center" aria-hidden="true" />}
                                 {alignMode === 'right' && <i className="fa-solid fa-align-right" aria-hidden="true" />}
                                 {alignMode === 'left' && <i className="fa-solid fa-align-left" aria-hidden="true" />}
                             </button>
-                            <button type="button" onClick={() => toggleFormat('link')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['link'] ? 'active' : ''}`} title="Chèn liên kết">
+                            <button type="button" onClick={() => toggleFormat('link')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 ${activeFormats['link'] ? 'active' : ''}`} title="Chèn liên kết">
                                 <i className="fa-solid fa-link" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => toggleFormat('code')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['code'] ? 'active' : ''}`} title="Chèn mã">
+                            <button type="button" onClick={() => toggleFormat('code')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 ${activeFormats['code'] ? 'active' : ''}`} title="Chèn mã">
                                 <i className="fa-solid fa-code" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => toggleFormat('quote')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['quote'] ? 'active' : ''}`} title="Trích dẫn (Quote)">
+                            <button type="button" onClick={() => toggleFormat('quote')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 ${activeFormats['quote'] ? 'active' : ''}`} title="Trích dẫn (Quote)">
                                 <i className="fa-solid fa-quote-left" aria-hidden="true" />
                             </button>
-                            <div className="[width:1px] [height:1.125rem] bg-slate-300 [margin:0_0.375rem]" />
-                            <button type="button" onClick={() => toggleFormat('ul')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['ul'] ? 'active' : ''}`} title="Danh sách dấu đầu dòng">
+                            <div className="[width:1px] [height:1.125rem] bg-slate-300 dark:bg-slate-600 [margin:0_0.375rem]" />
+                            <button type="button" onClick={() => toggleFormat('ul')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 ${activeFormats['ul'] ? 'active' : ''}`} title="Danh sách dấu đầu dòng">
                                 <i className="fa-solid fa-list-ul" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => toggleFormat('ol')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-50 [&.active]:text-blue-600 ${activeFormats['ol'] ? 'active' : ''}`} title="Danh sách số">
+                            <button type="button" onClick={() => toggleFormat('ol')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 ${activeFormats['ol'] ? 'active' : ''}`} title="Danh sách số">
                                 <i className="fa-solid fa-list-ol" aria-hidden="true" />
                             </button>
                         </div>
                         {(previewUrls.length > 0 || selectedDocFiles.length > 0) && (
-                            <div className="flex items-center gap-2 p-2 px-4 bg-slate-50 border-b border-slate-200 overflow-x-auto select-none">
+                            <div className="flex items-center gap-2 p-2 px-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 overflow-x-auto select-none">
                                 {previewUrls.map((url, idx) => {
                                     const file = selectedFiles[idx]
                                     const isVideo = file?.type.startsWith('video/')
                                     return (
-                                    <div key={idx} className="relative group shrink-0 w-16 h-16 rounded-lg overflow-hidden border border-slate-300 bg-black/5">
+                                    <div key={idx} className="relative group shrink-0 w-16 h-16 rounded-lg overflow-hidden border border-slate-300 dark:border-slate-700 bg-black/5">
                                             {isVideo ? (
                                                 <div className="w-full h-full relative bg-slate-900 flex items-center justify-center">
                                                     <video src={url} className="w-full h-full object-cover opacity-80" muted playsInline />
@@ -1207,12 +1207,12 @@ export default function ChatArea({
                                 {selectedDocFiles.map((doc, idx) => {
                                     const iconInfo = getFileIconInfo(doc.name)
                                     return (
-                                        <div key={idx} className="relative group shrink-0 flex items-center gap-2 p-2 pr-7 rounded-lg border border-slate-300 bg-white max-w-[200px]">
+                                        <div key={idx} className="relative group shrink-0 flex items-center gap-2 p-2 pr-7 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 max-w-[200px]">
                                             <div className={`w-8 h-8 rounded flex items-center justify-center text-sm shrink-0 ${iconInfo.bg} ${iconInfo.color}`}>
                                                 <i className={iconInfo.icon} aria-hidden="true" />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-xs font-medium text-slate-800 truncate m-0" title={doc.name}>
+                                                <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate m-0" title={doc.name}>
                                                     {doc.name}
                                                 </p>
                                                 <span className="text-[10px] text-slate-400 block">
@@ -1232,15 +1232,15 @@ export default function ChatArea({
                                 <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Nội dung tin nhắn" spellCheck={false}
                                     onInput={updateDraft} onFocus={closeSearch} onKeyDown={handleKeyDown} onKeyUp={refreshToolbar} onPaste={handlePaste} onDrop={(e) => e.preventDefault()}
                                     data-empty={!inputValue} data-placeholder={previewUrls.length > 0 || selectedDocFiles.length > 0 ? "Thêm chú thích..." : "Nhập tin nhắn..."}
-                                    className="w-full min-w-0 min-h-[2.5rem] max-h-32 overflow-y-auto select-text whitespace-pre-wrap break-words bg-slate-100 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 outline-none transition-all duration-150 focus:bg-white focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] data-[empty=true]:before:content-[attr(data-placeholder)] before:text-slate-400 before:pointer-events-none before:float-left before:w-0 before:whitespace-nowrap [&_h3]:text-lg [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:font-mono [&_code]:bg-slate-200 [&_code]:rounded [&_code]:px-1 [&_pre]:font-mono [&_pre]:bg-slate-200 [&_pre]:rounded [&_pre]:p-2 [&_a]:text-blue-600 [&_a]:underline"
+                                    className="w-full min-w-0 min-h-[2.5rem] max-h-32 overflow-y-auto select-text whitespace-pre-wrap break-words bg-slate-100 dark:bg-slate-800 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 dark:text-slate-100 outline-none transition-all duration-150 focus:bg-white dark:focus:bg-slate-900 focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] data-[empty=true]:before:content-[attr(data-placeholder)] before:text-slate-400 before:pointer-events-none before:float-left before:w-0 before:whitespace-nowrap [&_h3]:text-lg [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:font-mono [&_code]:bg-slate-200 dark:[&_code]:bg-slate-700 [&_code]:rounded [&_code]:px-1 [&_pre]:font-mono [&_pre]:bg-slate-200 dark:[&_pre]:bg-slate-700 [&_pre]:rounded [&_pre]:p-2 [&_a]:text-blue-600 dark:[&_a]:text-blue-400 [&_a]:underline"
                                 />
                             </div>
                             <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*,video/*" multiple className="hidden"/>
-                            <button type="button" onClick={() => fileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Gửi hình ảnh, video" aria-label="Gửi hình ảnh, video">
+                            <button type="button" onClick={() => fileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Gửi hình ảnh, video" aria-label="Gửi hình ảnh, video">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
                             </button>
                             <input type="file" ref={docFileInputRef} onChange={handleDocFileSelect} multiple className="hidden"/>
-                            <button type="button" onClick={() => docFileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
+                            <button type="button" onClick={() => docFileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
                                 <i className="fa-solid fa-paperclip" aria-hidden="true" />
                             </button>
                             <button
@@ -1250,7 +1250,7 @@ export default function ChatArea({
                                     setIsStickerPickerOpen((prev) => !prev)
                                     setIsEmojiPickerOpen(false)
                                 }}
-                                className={`w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 ${isStickerPickerOpen ? 'bg-blue-50 text-blue-600' : ''}`}
+                                className={`w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 ${isStickerPickerOpen ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`}
                                 title="Nhãn dán"
                                 aria-label="Nhãn dán"
                             >
@@ -1263,7 +1263,7 @@ export default function ChatArea({
                                     setIsEmojiPickerOpen((prev) => !prev)
                                     setIsStickerPickerOpen(false)
                                 }}
-                                className={`w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 hover:text-slate-900 ${isEmojiPickerOpen ? 'bg-blue-50 text-blue-600' : ''}`}
+                                className={`w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 ${isEmojiPickerOpen ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`}
                                 title="Biểu cảm"
                                 aria-label="Biểu cảm"
                             >

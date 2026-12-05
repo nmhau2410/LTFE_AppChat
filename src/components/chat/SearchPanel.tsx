@@ -121,7 +121,7 @@ export default function SearchPanel({
                 </div>
             ) : isCheckingUser && !hasAnyResults ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none">
-                    <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 text-2xl mb-3">
+                    <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 text-2xl mb-3">
                         <i className="fa-solid fa-spinner fa-spin" />
                     </div>
                     <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
@@ -131,7 +131,7 @@ export default function SearchPanel({
             ) : !hasAnyResults ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none">
                     <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 mb-4 shadow-sm">
-                        <i className="fa-solid fa-user-xmark text-3xl text-slate-300" />
+                        <i className="fa-solid fa-user-xmark text-3xl text-slate-300 dark:text-slate-600" />
                     </div>
                     <p className="text-base font-semibold text-slate-700 dark:text-slate-200">
                         Không tìm thấy kết quả
@@ -165,7 +165,7 @@ export default function SearchPanel({
                                         >
                                             <div className="relative shrink-0">
                                                 {isCloudItem ? (
-                                                    <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm bg-blue-100 text-blue-600 shrink-0 shadow-sm">
+                                                    <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 shrink-0 shadow-sm">
                                                         <i className="fa-solid fa-cloud text-sm" aria-hidden="true" />
                                                     </div>
                                                 ) : (
@@ -251,13 +251,13 @@ export default function SearchPanel({
                                                     className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm"
                                                     title="Nhóm"
                                                 >
-                                                    <i className="fa-solid fa-user-group text-[8px] text-blue-600" aria-hidden="true" />
+                                                    <i className="fa-solid fa-user-group text-[8px] text-blue-600 dark:text-blue-400" aria-hidden="true" />
                                                 </span>
                                             </div>
                                             <div className="flex-1 min-w-0">
                                                 <div className="flex items-center justify-between">
                                                     <div className="flex items-center gap-1.5 min-w-0">
-                                                        <i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />
+                                                        <i className="fa-solid fa-user-group text-blue-600 dark:text-blue-400 text-xs shrink-0" title="Nhóm" aria-hidden="true" />
                                                         <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                                                             {displayName}
                                                         </span>

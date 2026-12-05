@@ -77,7 +77,7 @@ export default function Login() {
                         </div>
                         <div className="text-center text-xs text-slate-500 dark:text-slate-400">
                             Bạn chưa có tài khoản?{' '}
-                            <Link to="/register" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400">
+                            <Link to="/register" className="font-semibold text-blue-600 hover:text-blue-700 dark:hover:text-blue-300 hover:underline dark:text-blue-400">
                                 Đăng ký ngay
                             </Link>
                         </div>

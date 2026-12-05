@@ -96,7 +96,7 @@ export default function Register() {
                         </div>
                         <div className="text-center text-xs text-slate-500 dark:text-slate-400">
                             Đã có tài khoản?{' '}
-                            <Link to="/login" className="font-semibold text-blue-600 hover:text-blue-700 hover:underline dark:text-blue-400">Đăng nhập</Link>
+                            <Link to="/login" className="font-semibold text-blue-600 hover:text-blue-700 dark:hover:text-blue-300 hover:underline dark:text-blue-400">Đăng nhập</Link>
                         </div>
                     </div>
                 </div>

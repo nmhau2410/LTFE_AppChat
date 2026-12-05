@@ -13,12 +13,12 @@ export default function ProfilePreviewCard({ avatarUrl, coverUrl, displayName, b
                 Xem trước hồ sơ
             </span>
             <div className="[border-radius:1rem] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [background-color:var(--card,_var(--palette-ffffff))] [box-shadow:0_1px_3px_0_rgba(0,_0,_0,_0.05)] overflow-hidden flex flex-col [transition:background-color_0.2s,_border-color_0.2s] dark:bg-slate-900 dark:border-slate-800">
-                <div className="h-28 w-full bg-slate-100 overflow-hidden relative">
+                <div className="h-28 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden relative">
                     <img src={coverUrl} alt="Ảnh bìa hồ sơ" className="w-full h-full [object-fit:cover]" />
                 </div>
 
                 <div className="-mt-9 ml-5 relative inline-block [align-self:flex-start] [z-index:10]">
-                    <img src={avatarUrl} alt={displayName} className="[width:4.25rem] [height:4.25rem] rounded-full [border:4px_solid_var(--card,_var(--palette-ffffff))] [box-shadow:0_2px_4px_0_rgba(0,_0,_0,_0.08)] [object-fit:cover] bg-slate-200 dark:border-slate-900" />
+                    <img src={avatarUrl} alt={displayName} className="[width:4.25rem] [height:4.25rem] rounded-full [border:4px_solid_var(--card,_var(--palette-ffffff))] [box-shadow:0_2px_4px_0_rgba(0,_0,_0,_0.08)] [object-fit:cover] bg-slate-200 dark:bg-slate-700 dark:border-slate-900" />
                     <span className="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 [border:2px_solid_var(--card,_var(--palette-ffffff))] dark:border-slate-900" aria-label="Trực tuyến" />
                 </div>
 
@@ -27,7 +27,7 @@ export default function ProfilePreviewCard({ avatarUrl, coverUrl, displayName, b
                         {displayName || 'Chưa đặt tên'}
                     </h3>
 
-                    <div className="bg-slate-50 [border:1px_solid_var(--palette-f1f5f9)] [border-radius:0.625rem] [padding:0.5rem_0.75rem] flex items-center gap-2 text-xs text-slate-600 font-medium mb-3.5 dark:[background-color:rgba(30,_41,_59,_0.6)] dark:border-slate-800 dark:text-slate-300">
+                    <div className="bg-slate-50 dark:bg-slate-950 [border:1px_solid_var(--palette-f1f5f9)] [border-radius:0.625rem] [padding:0.5rem_0.75rem] flex items-center gap-2 text-xs text-slate-600 font-medium mb-3.5 dark:[background-color:rgba(30,_41,_59,_0.6)] dark:border-slate-800 dark:text-slate-300">
                         <i className="fa-solid fa-venus-mars text-slate-400" aria-hidden="true" />
                         <span>Giới tính: {gender || 'Khác'}</span>
                     </div>

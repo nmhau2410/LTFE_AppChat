@@ -142,7 +142,7 @@ export default function ProfileTab() {
 
                 <div className="flex items-center gap-5 mb-6">
                     <div className="relative shrink-0">
-                        <img src={avatarUrl} alt={formData.displayName} className={`[width:4.25rem] [height:4.25rem] rounded-full [object-fit:cover] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] bg-slate-100 ${isUploadingAvatar ? 'opacity-50' : ''}`}/>
+                        <img src={avatarUrl} alt={formData.displayName} className={`[width:4.25rem] [height:4.25rem] rounded-full [object-fit:cover] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] bg-slate-100 dark:bg-slate-800 ${isUploadingAvatar ? 'opacity-50' : ''}`}/>
                         {isUploadingAvatar ? (
                             <div className="absolute inset-0 flex items-center justify-center bg-black/20 rounded-full">
                                 <i className="fa-solid fa-spinner fa-spin text-white text-lg" aria-hidden="true" />
@@ -157,7 +157,7 @@ export default function ProfileTab() {
                         </span>
                         <div className="flex items-center gap-2.5">
                             <input type="file" ref={avatarInputRef} onChange={handleAvatarChange} accept="image/*" className="hidden" />
-                            <button type="button" disabled={isUploadingAvatar} onClick={() => avatarInputRef.current?.click()} className="[padding:0.375rem_0.875rem] text-xs font-semibold [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:0.5rem] text-slate-700 bg-white cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700">
+                            <button type="button" disabled={isUploadingAvatar} onClick={() => avatarInputRef.current?.click()} className="[padding:0.375rem_0.875rem] text-xs font-semibold [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:0.5rem] text-slate-700 bg-white cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-slate-50 hover:border-slate-300 dark:hover:border-slate-700 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700">
                                 {isUploadingAvatar ? (
                                     <span className="flex items-center gap-1.5">
                                         <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
@@ -165,7 +165,7 @@ export default function ProfileTab() {
                                     </span>
                                 ) : ('Đổi ảnh')}
                             </button>
-                            <button type="button" disabled={isUploadingAvatar} onClick={handleRemoveAvatar} className="bg-transparent border-0 [padding:0.375rem_0.5rem] text-xs font-semibold text-red-500 cursor-pointer [transition:color_0.15s_ease-in-out] hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <button type="button" disabled={isUploadingAvatar} onClick={handleRemoveAvatar} className="bg-transparent border-0 [padding:0.375rem_0.5rem] text-xs font-semibold text-red-500 cursor-pointer [transition:color_0.15s_ease-in-out] hover:text-red-600 dark:hover:text-red-400 disabled:opacity-50 disabled:cursor-not-allowed">
                                 Xóa ảnh
                             </button>
                         </div>
@@ -176,7 +176,7 @@ export default function ProfileTab() {
                     <label className="block [font-size:0.8125rem] font-semibold text-slate-700 mb-1.5 dark:text-slate-300">
                         Ảnh bìa
                     </label>
-                    <div className="[height:8.5rem] w-full [border-radius:0.75rem] overflow-hidden relative bg-slate-100 [border:1px_solid_var(--border,_var(--palette-e2e8f0))]">
+                    <div className="[height:8.5rem] w-full [border-radius:0.75rem] overflow-hidden relative bg-slate-100 dark:bg-slate-800 [border:1px_solid_var(--border,_var(--palette-e2e8f0))]">
                         <img src={coverUrl} alt="Ảnh bìa" className={`w-full h-full [object-fit:cover] ${isUploadingCover ? 'opacity-50' : ''}`} />
                         {isUploadingCover && (
                             <div className="absolute inset-0 flex items-center justify-center bg-black/20">
@@ -184,7 +184,7 @@ export default function ProfileTab() {
                             </div>
                         )}
                         <input type="file" ref={coverInputRef} onChange={handleCoverChange} accept="image/*" className="hidden" />
-                        <button type="button" disabled={isUploadingCover} onClick={() => coverInputRef.current?.click()} className="absolute bottom-3 right-3 [background-color:rgba(255,_255,_255,_0.9)] [backdrop-filter:blur(4px)] [border:1px_solid_rgba(226,_232,_240,_0.9)] text-slate-800 [padding:0.4rem_0.75rem] [border-radius:0.5rem] text-xs font-semibold [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.05)] flex items-center gap-1.5 cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-white hover:[box-shadow:0_2px_4px_rgba(0,_0,_0,_0.08)] disabled:opacity-50 disabled:cursor-not-allowed dark:[background-color:rgba(15,_23,_42,_0.9)] dark:border-slate-700 dark:text-slate-200">
+                        <button type="button" disabled={isUploadingCover} onClick={() => coverInputRef.current?.click()} className="absolute bottom-3 right-3 [background-color:rgba(255,_255,_255,_0.9)] [backdrop-filter:blur(4px)] [border:1px_solid_rgba(226,_232,_240,_0.9)] text-slate-800 [padding:0.4rem_0.75rem] [border-radius:0.5rem] text-xs font-semibold [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.05)] flex items-center gap-1.5 cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-white dark:hover:bg-slate-900 hover:[box-shadow:0_2px_4px_rgba(0,_0,_0,_0.08)] disabled:opacity-50 disabled:cursor-not-allowed dark:[background-color:rgba(15,_23,_42,_0.9)] dark:border-slate-700 dark:text-slate-200">
                             {isUploadingCover ? (
                                 <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />Đang tải</>) : (
                                     <><i className="fa-solid fa-pen" aria-hidden="true" />Đổi ảnh</>)
@@ -247,7 +247,7 @@ export default function ProfileTab() {
                 </div>
 
                 <div className="[border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] pt-5 mt-6 flex items-center justify-end gap-3">
-                    <button type="button" onClick={handleReset} className="[padding:0.5rem_1rem] text-sm font-medium text-slate-500 bg-transparent border-0 [border-radius:0.5rem] cursor-pointer [transition:color_0.15s] hover:text-slate-900" >
+                    <button type="button" onClick={handleReset} className="[padding:0.5rem_1rem] text-sm font-medium text-slate-500 dark:text-slate-400 bg-transparent border-0 [border-radius:0.5rem] cursor-pointer [transition:color_0.15s] hover:text-slate-900 dark:hover:text-slate-100" >
                         Hủy
                     </button>
                     <button type="submit" disabled={isUploading} className="[padding:0.5rem_1.25rem] text-sm font-semibold text-white bg-blue-600 border-0 [border-radius:0.5rem] cursor-pointer [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:background-color_0.15s] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">

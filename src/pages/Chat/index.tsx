@@ -27,7 +27,7 @@ export default function Chat() {
                         <i className="fa-regular fa-comments" aria-hidden="true" />
                     </div>
                     <h2 className="text-xl font-bold text-slate-900 m-0 dark:text-white">
-                        Chào mừng đến với <span className="text-blue-600">YumeChat</span>
+                        Chào mừng đến với <span className="text-blue-600 dark:text-blue-400">YumeChat</span>
                     </h2>
                     <p className="text-sm text-slate-500 mt-2 max-w-sm leading-relaxed dark:text-slate-400">
                         Chọn một cuộc trò chuyện ở danh sách bên trái để bắt đầu nhắn tin và chia sẻ tệp.

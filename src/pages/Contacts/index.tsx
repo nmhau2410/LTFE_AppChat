@@ -180,7 +180,7 @@ export default function Contacts() {
                                 <i className="fa-solid fa-magnifying-glass text-slate-400 text-xs" aria-hidden="true" />
                                 <input type="text" value={filterQuery} onChange={(e) => setFilterQuery(e.target.value)} placeholder="Tìm trong danh bạ..." aria-label="Tìm trong danh bạ" className="flex-1 min-w-0 bg-transparent border-0 outline-none text-sm text-slate-800 placeholder:text-slate-400 dark:text-slate-100"/>
                                 {filterQuery && (
-                                    <button type="button" onClick={() => setFilterQuery('')} className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer p-0" aria-label="Xóa tìm kiếm">
+                                    <button type="button" onClick={() => setFilterQuery('')} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 bg-transparent border-0 cursor-pointer p-0" aria-label="Xóa tìm kiếm">
                                         <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
                                     </button>
                                 )}
@@ -197,7 +197,7 @@ export default function Contacts() {
                                     <span>Đang tải danh bạ</span>
                                 </div>
                             ) : chatStatus === 'failed' && contacts.length === 0 ? (
-                                <div className="py-16 text-center text-sm text-slate-500 flex flex-col items-center gap-2.5">
+                                <div className="py-16 text-center text-sm text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2.5">
                                     <span>Không thể tải danh sách liên hệ</span>
                                     <button type="button" onClick={() => void dispatch(refreshConversationList())} className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold border-0 cursor-pointer transition">
                                         Thử lại
@@ -233,8 +233,8 @@ export default function Contacts() {
                                                             </div>
                                                         </div>
                                                         <div className="flex items-center gap-2 shrink-0">
-                                                            <button type="button" onClick={() => handleOpenChat(contact.name)} className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-semibold border-0 cursor-pointer transition dark:bg-blue-950/40 dark:text-blue-400">Nhắn tin</button>
-                                                            <button type="button" onClick={handleAddFriend} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border-0 cursor-pointer transition dark:bg-slate-800 dark:text-slate-200">Kết bạn</button>
+                                                            <button type="button" onClick={() => handleOpenChat(contact.name)} className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-blue-600 text-xs font-semibold border-0 cursor-pointer transition dark:bg-blue-950/40 dark:text-blue-400">Nhắn tin</button>
+                                                            <button type="button" onClick={handleAddFriend} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 text-xs font-semibold border-0 cursor-pointer transition dark:bg-slate-800 dark:text-slate-200">Kết bạn</button>
                                                         </div>
                                                     </div>
                                                 )

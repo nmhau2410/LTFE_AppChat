@@ -122,25 +122,25 @@ export default function ChatSidebar({
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
             <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
                 <div className="text-2xl font-bold [letter-spacing:-0.025em] [line-height:1.25]">
-                    <span className="text-slate-900">Yume</span>
-                    <span className="text-blue-600">Chat</span>
+                    <span className="text-slate-900 dark:text-slate-100">Yume</span>
+                    <span className="text-blue-600 dark:text-blue-400">Chat</span>
                 </div>
                 <div className="flex items-center gap-2">
-                    <div className={`flex-1 flex items-center bg-slate-100 rounded-full [padding:0.45rem_0.875rem] gap-2 transition-all ${isSearching ? 'ring-2 ring-blue-500/20 bg-white border border-blue-400' : ''}`}>
-                        <i className={`fa-solid fa-magnifying-glass [font-size:0.85rem] ${isSearching ? 'text-blue-600' : 'text-slate-400'}`} aria-hidden="true" />
+                    <div className={`flex-1 flex items-center bg-slate-100 dark:bg-slate-800 rounded-full [padding:0.45rem_0.875rem] gap-2 transition-all ${isSearching ? 'ring-2 ring-blue-500/20 bg-white dark:bg-slate-900 border border-blue-400' : ''}`}>
+                        <i className={`fa-solid fa-magnifying-glass [font-size:0.85rem] ${isSearching ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`} aria-hidden="true" />
                         <input
                             type="text"
                             value={searchQuery}
                             onFocus={() => setIsSearching(true)}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Tìm kiếm tin nhắn, bạn bè."
-                            className="w-full bg-transparent border-0 outline-none [font-size:0.8125rem] text-slate-800 placeholder:text-slate-400"
+                            className="w-full bg-transparent border-0 outline-none [font-size:0.8125rem] text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
                         />
                         {searchQuery && (
                             <button
                                 type="button"
                                 onClick={() => setSearchQuery('')}
-                                className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer p-0.5"
+                                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 bg-transparent border-0 cursor-pointer p-0.5"
                                 title="Xóa tìm kiếm"
                             >
                                 <i className="fa-solid fa-circle-xmark text-xs" />
@@ -154,20 +154,20 @@ export default function ChatSidebar({
                                 setIsSearching(false)
                                 setSearchQuery('')
                             }}
-                            className="px-2.5 py-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition border-0 bg-transparent cursor-pointer"
+                            className="px-2.5 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition border-0 bg-transparent cursor-pointer"
                         >
                             Đóng
                         </button>
                     ) : (
                         <>
-                            <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Thêm bạn bè">
+                            <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 dark:text-slate-400 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Thêm bạn bè">
                                 <i className="fa-solid fa-user-plus" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => setIsCreateRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Tạo phòng" aria-label="Tạo phòng">
+                            <button type="button" onClick={() => setIsCreateRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 dark:text-slate-400 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Tạo phòng" aria-label="Tạo phòng">
                                 <i className="fa-solid fa-user-group" aria-hidden="true" />
                                 <span className="absolute [top:-2px] [right:-2px] [font-size:0.625rem] [font-weight:900]">+</span>
                             </button>
-                            <button type="button" onClick={() => setIsJoinRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 hover:bg-slate-100" title="Tham gia phòng" aria-label="Tham gia phòng">
+                            <button type="button" onClick={() => setIsJoinRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 dark:text-slate-400 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Tham gia phòng" aria-label="Tham gia phòng">
                                 <i className="fa-solid fa-right-to-bracket" aria-hidden="true" />
                             </button>
                         </>
@@ -190,17 +190,17 @@ export default function ChatSidebar({
             ) : (
                 <>
                     <div className="shrink-0 flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
-                        <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
-                        <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
-                        <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 text-slate-600 [transition:all_0.15s] hover:bg-slate-200 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
+                        <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
+                        <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
+                        <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
                     </div>
-                    <div className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+                    <div className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                         {(status === 'loading' || status === 'idle') && conversations.length === 0 ? (
                             <div className="flex items-center justify-center p-8 text-sm text-slate-400 gap-2">
                                 <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
                                 <span>Đang tải</span>
                             </div>) : status === 'failed' && conversations.length === 0 ? (
-                            <div className="text-center p-8 text-sm text-slate-500 flex flex-col items-center gap-2.5">
+                            <div className="text-center p-8 text-sm text-slate-500 dark:text-slate-400 flex flex-col items-center gap-2.5">
                                 <i className="fa-solid fa-circle-exclamation text-amber-500 text-lg" aria-hidden="true" />
                                 <span>Không thể tải danh sách cuộc trò chuyện</span>
                                 <button type="button" onClick={() => dispatch(refreshConversationList())} className="text-xs bg-blue-600 text-white px-3.5 py-1.5 rounded-full cursor-pointer border-0 hover:bg-blue-700 transition">Thử lại</button>
@@ -228,13 +228,13 @@ export default function ChatSidebar({
                                             dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
                                             onSelectConversation?.(item)
                                         }}
-                                        className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 [&.active]:[background-color:var(--palette-edf3fe)] ${
-                                            isActive ? 'active bg-[#edf3fe]' : ''
+                                        className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 dark:hover:bg-slate-950 [&.active]:[background-color:var(--palette-edf3fe)] dark:[&.active]:bg-blue-950/40 ${
+                                            isActive ? 'active bg-[#edf3fe] dark:bg-blue-950/40' : ''
                                         }`}
                                     >
                                         <div className="relative shrink-0">
                                             {isCloudItem ? (
-                                                <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-base bg-blue-100 text-blue-600 shrink-0 shadow-sm">
+                                                <div className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-base bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 shrink-0 shadow-sm">
                                                     <i className="fa-solid fa-cloud text-lg" aria-hidden="true" />
                                                 </div>
                                             ) : isGroup && groupAvatar ? (
@@ -251,17 +251,17 @@ export default function ChatSidebar({
                                             )}
                                             {isCloudItem ? null : item.type === 1 ? (
                                                 <span
-                                                    className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)]"
+                                                    className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center [font-size:0.5625rem] [box-shadow:0_0_0_2px_var(--palette-ffffff)] dark:[box-shadow:0_0_0_2px_var(--color-slate-900)]"
                                                     title="Nhóm"
                                                 >
-                                                    <i className="fa-solid fa-user-group text-blue-600" aria-hidden="true" />
+                                                    <i className="fa-solid fa-user-group text-blue-600 dark:text-blue-400" aria-hidden="true" />
                                                 </span>
                                             ) : (
                                                 <span
-                                                    className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white flex items-center justify-center [box-shadow:0_0_0_2px_var(--palette-ffffff)]"
+                                                    className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center [box-shadow:0_0_0_2px_var(--palette-ffffff)] dark:[box-shadow:0_0_0_2px_var(--color-slate-900)]"
                                                     title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                                 >
-                                                    <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+                                                    <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
                                                 </span>
                                             )}
                                         </div>
@@ -271,14 +271,14 @@ export default function ChatSidebar({
                                                     {isCloudItem ? (
                                                         <i className="fa-solid fa-cloud text-blue-500 text-xs shrink-0" title="Cloud của tôi" aria-hidden="true" />
                                                     ) : item.type === 1 ? (
-                                                        <i className="fa-solid fa-user-group text-blue-600 text-xs shrink-0" title="Nhóm" aria-hidden="true" />
+                                                        <i className="fa-solid fa-user-group text-blue-600 dark:text-blue-400 text-xs shrink-0" title="Nhóm" aria-hidden="true" />
                                                     ) : (
                                                         <span
-                                                            className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`}
+                                                            className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`}
                                                             title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                                                         />
                                                     )}
-                                                    <span className="text-sm font-semibold text-slate-900 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
+                                                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
                                                         {displayName}
                                                     </span>
                                                     {unreadCount > 0 && (
@@ -297,7 +297,7 @@ export default function ChatSidebar({
                                                     {item.actionTime ? formatActionTime(item.actionTime) : ''}
                                                 </span>
                                             </div>
-                                            <span className="text-xs text-slate-500 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
+                                            <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
                                                 {formatPreviewMessage(item.lastMessage) || (isCloudItem ? 'Lưu trữ đám mây cá nhân' : item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng')}
                                             </span>
                                         </div>

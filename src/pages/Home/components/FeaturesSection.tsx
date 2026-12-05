@@ -26,9 +26,9 @@ export default function FeaturesSection() {
     return (
         <section className="py-12 sm:py-16">
             <div className="mx-auto max-w-3xl text-center">
-                <h2 className="text-xl font-bold tracking-tight text-[#0a388a] sm:text-2xl">
+                <h2 className="text-xl font-bold tracking-tight text-[#0a388a] dark:text-blue-300 sm:text-2xl">
                     Không gian chuyện trò được kiến tạo cho bạn</h2>
-                <p className="mt-2 text-xs leading-relaxed text-slate-500 sm:text-sm">
+                <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:text-sm">
                     Khám phá môi trường giao tiếp liền mạch, an toàn và ngập tràn niềm vui cùng hội bạn thân thiết.
                 </p>
             </div>
@@ -36,12 +36,12 @@ export default function FeaturesSection() {
             <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3 lg:gap-8">
                 {featureList.map((item) => (
                     <div key={item.id}
-                        className="flex flex-col items-center rounded-3xl bg-[#eff5ff] p-6 text-center transition-transform duration-200 hover:-translate-y-1 sm:p-8">
+                        className="flex flex-col items-center rounded-3xl bg-[#eff5ff] dark:bg-slate-900 p-6 text-center transition-transform duration-200 hover:-translate-y-1 sm:p-8">
                         <div className="mb-6 flex h-40 w-full items-center justify-center">
                             <img src={item.image} alt={item.title} className="max-h-full max-w-full object-contain"/>
                         </div>
-                        <h3 className="text-base font-bold text-[#0a388a] sm:text-lg">{item.title}</h3>
-                        <p className="mt-2 text-xs leading-relaxed text-slate-600 sm:text-sm">{item.description}</p>
+                        <h3 className="text-base font-bold text-[#0a388a] dark:text-blue-300 sm:text-lg">{item.title}</h3>
+                        <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">{item.description}</p>
                     </div>
                 ))}
             </div>

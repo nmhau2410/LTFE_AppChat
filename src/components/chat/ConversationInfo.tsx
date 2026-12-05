@@ -68,18 +68,18 @@ export default function ConversationInfo({
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin hội thoại">
             <div className="flex items-center justify-between [padding:1rem_1rem_0.875rem_1rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
-                <div className="flex items-center gap-2 [font-size:0.9375rem] font-bold text-slate-900">
-                    <i className="fa-solid fa-circle-info text-blue-600 text-base" aria-hidden="true" />
+                <div className="flex items-center gap-2 [font-size:0.9375rem] font-bold text-slate-900 dark:text-slate-100">
+                    <i className="fa-solid fa-circle-info text-blue-600 dark:text-blue-400 text-base" aria-hidden="true" />
                     <span>Thông tin hội thoại</span>
                 </div>
-                <button type="button" onClick={onClose} className="bg-transparent border-0 text-slate-400 cursor-pointer text-base p-1 [border-radius:0.375rem] flex items-center justify-center [transition:color_0.15s] hover:text-slate-900" title="Đóng" aria-label="Đóng thông tin hội thoại">                    <i className="fa-solid fa-xmark" aria-hidden="true" />
+                <button type="button" onClick={onClose} className="bg-transparent border-0 text-slate-400 cursor-pointer text-base p-1 [border-radius:0.375rem] flex items-center justify-center [transition:color_0.15s] hover:text-slate-900 dark:hover:text-slate-100" title="Đóng" aria-label="Đóng thông tin hội thoại">                    <i className="fa-solid fa-xmark" aria-hidden="true" />
                 </button>
             </div>
-            <div className="flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+            <div className="flex-1 min-h-0 overflow-y-auto [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                 <div className="flex flex-col items-center [padding:1.25rem_1rem_1rem_1rem]">
                     <div className="relative mb-3">
                         {isSelf ? (
-                            <div className="[width:4.75rem] [height:4.75rem] rounded-full font-bold text-2xl flex items-center justify-center shadow-sm bg-blue-100 text-blue-600">
+                            <div className="[width:4.75rem] [height:4.75rem] rounded-full font-bold text-2xl flex items-center justify-center shadow-sm bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400">
                                 <i className="fa-solid fa-cloud text-3xl" aria-hidden="true" />
                             </div>
                         ) : (
@@ -95,23 +95,23 @@ export default function ConversationInfo({
                         </div>
                         <span
                             className={`absolute [bottom:2px] [right:2px] w-3.5 h-3.5 rounded-full ${
-                                isOnline ? 'bg-emerald-500' : 'bg-slate-300'
-                            } [box-shadow:0_0_0_2px_var(--palette-ffffff)]`}
+                                isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'
+                            } [box-shadow:0_0_0_2px_var(--palette-ffffff)] dark:[box-shadow:0_0_0_2px_var(--color-slate-900)]`}
                             title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                         />
                             </>
                         )}
                     </div>
                     <div className="flex flex-col items-center gap-1 mb-5">
-                        <span className="text-base font-bold text-slate-900">{isSelf ? 'Cloud của tôi' : activeName}</span>
+                        <span className="text-base font-bold text-slate-900 dark:text-slate-100">{isSelf ? 'Cloud của tôi' : activeName}</span>
                         {isSelf ? (
-                            <span className="text-xs text-slate-500 text-center">
+                            <span className="text-xs text-slate-500 dark:text-slate-400 text-center">
                                 Lưu tin nhắn, ảnh và tệp của bạn
                             </span>
                         ) : (
                         <div className="flex items-center gap-1.5">
-                            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-                            <span className={`text-xs ${isOnline ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
+                            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                            <span className={`text-xs ${isOnline ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-slate-400'}`}>
                                 {isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
                             </span>
                         </div>
@@ -120,30 +120,30 @@ export default function ConversationInfo({
                     {!isSelf && (
                     <div className="flex items-center justify-around w-full mb-3">
                         <button type="button" onClick={() => dispatch(toggleMute(pinKey))} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
-                            <div className={`w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 [.conversation-action-item:hover_&]:text-slate-900 ${isMuted ? 'text-blue-600 bg-blue-50' : ''}`}>
+                            <div className={`w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 dark:[.conversation-action-item:hover_&]:bg-slate-700 [.conversation-action-item:hover_&]:text-slate-900 dark:[.conversation-action-item:hover_&]:text-slate-100 ${isMuted ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40' : ''}`}>
                                 <i className={`fa-${isMuted ? 'solid fa-bell-slash' : 'regular fa-bell'}`} aria-hidden="true" />
                             </div>
-                            <span className="[font-size:0.6875rem] text-slate-500">{isMuted ? 'Bật chuông' : 'Tắt chuông'}</span>
+                            <span className="[font-size:0.6875rem] text-slate-500 dark:text-slate-400">{isMuted ? 'Bật chuông' : 'Tắt chuông'}</span>
                         </button>
                         <button type="button" onClick={() => dispatch(togglePin(pinKey))} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
-                            <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm [transition:all_0.15s] ${isPinned ? 'bg-blue-50 text-blue-600 [.conversation-action-item:hover_&]:bg-blue-100' : 'bg-slate-100 text-slate-600 [.conversation-action-item:hover_&]:bg-slate-200 [.conversation-action-item:hover_&]:text-slate-900'}`}>
+                            <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm [transition:all_0.15s] ${isPinned ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 [.conversation-action-item:hover_&]:bg-blue-100 dark:[.conversation-action-item:hover_&]:bg-blue-900/40' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [.conversation-action-item:hover_&]:bg-slate-200 dark:[.conversation-action-item:hover_&]:bg-slate-700 [.conversation-action-item:hover_&]:text-slate-900 dark:[.conversation-action-item:hover_&]:text-slate-100'}`}>
                                 <i className="fa-solid fa-thumbtack" aria-hidden="true" />
                             </div>
-                            <span className="[font-size:0.6875rem] text-slate-500">{isPinned ? 'Bỏ ghim' : 'Ghim hội thoại'}</span>
+                            <span className="[font-size:0.6875rem] text-slate-500 dark:text-slate-400">{isPinned ? 'Bỏ ghim' : 'Ghim hội thoại'}</span>
                         </button>
                         <button type="button" className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
-                            <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 [.conversation-action-item:hover_&]:text-slate-900">
+                            <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 dark:[.conversation-action-item:hover_&]:bg-slate-700 [.conversation-action-item:hover_&]:text-slate-900 dark:[.conversation-action-item:hover_&]:text-slate-100">
                                 <i className="fa-solid fa-user-plus" aria-hidden="true" />
                             </div>
-                            <span className="[font-size:0.6875rem] text-slate-500">Tạo nhóm</span>
+                            <span className="[font-size:0.6875rem] text-slate-500 dark:text-slate-400">Tạo nhóm</span>
                         </button>
                     </div>
                     )}
                 </div>
                 <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-3">
                     <button type="button" onClick={() => setIsMediaOpen(!isMediaOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
-                        <div className="flex items-center gap-2 [font-size:0.8125rem] font-semibold text-slate-900">
-                            <i className="fa-regular fa-images text-slate-500 text-sm" aria-hidden="true" />
+                        <div className="flex items-center gap-2 [font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100">
+                            <i className="fa-regular fa-images text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
                             <span>Ảnh &amp; Video ({mediaList.length})</span>
                     </div>
                         <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMediaOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
@@ -161,7 +161,7 @@ export default function ConversationInfo({
                                                 <>
                                                     <video src={item.url} className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition" preload="metadata" />
                                                     <div className="absolute inset-0 bg-black/25 flex items-center justify-center transition group-hover:bg-black/40">
-                                                        <div className="w-6 h-6 rounded-full bg-white/90 text-slate-800 flex items-center justify-center text-[10px] shadow-sm pl-0.5">
+                                                        <div className="w-6 h-6 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-800 dark:text-slate-100 flex items-center justify-center text-[10px] shadow-sm pl-0.5">
                                                             <i className="fa-solid fa-play" aria-hidden="true" />
                                                         </div>
                                                     </div>
@@ -169,12 +169,12 @@ export default function ConversationInfo({
                                         </div>
                                     ))}
                                     {!showAllMedia && mediaList.length > 6 && (
-                                        <div onClick={() => setShowAllMedia(true)} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 text-blue-600 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 font-bold select-none" title="Xem thêm">
+                                        <div onClick={() => setShowAllMedia(true)} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 dark:hover:bg-blue-900/40 font-bold select-none" title="Xem thêm">
                                             <span>+{mediaList.length - 5}</span>
                                         </div>)}
                                 </div>
                                 {mediaList.length > 6 && (
-                                    <button type="button" onClick={() => setShowAllMedia(!showAllMedia)} className="text-center text-xs text-blue-600 font-medium cursor-pointer bg-transparent border-0 mt-1 [transition:color_0.15s] hover:[text-decoration:underline] font-semibold mt-0.5">
+                                    <button type="button" onClick={() => setShowAllMedia(!showAllMedia)} className="text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 [transition:color_0.15s] hover:[text-decoration:underline] font-semibold mt-0.5">
                                         {showAllMedia ? 'Thu gọn' : 'Xem tất cả >'}
                                     </button>
                                 )}
@@ -184,8 +184,8 @@ export default function ConversationInfo({
                 </div>
                 <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5">
                     <button type="button" onClick={() => setIsFilesOpen(!isFilesOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
-                        <div className="flex items-center gap-2 [font-size:0.8125rem] font-semibold text-slate-900">
-                            <i className="fa-regular fa-folder text-slate-500 text-sm" aria-hidden="true" />
+                        <div className="flex items-center gap-2 [font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100">
+                            <i className="fa-regular fa-folder text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
                             <span>Tài liệu đã chia sẻ ({fileList.length})</span>
                         </div>
                         <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isFilesOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
@@ -201,12 +201,12 @@ export default function ConversationInfo({
                                     const iconInfo = getFileIconInfo(file.name)
                                     const fileName = file.name || file.url.split('/').pop()?.split('?')[0] || 'Tệp đính kèm'
                                     return (
-                                        <div key={index} onClick={() => void downloadFile(file.url, fileName)} className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 border border-slate-100 hover:bg-slate-100/80 transition cursor-pointer group" title="Bấm để tải về">
+                                        <div key={index} onClick={() => void downloadFile(file.url, fileName)} className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition cursor-pointer group" title="Bấm để tải về">
                                             <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 ${iconInfo.bg} ${iconInfo.color}`}>
                                                 <i className={iconInfo.icon} aria-hidden="true" />
                                             </div>
                                             <div className="flex-1 min-w-0 pr-1">
-                                                <p className="text-xs font-semibold text-slate-800 truncate m-0" title={fileName}>
+                                                <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate m-0" title={fileName}>
                                                     {fileName}
                                                 </p>
                                                 <span className="text-[10px] text-slate-400 block mt-0.5">
@@ -216,14 +216,14 @@ export default function ConversationInfo({
                                             <button type="button" onClick={(e) => {
                                                     e.stopPropagation()
                                                     void downloadFile(file.url, fileName)
-                                                }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition text-xs cursor-pointer bg-white hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200 shadow-xs" title={`Tải xuống ${fileName}`} aria-label={`Tải xuống ${fileName}`}>
+                                                }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition text-xs cursor-pointer bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xs" title={`Tải xuống ${fileName}`} aria-label={`Tải xuống ${fileName}`}>
                                                 <i className="fa-solid fa-download" aria-hidden="true" />
                                             </button>
                                         </div>
                                     )
                                 })}
                                 {fileList.length > 5 && (
-                                    <button type="button" onClick={() => setShowAllFiles(!showAllFiles)} className="text-center text-xs text-blue-600 font-semibold cursor-pointer bg-transparent border-0 mt-1 hover:underline">
+                                    <button type="button" onClick={() => setShowAllFiles(!showAllFiles)} className="text-center text-xs text-blue-600 dark:text-blue-400 font-semibold cursor-pointer bg-transparent border-0 mt-1 hover:underline">
                                         {showAllFiles ? 'Thu gọn' : `Xem tất cả (${fileList.length}) >`}
                                     </button>
                                 )}
@@ -232,15 +232,15 @@ export default function ConversationInfo({
                     )}
                 </div>
                 <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5 pb-8">
-                    <div className="[font-size:0.8125rem] font-semibold text-slate-900 mb-1">Cài đặt cuộc trò chuyện</div>
-                    <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:hover:text-red-700">
+                    <div className="[font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100 mb-1">Cài đặt cuộc trò chuyện</div>
+                    <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400">
                         <span className="text-sm w-5 flex justify-center">
                             <i className="fa-regular fa-trash-can" aria-hidden="true" />
                         </span>
                         <span>Xóa lịch sử trò chuyện</span>
                     </button>
                     {!isSelf && (
-                    <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 [&.danger]:text-red-600 [&.danger]:hover:text-red-700 danger">
+                    <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400 danger">
                         <span className="text-sm w-5 flex justify-center">
                             <i className="fa-solid fa-ban" aria-hidden="true" />
                         </span>

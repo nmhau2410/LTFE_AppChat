@@ -7,7 +7,7 @@ export default function HomeFooter() {
         { label: 'Chia sẻ tệp', path: '#' },
         { label: 'Tiện ích bot', path: '#' },]
     const resourceLinks = [
-        { label: 'Hướng dẫn nhanh', path: '#' },
+        { label: 'Hướng dẫn nhanh', path: '/guide' },
         { label: 'Nhật ký cập nhật', path: '#' },
         { label: 'Trạng thái hệ thống', path: '#' },
         { label: 'Hỗ trợ', path: '/support' },]

@@ -10,6 +10,7 @@ import ComingSoon from '@/pages/ComingSoon'
 import Terms from '@/pages/Terms'
 import Privacy from '@/pages/Privacy'
 import Support from '@/pages/Support'
+import QuickGuide from '@/pages/QuickGuide'
 import JoinRoomByLink from '@/pages/JoinRoom'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import GuestRoute from '@/routes/GuestRoute'
@@ -35,6 +36,7 @@ export const router = createBrowserRouter(
         { path: '/terms', element: <Terms /> },
         { path: '/privacy', element: <Privacy /> },
         { path: '/support', element: <Support /> },
+        { path: '/guide', element: <QuickGuide /> },
         { path: '/coming-soon', element: <ComingSoon /> },
         { path: '*', element: <NotFound /> },],
     {basename: import.meta.env.DEV ? RouterBase.Dev : RouterBase.Prod,})

@@ -6,11 +6,12 @@ import ImageModal from '@/components/common/ImageModal'
 import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import MemberProfileModal from './MemberProfileModal'
+import DeleteConversationModal from './DeleteConversationModal'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { useHref } from 'react-router-dom'
-import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget } from '@/store/slices/chatSlice'
-import { getConversationPinKey, isHiddenMessage, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget, conversationPreviewReplaced } from '@/store/slices/chatSlice'
+import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
@@ -51,7 +52,17 @@ export default function GroupInfo({
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
     const allMessages = useAppSelector((state) => state.chat.messages)
     const hiddenMessages = useAppSelector((state) => state.ui.hidden)
-    const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m))
+    const historyKey = getConversationPinKey(groupName, 1)
+    const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt[historyKey])
+    const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !isClearedFromHistory(historyClearedAt, m.createAt))
+    const [showDeleteConversation, setShowDeleteConversation] = useState(false)
+    const handleDeleteConversation = () => {
+        dispatch(clearConversationHistory({ conversationKey: historyKey, clearedAt: getHistoryClearMark(allMessages) }))
+        dispatch(conversationPreviewReplaced({ conversation: { name: groupName, type: 1 } }))
+        setShowDeleteConversation(false)
+        dispatch(setCurrentChatTarget(null))
+        toast.success('Đã xóa cuộc trò chuyện trên thiết bị này')
+    }
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const messagesError = useAppSelector((state) => state.chat.messagesError)
@@ -466,11 +477,11 @@ export default function GroupInfo({
                         </div>
                         <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2">
                             <div className="[font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100 [margin-bottom:0.15rem]">Cài đặt cuộc trò chuyện</div>
-                            <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:font-medium [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400">
+                            <button type="button" onClick={() => setShowDeleteConversation(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:font-medium [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400">
                                 <span className="text-sm w-5 flex justify-center">
                                     <i className="fa-regular fa-trash-can" aria-hidden="true" />
                                 </span>
-                                <span>Xóa lịch sử trò chuyện</span>
+                                <span>Xóa trò chuyện</span>
                             </button>
                             <button type="button" onClick={() => setShowLeave(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:font-medium [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400 danger">
                                 <span className="text-sm w-5 flex justify-center">
@@ -496,6 +507,7 @@ export default function GroupInfo({
                     onClose={() => setAvatarLightboxOpen(false)}
                 />
             )}
+            <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
             <LeaveRoomModal isOpen={showLeave} roomName={groupName} loading={loading} onClose={() => setShowLeave(false)} onConfirm={handleLeaveRoom} />
             <MemberProfileModal member={profileMember} isOnline={profileMember ? profileMember.isYou || Boolean(userOnlineMap[profileMember.name.trim()]) : false} palette={getAvatarPalette(profileMember?.name ?? '')} onClose={() => setProfileMember(null)} onMessage={(name) => { setProfileMember(null); handleMessagePrivately(name) }} />
             <OwnerCannotLeaveModal isOpen={showOwner} roomName={groupName} onClose={() => setShowOwner(false)} />

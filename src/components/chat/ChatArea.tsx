@@ -16,7 +16,7 @@ import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
-import { hideMessage, isHiddenMessage, normalizeBlockedName, toggleBlock } from '@/store/slices/uiSlice'
+import { getConversationPinKey, hideMessage, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, toggleBlock } from '@/store/slices/uiSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallStartTime, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
@@ -156,15 +156,16 @@ export default function ChatArea({
     const messagesStatus = useAppSelector((state) => state.chat.messagesStatus)
     const messagesError = useAppSelector((state) => state.chat.messagesError)
     const messagesPage = useAppSelector((state) => state.chat.messagesPage)
-    const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
+    const hasMoreServerMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const hiddenMessages = useAppSelector((state) => state.ui.hidden)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
+    const historyClearedAt = useAppSelector((state) => currentChatTarget ? state.ui.historyClearedAt[getConversationPinKey(currentChatTarget.name, currentChatTarget.type)] : undefined)
     const visibleMessages = useMemo(() => {
         const shownEndIds = new Set<string>()
         const currentLower = currentUser?.trim().toLowerCase() ?? ''
         return roomMessages.filter((m) => {
-            if (isHiddenMessage(hiddenMessages, m)) return false
+            if (isHiddenMessage(hiddenMessages, m) || isClearedFromHistory(historyClearedAt, m.createAt)) return false
             const senderLower = normalizeBlockedName(m.name)
             if (senderLower && senderLower !== currentLower && blockedUsers.includes(senderLower)) return false
             const sys = parseSystemMessage(m.mes)
@@ -174,7 +175,9 @@ export default function ChatArea({
             }
             return !(sys.isSystem && sys.action === 'reaction')
         })
-    }, [roomMessages, hiddenMessages, blockedUsers, currentUser])
+    }, [roomMessages, hiddenMessages, blockedUsers, currentUser, historyClearedAt])
+    const isOlderHistoryCleared = roomMessages.length > 0 && isClearedFromHistory(historyClearedAt, roomMessages[0].createAt)
+    const hasMoreMessages = hasMoreServerMessages && !isOlderHistoryCleared
     const [now, setNow] = useState(() => Date.now())
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer)}, [])
     const endedCallIds = useMemo(() => {
@@ -490,7 +493,7 @@ export default function ChatArea({
         const activePins = new Map<string, { pin: PinData; pinnedBy: string }>()
         for (const msg of roomMessages) {
             const sys = parseSystemMessage(msg.mes)
-            if (!sys.pin) continue
+            if (!sys.pin || isClearedFromHistory(historyClearedAt, msg.createAt)) continue
             if (sys.action === 'pin_message') {
                 activePins.set(sys.pin.pinId, { pin: sys.pin, pinnedBy: msg.name })
             } else {
@@ -498,7 +501,7 @@ export default function ChatArea({
             }
         }
         return Array.from(activePins.values()).reverse().map((entry) => ({ ...entry, messageId: findPinnedMessage(visibleMessages, entry.pin)?.id }))
-    }, [roomMessages, visibleMessages])
+    }, [roomMessages, visibleMessages, historyClearedAt])
     const pinIdByMessageId = useMemo(() => {
         const pinIds = new Map<number, string>()
         pinnedMessages.forEach((entry) => {
@@ -1079,14 +1082,14 @@ export default function ChatArea({
                             </div>
                         )}
 
-                        { messagesStatus === 'loading' && roomMessages.length === 0 && (
+                        { messagesStatus === 'loading' && visibleMessages.length === 0 && (
                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
                                 <i className="fa-solid fa-spinner fa-spin text-2xl text-blue-600 dark:text-blue-400" aria-hidden="true" />
                                 <span className="text-sm">Đang tải lịch sử tin nhắn...</span>
                             </div>
                         )}
 
-                        {messagesStatus !== 'loading' && roomMessages.length === 0 && !messagesError && (
+                        {messagesStatus !== 'loading' && visibleMessages.length === 0 && !messagesError && (
                             <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
                                 <i className={`text-3xl text-slate-300 dark:text-slate-600 ${isSelfChat ? 'fa-solid fa-cloud text-blue-400' : 'fa-regular fa-comments'}`} aria-hidden="true" />
                                 <span className="text-sm">{isGroupChat

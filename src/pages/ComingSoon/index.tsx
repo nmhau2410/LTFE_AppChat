@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 export default function ComingSoon() {
     const navigate = useNavigate()
@@ -32,10 +32,6 @@ export default function ComingSoon() {
                         <i className="fa-solid fa-arrow-left" aria-hidden="true" />
                         Quay lại
                     </button>
-                    <Link to="/" className="flex items-center justify-center gap-2 rounded-xl bg-slate-100 px-5 py-2.5 text-sm font-semibold text-slate-700 no-underline transition hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-                        <i className="fa-solid fa-house" aria-hidden="true" />
-                        Về trang chủ
-                    </Link>
                 </div>
             </div>
         </main>

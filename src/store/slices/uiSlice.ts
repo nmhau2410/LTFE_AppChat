@@ -57,7 +57,9 @@ export const getHistoryClearMark = (messages: Array<{ id: number; createAt: stri
     const serverTimes = messages.filter((m) => m.id > 0).map((m) => toTime(m.createAt)).filter(Number.isFinite)
     return serverTimes.length > 0 ? Math.max(...serverTimes) : Date.now()
 }
-export const isHiddenMessage = (list: HiddenMessage[], m: HiddenMessage) => list.some((h) => (h.id > 0 && h.id === m.id) || (h.name === m.name && h.to === m.to && h.mes === m.mes && Math.abs(toTime(h.createAt) - toTime(m.createAt)) < 2 * 60 * 1000))
+export const isRealId = (id: number) => id > 0 && id < 1e12
+const isSameMessage = (h: HiddenMessage, m: HiddenMessage) => h.name === m.name && h.to === m.to && h.mes === m.mes && Math.abs(toTime(h.createAt) - toTime(m.createAt)) < 2 * 60 * 1000
+export const isHiddenMessage = (list: HiddenMessage[], m: HiddenMessage) => list.some((h) => isRealId(h.id) && isRealId(m.id) ? h.id === m.id : isSameMessage(h, m))
 
 export const getConversationPinKey = (name: string, type: 0 | 1) => `${type}-${name.trim().toLowerCase()}`
 export const normalizeBlockedName = (name: string) => name.trim().toLowerCase()
@@ -161,6 +163,16 @@ const uiSlice = createSlice({
             state.hidden.push(action.payload)
             saveHidden(state.owner, state.hidden)
         },
+        updateHiddenIds: (state, action: PayloadAction<HiddenMessage[]>) => {
+            if (!state.owner) return
+            let changed = false
+            state.hidden.forEach((h) => {
+                if (isRealId(h.id)) return
+                const found = action.payload.filter((m) => isRealId(m.id) && isSameMessage(h, m) && !state.hidden.some((x) => x.id === m.id)).sort((a, b) => Math.abs(toTime(a.createAt) - toTime(h.createAt)) - Math.abs(toTime(b.createAt) - toTime(h.createAt)))[0]
+                if (found) {h.id = found.id; changed = true}
+            })
+            if (changed) saveHidden(state.owner, state.hidden)
+        },
         clearConversationHistory: (state, action: PayloadAction<{ conversationKey: string; clearedAt: number }>) => {
             if (!state.owner) return
             state.historyClearedAt[action.payload.conversationKey] = action.payload.clearedAt
@@ -176,5 +188,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, clearConversationHistory } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory } = uiSlice.actions
 export default uiSlice.reducer

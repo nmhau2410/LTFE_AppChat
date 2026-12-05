@@ -1,6 +1,9 @@
 import React, { useState } from 'react'
 import toast from 'react-hot-toast'
+import { useNavigate } from 'react-router-dom'
 export default function PrivacyTab() {
+    const navigate = useNavigate()
+    const openComingSoon = (feature: string) => navigate(`/coming-soon?feature=${encodeURIComponent(feature)}`)
     const [isOpenPassword, setIsOpenPassword] = useState(true)
     const [currentPassword, setCurrentPassword] = useState('')
     const [newPassword, setNewPassword] = useState('')
@@ -30,8 +33,7 @@ export default function PrivacyTab() {
             return
         }
 
-        // Simulating password change success
-        toast.success('Đổi mật khẩu thành công!')
+        openComingSoon('Đổi mật khẩu')
         setCurrentPassword('')
         setNewPassword('')
         setConfirmPassword('')
@@ -41,9 +43,7 @@ export default function PrivacyTab() {
         const confirmed = window.confirm(
             'Bạn có chắc chắn muốn tạm ngưng tài khoản YumeChat không? Dữ liệu của bạn sẽ được bảo lưu.'
         )
-        if (confirmed) {
-            toast.success('Đã gửi yêu cầu vô hiệu hóa tài khoản!')
-        }
+        if (confirmed) openComingSoon('Vô hiệu hóa tài khoản')
     }
 
     return (

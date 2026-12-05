@@ -1,4 +1,5 @@
 import useLogout from '@/hooks/useLogout'
+import { useNavigate } from 'react-router-dom'
 
 export interface SettingsSidebarProps {
     activeTab: string
@@ -7,6 +8,7 @@ export interface SettingsSidebarProps {
 
 export default function SettingsSidebar({ activeTab, setActiveTab }: SettingsSidebarProps) {
     const { logout, isLoggingOut } = useLogout()
+    const navigate = useNavigate()
     const navItems = [
         { id: 'profile', label: 'Hồ sơ cá nhân', icon: 'fa-regular fa-user' },
         { id: 'appearance', label: 'Giao diện', icon: 'fa-solid fa-palette' },
@@ -22,7 +24,7 @@ export default function SettingsSidebar({ activeTab, setActiveTab }: SettingsSid
                     <button
                         key={item.id}
                         type="button"
-                        onClick={() => setActiveTab(item.id)}
+                        onClick={() => (item.id === 'contact' ? navigate('/support') : setActiveTab(item.id))}
                         className={`settings-sidebar-btn flex items-center gap-3 w-full [padding:0.625rem_0.875rem] [border-radius:0.625rem] border-0 bg-transparent text-sm font-medium text-slate-600 dark:text-slate-300 text-left cursor-pointer [transition:all_0.15s_ease-in-out] hover:bg-slate-50 dark:hover:bg-slate-950 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:[background-color:var(--palette-edf2fe)] dark:[&.active]:bg-blue-950/40 [&.active]:text-slate-800 dark:[&.active]:text-slate-100 [&.active]:font-semibold ${isActive ? 'active' : ''}`}
                     >
                         <i className={`${item.icon} text-base w-5 text-center text-slate-600 dark:text-slate-300 [transition:color_0.15s_ease-in-out] [.settings-sidebar-btn:hover_&]:text-slate-900 dark:[.settings-sidebar-btn:hover_&]:text-slate-100 [.settings-sidebar-btn.active_&]:text-slate-800 dark:[.settings-sidebar-btn.active_&]:text-slate-100`} aria-hidden="true" />

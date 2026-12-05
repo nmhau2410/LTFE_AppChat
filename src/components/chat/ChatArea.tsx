@@ -1,4 +1,5 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useMemo, type KeyboardEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -16,7 +17,7 @@ import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
-import { getConversationPinKey, hideMessage, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, toggleBlock } from '@/store/slices/uiSlice'
+import { getConversationPinKey, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, updateHiddenIds } from '@/store/slices/uiSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallStartTime, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
@@ -151,6 +152,8 @@ export default function ChatArea({
                                      isGroup = false,
                                  }: ChatAreaProps) {
     const dispatch = useAppDispatch()
+    const navigate = useNavigate()
+    const openComingSoon = (feature: string) => navigate(`/coming-soon?feature=${encodeURIComponent(feature)}`)
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const roomMessages = useAppSelector((state) => state.chat.messages)
     const messagesStatus = useAppSelector((state) => state.chat.messagesStatus)
@@ -176,6 +179,7 @@ export default function ChatArea({
             return !(sys.isSystem && sys.action === 'reaction')
         })
     }, [roomMessages, hiddenMessages, blockedUsers, currentUser, historyClearedAt])
+    useEffect(() => {if (hiddenMessages.some((h) => !isRealId(h.id))) dispatch(updateHiddenIds(roomMessages))}, [roomMessages, hiddenMessages, dispatch])
     const isOlderHistoryCleared = roomMessages.length > 0 && isClearedFromHistory(historyClearedAt, roomMessages[0].createAt)
     const hasMoreMessages = hasMoreServerMessages && !isOlderHistoryCleared
     const [now, setNow] = useState(() => Date.now())
@@ -941,8 +945,6 @@ export default function ChatArea({
                     )}
                     <button type="button" onClick={() => (isSearchOpen ? closeSearch() : openSearch())} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 ${isSearchOpen ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`} title="Tìm kiếm" aria-label="Tìm kiếm">                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
                     </button>
-                    <button type="button" className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Thông tin" aria-label="Thông tin">                        <i className="fa-solid fa-circle-info" aria-hidden="true" />
-                    </button>
                     <button type="button" onClick={onToggleSidebar} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 toggle-sidebar-btn ${isSidebarOpen ? '' : 'inactive'}`} title={isSidebarOpen ? 'Đóng thông tin hội thoại' : 'Mở thông tin hội thoại'} aria-label="Thu gọn/mở rộng thanh thông tin">                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <rect width="18" height="18" x="3" y="3" rx="2" />
                         <path d="M15 3v18" />
@@ -1474,10 +1476,11 @@ export default function ChatArea({
                                                     {pinnedId ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
                                                 </button>
                                                 )}
-                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                <button type="button" role="menuitem" onClick={() => { closeMessageMenu(); openComingSoon('Đánh dấu tin nhắn') }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
                                                     <i className="fa-regular fa-bookmark w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Đánh dấu
                                                 </button>
+                                                {isSelf && !isPendingMessage(msg) && (<button type="button" role="menuitem" onClick={() => { closeMessageMenu(); openComingSoon('Thu hồi tin nhắn') }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800"><i className="fa-solid fa-rotate-left w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />Thu hồi</button>)}
                                                 <button type="button" role="menuitem" onClick={() => { closeMessageMenu(); setHideTarget(msg); setShowHideModal(true) }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-red-600 dark:text-red-400 bg-transparent border-0 text-left cursor-pointer hover:bg-red-50 dark:hover:bg-red-950/30">
                                                     <i className="fa-regular fa-eye-slash w-4" aria-hidden="true" />
                                                     Ẩn tin nhắn

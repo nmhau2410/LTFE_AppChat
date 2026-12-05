@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, refreshConversationList, getConversationKey } from '@/store/slices/chatSlice'
 import { getConversationPinKey, isConversationCleared } from '@/store/slices/uiSlice'
@@ -56,6 +56,8 @@ export default function ChatSidebar({
     onSelectConversation,
 }: ChatSidebarProps) {
     const dispatch = useAppDispatch()
+    const navigate = useNavigate()
+    const openComingSoon = (feature: string) => navigate(`/coming-soon?feature=${encodeURIComponent(feature)}`)
     const conversations = useAppSelector((state) => state.chat.conversations)
     const unreadCounts = useAppSelector((state) => state.chat.unread)
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
@@ -168,7 +170,7 @@ export default function ChatSidebar({
                         </button>
                     ) : (
                         <>
-                            <button type="button" className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 dark:text-slate-400 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Thêm bạn bè">
+                            <button type="button" onClick={() => openComingSoon('Thêm bạn bè')} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 dark:text-slate-400 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Thêm bạn bè">
                                 <i className="fa-solid fa-user-plus" aria-hidden="true" />
                             </button>
                             <button type="button" onClick={() => setIsCreateRoomOpen(true)} className="w-8 h-8 [border-radius:0.5rem] bg-transparent border-0 text-slate-500 dark:text-slate-400 flex items-center justify-center cursor-pointer [transition:color_0.15s,_background-color_0.15s] [font-size:0.95rem] relative hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800" title="Tạo phòng" aria-label="Tạo phòng">

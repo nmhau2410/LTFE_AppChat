@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, toggleBlock, toggleMute, togglePin, toggleSaved } from '@/store/slices/uiSlice'
@@ -35,6 +36,8 @@ export default function ConversationInfo({
     name = 'Project Team',
 }: ConversationInfoProps) {
     const dispatch = useAppDispatch()
+    const navigate = useNavigate()
+    const openComingSoon = (feature: string) => navigate(`/coming-soon?feature=${encodeURIComponent(feature)}`)
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const allMessages = useAppSelector((state) => state.chat.messages)
@@ -154,7 +157,7 @@ export default function ConversationInfo({
                             </div>
                             <span className="[font-size:0.6875rem] text-slate-500 dark:text-slate-400">{isSaved ? 'Bỏ lưu' : 'Lưu trò chuyện'}</span>
                         </button>
-                        <button type="button" className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                        <button type="button" onClick={() => openComingSoon('Tạo nhóm')} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                             <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 dark:[.conversation-action-item:hover_&]:bg-slate-700 [.conversation-action-item:hover_&]:text-slate-900 dark:[.conversation-action-item:hover_&]:text-slate-100">
                                 <i className="fa-solid fa-user-plus" aria-hidden="true" />
                             </div>

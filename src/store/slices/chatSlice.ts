@@ -4,6 +4,7 @@ import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
+import { isHiddenMessage, type HiddenMessage } from './uiSlice'
 import { createMessagePayload, extractMessageContent, formatPreviewMessage, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
 import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
@@ -296,14 +297,14 @@ export const getPeopleChatMes = createAsyncThunk<
 export const getConversationKey = (conversation: Pick<ConversationItem, 'name' | 'type'>) =>
     `${conversation.type}-${conversation.name.trim().toLowerCase()}`
 
-const fetchLatestConversationMessage = async (conversation: ConversationItem) => {
+const fetchLatestConversationMessage = async (conversation: ConversationItem, hidden: HiddenMessage[] = []) => {
     const name = conversation.name.trim()
-    if (conversation.type === 1) {
-        const res = await ws.request<Record<string, unknown>>(WsEvent.GET_ROOM_CHAT_MES, { name, page: 1 })
-        return findLatestMessage(parseRoomChatMessages(res.data ?? {}, name))
-    }
-    const res = await ws.request<unknown>(WsEvent.GET_PEOPLE_CHAT_MES, { name, page: 1 })
-    return findLatestMessage(parsePeopleChatMessages(res.data, name))
+    const messages = conversation.type === 1
+        ? parseRoomChatMessages((await ws.request<Record<string, unknown>>(WsEvent.GET_ROOM_CHAT_MES, { name, page: 1 })).data ?? {}, name)
+        : parsePeopleChatMessages((await ws.request<unknown>(WsEvent.GET_PEOPLE_CHAT_MES, { name, page: 1 })).data, name)
+    const latest = findLatestMessage(messages)
+    const latestShown = findLatestMessage(messages.filter((m) => !isHiddenMessage(hidden, m)))
+    return { latest: latestShown, isLatestHidden: Boolean(latest && latest !== latestShown) }
 }
 
 export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[], ChatThunkConfig>(
@@ -313,9 +314,11 @@ export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[
         for (const conversation of conversations) {
             if (!getState().user.currentUser) return
             try {
-                const latestMessage = await fetchLatestConversationMessage(conversation)
-                if (latestMessage) {
-                    dispatch(chatSlice.actions.conversationPreviewLoaded({ conversation, message: latestMessage }))
+                const { latest, isLatestHidden } = await fetchLatestConversationMessage(conversation, getState().ui?.hidden)
+                if (isLatestHidden) {
+                    dispatch(chatSlice.actions.conversationPreviewReplaced({ conversation, message: latest }))
+                } else if (latest) {
+                    dispatch(chatSlice.actions.conversationPreviewLoaded({ conversation, message: latest }))
                 }
             } catch (error) {
                 console.error(`Không thể tải tin nhắn mới nhất của ${conversation.name}:`, error)
@@ -399,6 +402,9 @@ interface ChatThunkConfig {
         chat: ChatState
         user: {
             currentUser: string | null
+        }
+        ui?: {
+            hidden: HiddenMessage[]
         }
     }
     rejectValue: string
@@ -1078,6 +1084,14 @@ export const chatSlice = createSlice({
             existing.lastMessageAt = message.createAt
             saveCachedConversations(state.conversations)
         },
+        conversationPreviewReplaced: (state, action: PayloadAction<{ conversation: ConversationItem; message?: ChatMessageItem }>) => {
+            const { conversation, message } = action.payload
+            const existing = state.conversations.find((c) => getConversationKey(c) === getConversationKey(conversation))
+            if (!existing) return
+            existing.lastMessage = message?.mes ?? ''
+            if (message) existing.lastMessageAt = message.createAt
+            saveCachedConversations(state.conversations)
+        },
         outboxRestored: (state, action: PayloadAction<ChatMessageItem[]>) => {
             state.outbox = action.payload
             state.messages = sortChatMessages([...state.messages.filter((m) => !isPendingMessage(m)), ...getVisibleOutbox(state)])
@@ -1524,5 +1538,5 @@ export const initChatWebSocketListener = (
 }
 export const selectTotalUnread = (state: { chat: ChatState }) =>
     Object.values(state.chat.unread).reduce((total, count) => total + count, 0)
-export const {setCurrentChatTarget, setChatOpen, clearMessages, addOptimisticMessage, removeOptimisticMessage, removeFailedSentMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar, setUploadProgress, clearUploadProgress,} = chatSlice.actions
+export const {setCurrentChatTarget, conversationPreviewReplaced, setChatOpen, clearMessages, addOptimisticMessage, removeOptimisticMessage, removeFailedSentMessage, receiveChatMessage, setGroupAvatar, removeGroupAvatar, setUploadProgress, clearUploadProgress,} = chatSlice.actions
 export default chatSlice.reducer

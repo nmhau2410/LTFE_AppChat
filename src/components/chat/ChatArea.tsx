@@ -4,17 +4,19 @@ import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
+import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
 import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
+import HideMessageModal from './HideMessageModal'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
+import { hideMessage, isHiddenMessage } from '@/store/slices/uiSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallStartTime, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
@@ -135,9 +137,11 @@ export default function ChatArea({
     const messagesPage = useAppSelector((state) => state.chat.messagesPage)
     const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
+    const hiddenMessages = useAppSelector((state) => state.ui.hidden)
     const visibleMessages = useMemo(() => {
         const shownEndIds = new Set<string>()
         return roomMessages.filter((m) => {
+            if (isHiddenMessage(hiddenMessages, m)) return false
             const sys = parseSystemMessage(m.mes)
             if (sys.isSystem && sys.action === 'call_end' && typeof sys.raw?.roomId === 'string') {
                 if (shownEndIds.has(sys.raw.roomId)) return false
@@ -145,7 +149,7 @@ export default function ChatArea({
             }
             return !(sys.isSystem && sys.action === 'reaction')
         })
-    }, [roomMessages])
+    }, [roomMessages, hiddenMessages])
     const [now, setNow] = useState(() => Date.now())
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer)}, [])
     const endedCallIds = useMemo(() => {
@@ -457,6 +461,22 @@ export default function ChatArea({
         return result
     }, [roomMessages, visibleMessages, currentUser, REACTION_EMOJIS])
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number } | null>(null)
+    const [showHideModal, setShowHideModal] = useState(false)
+    const [hideTarget, setHideTarget] = useState<ChatMessageItem | null>(null)
+    const handleHideMessage = () => {
+        if (hideTarget) {
+            const target = { id: hideTarget.id, name: hideTarget.name, to: hideTarget.to, mes: hideTarget.mes, createAt: hideTarget.createAt }
+            dispatch(hideMessage(target))
+            const shown = roomMessages.filter((m) => !isPendingMessage(m) && !isHiddenMessage([...hiddenMessages, target], m))
+            const last = roomMessages.filter((m) => !isPendingMessage(m)).at(-1)
+            if (currentChatTarget && last && isHiddenMessage([target], last)) {
+                dispatch(conversationPreviewReplaced({ conversation: { name: currentChatTarget.name, type: currentChatTarget.type }, message: shown.at(-1) }))
+            }
+            toast.success('Đã ẩn tin nhắn')
+        }
+        setHideTarget(null)
+        setShowHideModal(false)
+    }
     const [reactionPicker, setReactionPicker] = useState<{ key: string; id: number } | null>(null)
     const [replyTarget, setReplyTarget] = useState<{ key: string; name: string; preview: string } | null>(null)
     const activeReply = replyTarget?.key === conversationKey ? replyTarget : null
@@ -531,7 +551,7 @@ export default function ChatArea({
     const normalizeSearch = (text: string) => text.normalize('NFC').toLowerCase()
     const searchKeyword = normalizeSearch(searchQuery.trim())
     const searchResults = isSearchOpen && searchKeyword
-        ? roomMessages.filter((m) => normalizeSearch(getMessageSearchText(m.mes)).includes(searchKeyword)).map((m) => m.id)
+        ? visibleMessages.filter((m) => normalizeSearch(getMessageSearchText(m.mes)).includes(searchKeyword)).map((m) => m.id)
         : []
     const activeSearchId = selectedSearchId !== null && searchResults.includes(selectedSearchId) ? selectedSearchId : searchResults[searchResults.length - 1] ?? null
     const activeSearchIndex = activeSearchId === null ? -1 : searchResults.indexOf(activeSearchId)
@@ -968,7 +988,7 @@ export default function ChatArea({
                             </div>
                         )}
 
-                        {roomMessages.map((msg) => {
+                        {visibleMessages.map((msg) => {
                             const isSelf = currentUser ? msg.name === currentUser : false
                             const isWaitingToSend = isPendingMessage(msg) && !msg.sendFailed
                             const isLatestSent = msg.id === latestSentOwnMessageId
@@ -1335,6 +1355,10 @@ export default function ChatArea({
                                                     <i className="fa-regular fa-bookmark w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Đánh dấu
                                                 </button>
+                                                <button type="button" role="menuitem" onClick={() => { closeMessageMenu(); setHideTarget(msg); setShowHideModal(true) }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-red-600 dark:text-red-400 bg-transparent border-0 text-left cursor-pointer hover:bg-red-50 dark:hover:bg-red-950/30">
+                                                    <i className="fa-regular fa-eye-slash w-4" aria-hidden="true" />
+                                                    Ẩn tin nhắn
+                                                </button>
                                             </div>
                                         )}
                                         </div>
@@ -1516,6 +1540,7 @@ export default function ChatArea({
                     </>
                 )}
             </footer>
+            <HideMessageModal isOpen={showHideModal} onClose={() => setShowHideModal(false)} onConfirm={handleHideMessage} />
             <ImageModal
                 isOpen={lightboxOpen}
                 images={lightboxImages}

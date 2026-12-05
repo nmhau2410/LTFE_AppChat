@@ -12,6 +12,7 @@ export interface UiState {
     owner: string | null
     pinned: string[]
     muted: string[]
+    saved: string[]
     hidden: HiddenMessage[]
     blocked: string[]
     historyClearedAt: Record<string, number>
@@ -20,6 +21,7 @@ export interface UiState {
 interface StoredUiPreferences {
     pinned: string[]
     muted: string[]
+    saved: string[]
     blocked: string[]
 }
 
@@ -62,15 +64,16 @@ export const normalizeBlockedName = (name: string) => name.trim().toLowerCase()
 const loadUiPreferences = (owner: string): StoredUiPreferences => {
     try {
         const raw = localStorage.getItem(getStorageKey(owner))
-        if (!raw) return { pinned: [], muted: [], blocked: [] }
+        if (!raw) return { pinned: [], muted: [], saved: [], blocked: [] }
         const parsed = JSON.parse(raw) as Partial<StoredUiPreferences>
         const pinned = Array.isArray(parsed.pinned) ? parsed.pinned.filter((key) => typeof key === 'string') : []
         const muted = Array.isArray(parsed.muted) ? parsed.muted.filter((key) => typeof key === 'string') : []
+        const saved = Array.isArray(parsed.saved) ? parsed.saved.filter((key) => typeof key === 'string') : []
         const blocked = Array.isArray(parsed.blocked) ? Array.from(new Set(parsed.blocked.filter((name) => typeof name === 'string').map(normalizeBlockedName).filter(Boolean))) : []
-        return { pinned, muted, blocked }
+        return { pinned, muted, saved, blocked }
     } catch (error) {
         console.error('Không thể đọc cài đặt giao diện:', error)
-        return { pinned: [], muted: [], blocked: [] }
+        return { pinned: [], muted: [], saved: [], blocked: [] }
     }
 }
 export const isUserBlockedForOwner = (owner: string | null | undefined, username: string): boolean => {
@@ -91,6 +94,7 @@ const initialState: UiState = {
     owner: null,
     pinned: [],
     muted: [],
+    saved: [],
     hidden: [],
     blocked: [],
     historyClearedAt: {},
@@ -101,6 +105,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.owner = owner
     state.pinned = preferences.pinned
     state.muted = preferences.muted
+    state.saved = preferences.saved
     state.hidden = loadHidden(owner)
     state.blocked = preferences.blocked
     state.historyClearedAt = loadHistoryClearedAt(owner)
@@ -110,6 +115,7 @@ const resetPreferences = (state: UiState) => {
     state.owner = null
     state.pinned = []
     state.muted = []
+    state.saved = []
     state.hidden = []
     state.blocked = []
     state.historyClearedAt = {}
@@ -125,7 +131,7 @@ const uiSlice = createSlice({
             state.pinned = state.pinned.includes(key)
                 ? state.pinned.filter((pinnedKey) => pinnedKey !== key)
                 : [key, ...state.pinned]
-            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, blocked: state.blocked })
+            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
         },
         toggleMute: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
@@ -133,14 +139,22 @@ const uiSlice = createSlice({
             state.muted = state.muted.includes(key)
                 ? state.muted.filter((mutedKey) => mutedKey !== key)
                 : [key, ...state.muted]
-            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, blocked: state.blocked })
+            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
+        },
+        toggleSaved: (state, action: PayloadAction<string>) => {
+            if (!state.owner) return
+            const key = action.payload
+            state.saved = state.saved.includes(key)
+                ? state.saved.filter((savedKey) => savedKey !== key)
+                : [key, ...state.saved]
+            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
         },
         toggleBlock: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
             const target = normalizeBlockedName(action.payload)
             if (!target) return
             state.blocked = state.blocked.includes(target) ? state.blocked.filter((name) => name !== target) : [...state.blocked, target]
-            saveUiPreferences(state.owner, {pinned: state.pinned, muted: state.muted, blocked: state.blocked})
+            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
         },
         hideMessage: (state, action: PayloadAction<HiddenMessage>) => {
             if (!state.owner || isHiddenMessage(state.hidden, action.payload)) return
@@ -162,5 +176,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleBlock, hideMessage, clearConversationHistory } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, clearConversationHistory } = uiSlice.actions
 export default uiSlice.reducer

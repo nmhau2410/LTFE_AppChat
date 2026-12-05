@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, toggleBlock, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, toggleBlock, toggleMute, togglePin, toggleSaved } from '@/store/slices/uiSlice'
 import { conversationPreviewReplaced, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
@@ -58,6 +58,7 @@ export default function ConversationInfo({
     }
     const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
+    const isSaved = useAppSelector((state) => state.ui.saved.includes(pinKey))
     const [isMediaOpen, setIsMediaOpen] = useState(true)
     const [showAllMedia, setShowAllMedia] = useState(false)
     const [isFilesOpen, setIsFilesOpen] = useState(false)
@@ -146,6 +147,12 @@ export default function ConversationInfo({
                                 <i className="fa-solid fa-thumbtack" aria-hidden="true" />
                             </div>
                             <span className="[font-size:0.6875rem] text-slate-500 dark:text-slate-400">{isPinned ? 'Bỏ ghim' : 'Ghim hội thoại'}</span>
+                        </button>
+                        <button type="button" onClick={() => dispatch(toggleSaved(pinKey))} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                            <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm [transition:all_0.15s] ${isSaved ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 [.conversation-action-item:hover_&]:bg-blue-100 dark:[.conversation-action-item:hover_&]:bg-blue-900/40' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [.conversation-action-item:hover_&]:bg-slate-200 dark:[.conversation-action-item:hover_&]:bg-slate-700 [.conversation-action-item:hover_&]:text-slate-900 dark:[.conversation-action-item:hover_&]:text-slate-100'}`}>
+                                <i className={`${isSaved ? 'fa-solid' : 'fa-regular'} fa-bookmark`} aria-hidden="true" />
+                            </div>
+                            <span className="[font-size:0.6875rem] text-slate-500 dark:text-slate-400">{isSaved ? 'Bỏ lưu' : 'Lưu trò chuyện'}</span>
                         </button>
                         <button type="button" className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                             <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 dark:[.conversation-action-item:hover_&]:bg-slate-700 [.conversation-action-item:hover_&]:text-slate-900 dark:[.conversation-action-item:hover_&]:text-slate-100">

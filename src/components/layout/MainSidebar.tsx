@@ -1,4 +1,4 @@
-import {NavLink} from 'react-router-dom'
+import { Link, NavLink, useLocation, useSearchParams } from 'react-router-dom'
 import useLogout from '@/hooks/useLogout'
 import { useAppSelector } from '@/store/hooks'
 import { selectTotalUnread } from '@/store/slices/chatSlice'
@@ -12,6 +12,9 @@ export default function MainSidebar() {
     const displayName = profile?.displayName?.trim() || currentUser?.trim() || ''
     const initial = currentUser?.trim().charAt(0).toUpperCase() || displayName.charAt(0).toUpperCase() || 'U'
     const customAvatarUrl = profile?.avatarUrl && profile.avatarUrl !== DEFAULT_AVATAR ? profile.avatarUrl : ''
+    const { pathname } = useLocation()
+    const [searchParams] = useSearchParams()
+    const isSavedView = pathname === '/chat' && searchParams.get('saved') === '1'
     return (
         <aside className="w-16 h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col items-center [padding:1rem_0] select-none shrink-0 justify-between [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Sidebar">
             <div className="flex flex-col items-center gap-4 w-full">
@@ -27,7 +30,7 @@ export default function MainSidebar() {
                 <div className="flex flex-col items-center gap-3 w-full [padding:0_0.5rem]">
                     <NavLink
                         to="/chat"
-                        className={({isActive}) => `relative w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`}
+                        className={({isActive}) => `relative w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive && !isSavedView ? 'active' : ''}`}
                         title="Đoạn chat"
                         aria-label={totalUnread > 0 ? `Đoạn chat, ${totalUnread} tin nhắn chưa đọc` : 'Đoạn chat'}
                     >
@@ -46,9 +49,9 @@ export default function MainSidebar() {
                     >
                         <i className="fa-solid fa-user-group text-lg"/>
                     </NavLink>
-                    <button type="button" className="w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300" title="Đánh dấu" aria-label="Đánh dấu">
-                        <i className="fa-regular fa-bookmark text-lg"/>
-                    </button>
+                    <Link to="/chat?saved=1" className={`w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isSavedView ? 'active' : ''}`} title="Cuộc trò chuyện đã lưu" aria-label="Cuộc trò chuyện đã lưu" aria-current={isSavedView ? 'page' : undefined}>
+                        <i className={`${isSavedView ? 'fa-solid' : 'fa-regular'} fa-bookmark text-lg`}/>
+                    </Link>
                 </div>
             </div>
             <div className="flex flex-col items-center gap-3.5 w-full [padding:0_0.5rem_0.5rem_0.5rem]">

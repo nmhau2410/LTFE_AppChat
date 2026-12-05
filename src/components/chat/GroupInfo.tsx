@@ -11,7 +11,7 @@ import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { useHref } from 'react-router-dom'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget, conversationPreviewReplaced } from '@/store/slices/chatSlice'
-import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin, toggleSaved } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
@@ -88,6 +88,7 @@ export default function GroupInfo({
     const pinKey = getConversationPinKey(groupName, 1)
     const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
+    const isSaved = useAppSelector((state) => state.ui.saved.includes(pinKey))
     const [copied, setCopied] = useState(false)
     const [showLeave, setShowLeave] = useState(false)
     const [showOwner, setShowOwner] = useState(false)
@@ -262,7 +263,7 @@ export default function GroupInfo({
                                 <i className="fa-solid fa-pen" aria-hidden="true" />
                             </button>
                             </div>
-                        <div className="flex items-center justify-around w-full [max-width:17rem] mb-2">
+                        <div className="flex items-center justify-around w-full [max-width:20rem] mb-2">
                             <button type="button" onClick={() => dispatch(toggleMute(pinKey))} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                                 <div className={`[width:2.375rem] [height:2.375rem] rounded-full bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 [border:1px_solid_var(--palette-f1f5f9)] dark:[border-color:var(--color-slate-800)] flex items-center justify-center text-sm [transition:all_0.15s] [.group-action-item:hover_&]:bg-slate-100 dark:[.group-action-item:hover_&]:bg-slate-800 [.group-action-item:hover_&]:text-slate-900 dark:[.group-action-item:hover_&]:text-slate-100 [.group-action-item:hover_&]:border-slate-200 dark:[.group-action-item:hover_&]:border-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:border-blue-200 dark:[&.active]:border-blue-900/50 ${isMuted ? 'active' : ''}`}>
                                     <i className={`fa-${isMuted ? 'solid fa-bell-slash' : 'regular fa-bell'}`} aria-hidden="true" />
@@ -277,6 +278,14 @@ export default function GroupInfo({
                                 </div>
                                 <span className="[font-size:0.6875rem] text-slate-600 dark:text-slate-300 font-medium">
                                         {isPinned ? 'Bỏ ghim' : 'Ghim hội thoại'}
+                                    </span>
+                            </button>
+                            <button type="button" onClick={() => dispatch(toggleSaved(pinKey))} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                                <div className={`[width:2.375rem] [height:2.375rem] rounded-full bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 [border:1px_solid_var(--palette-f1f5f9)] dark:[border-color:var(--color-slate-800)] flex items-center justify-center text-sm [transition:all_0.15s] [.group-action-item:hover_&]:bg-slate-100 dark:[.group-action-item:hover_&]:bg-slate-800 [.group-action-item:hover_&]:text-slate-900 dark:[.group-action-item:hover_&]:text-slate-100 [.group-action-item:hover_&]:border-slate-200 dark:[.group-action-item:hover_&]:border-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:border-blue-200 dark:[&.active]:border-blue-900/50 ${isSaved ? 'active' : ''}`}>
+                                    <i className={`${isSaved ? 'fa-solid' : 'fa-regular'} fa-bookmark`} aria-hidden="true" />
+                                </div>
+                                <span className="[font-size:0.6875rem] text-slate-600 dark:text-slate-300 font-medium">
+                                        {isSaved ? 'Bỏ lưu' : 'Lưu trò chuyện'}
                                     </span>
                             </button>
                             <button type="button" className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">

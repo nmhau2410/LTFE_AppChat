@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getConversationPinKey, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { getConversationPinKey, isHiddenMessage, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
@@ -34,7 +34,9 @@ export default function ConversationInfo({
     const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const currentUser = useAppSelector((state) => state.user.currentUser)
-    const messages = useAppSelector((state) => state.chat.messages)
+    const allMessages = useAppSelector((state) => state.chat.messages)
+    const hiddenMessages = useAppSelector((state) => state.ui.hidden)
+    const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m))
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const activeName = currentChatTarget?.name ?? name
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup

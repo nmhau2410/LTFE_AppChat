@@ -8,7 +8,7 @@ import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import toast from 'react-hot-toast'
 import { useHref } from 'react-router-dom'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget } from '@/store/slices/chatSlice'
-import { getConversationPinKey, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { getConversationPinKey, isHiddenMessage, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
@@ -47,7 +47,9 @@ export default function GroupInfo({
     const dispatch = useAppDispatch()
     const inviteLink = window.location.origin + useHref(`/join/${encodeURIComponent(groupName)}`)
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
-    const messages = useAppSelector((state) => state.chat.messages)
+    const allMessages = useAppSelector((state) => state.chat.messages)
+    const hiddenMessages = useAppSelector((state) => state.ui.hidden)
+    const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m))
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const messagesError = useAppSelector((state) => state.chat.messagesError)

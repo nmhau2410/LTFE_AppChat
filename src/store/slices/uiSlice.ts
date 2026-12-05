@@ -1,10 +1,18 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 
+export interface HiddenMessage {
+    id: number
+    name: string
+    to: string
+    mes: string
+    createAt: string
+}
 export interface UiState {
     owner: string | null
     pinned: string[]
     muted: string[]
+    hidden: HiddenMessage[]
 }
 
 interface StoredUiPreferences {
@@ -13,6 +21,13 @@ interface StoredUiPreferences {
 }
 
 const getStorageKey = (owner: string) => `yumechat_ui_${owner}`
+const getHiddenKey = (owner: string) => `yumechat_hidden_${owner}`
+const loadHidden = (owner: string): HiddenMessage[] => {
+    try {const list = JSON.parse(localStorage.getItem(getHiddenKey(owner)) ?? '[]'); return Array.isArray(list) ? list : []} catch {return []}
+}
+const saveHidden = (owner: string, list: HiddenMessage[]) => {try {localStorage.setItem(getHiddenKey(owner), JSON.stringify(list))} catch {}}
+const toTime = (value: string) => new Date(value.replace(' ', 'T')).getTime()
+export const isHiddenMessage = (list: HiddenMessage[], m: HiddenMessage) => list.some((h) => (h.id > 0 && h.id === m.id) || (h.name === m.name && h.to === m.to && h.mes === m.mes && Math.abs(toTime(h.createAt) - toTime(m.createAt)) < 2 * 60 * 1000))
 
 export const getConversationPinKey = (name: string, type: 0 | 1) => `${type}-${name.trim().toLowerCase()}`
 
@@ -42,6 +57,7 @@ const initialState: UiState = {
     owner: null,
     pinned: [],
     muted: [],
+    hidden: [],
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -49,12 +65,14 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.owner = owner
     state.pinned = preferences.pinned
     state.muted = preferences.muted
+    state.hidden = loadHidden(owner)
 }
 
 const resetPreferences = (state: UiState) => {
     state.owner = null
     state.pinned = []
     state.muted = []
+    state.hidden = []
 }
 
 const uiSlice = createSlice({
@@ -77,6 +95,11 @@ const uiSlice = createSlice({
                 : [key, ...state.muted]
             saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted })
         },
+        hideMessage: (state, action: PayloadAction<HiddenMessage>) => {
+            if (!state.owner || isHiddenMessage(state.hidden, action.payload)) return
+            state.hidden.push(action.payload)
+            saveHidden(state.owner, state.hidden)
+        },
     },
     extraReducers: (b) => {
         b.addCase(login.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
@@ -87,5 +110,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute } = uiSlice.actions
+export const { togglePin, toggleMute, hideMessage } = uiSlice.actions
 export default uiSlice.reducer

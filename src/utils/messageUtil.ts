@@ -517,6 +517,7 @@ export function formatPreviewMessage(mes?: string): string {
         .replace(/^(?:#{1,6}|>|-)\s+/gm, '')
         .replace(/\s+/g, ' ')
         .trim()
+    if (extracted.isStickerMessage) return '[Nhãn dán]'
     if (extracted.isVideoMessage) {
         return cleanText ? `[Video] ${cleanText}` : '[Video]'
     }

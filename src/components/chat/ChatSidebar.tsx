@@ -9,7 +9,7 @@ import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
 import LabelFilter from './LabelFilter'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
-import { formatPreviewMessage, formatUnreadCount } from '@/utils/messageUtil'
+import { formatPreviewMessage, formatUnreadCount, parseSystemMessage } from '@/utils/messageUtil'
 export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -248,6 +248,8 @@ export default function ChatSidebar({
                                 const groupAvatar = isGroup ? groupAvatars[item.name] : undefined
                                 const convLabelId = conversationLabels[getConversationPinKey(item.name, item.type)]
                                 const convLabel = convLabelId ? labels.find((l) => l.id === convLabelId) : undefined
+                                const preview = formatPreviewMessage(item.lastMessage)
+                                const sender = preview && item.lastSender && !isCloudItem && !parseSystemMessage(item.lastMessage).isSystem ? (item.lastSender.toLowerCase() === currentUser?.toLowerCase() ? 'Bạn' : item.type === 1 ? item.lastSender : '') : ''
                                 return (
                                     <button
                                         key={`${item.type}-${item.name}`}
@@ -329,7 +331,7 @@ export default function ChatSidebar({
                                                 </span>
                                             </div>
                                             <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] [line-height:1.25]">
-                                                {formatPreviewMessage(item.lastMessage) || (isCloudItem ? 'Lưu trữ đám mây cá nhân' : item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng')}
+                                                {(sender ? `${sender}: ${preview}` : preview) || (isCloudItem ? 'Lưu trữ đám mây cá nhân' : item.type === 1 ? 'Phòng trò chuyện nhóm' : 'Tin nhắn riêng')}
                                             </span>
                                         </div>
                                     </button>

@@ -124,11 +124,11 @@ function saveUnreadCounts(owner: string | null, unread: Record<string, number>):
     }
 }
 
-export function updateConversationList(conversations: ConversationItem[], targetName: string, targetType: 0 | 1, lastMessage: string, actionTime: string,): ConversationItem[] {
+export function updateConversationList(conversations: ConversationItem[], targetName: string, targetType: 0 | 1, lastMessage: string, actionTime: string, lastSender?: string,): ConversationItem[] {
     const trimmedTarget = targetName.trim()
     if (!trimmedTarget) return conversations
     const existingIndex = conversations.findIndex((c) => c.type === targetType && c.name.trim().toLowerCase() === trimmedTarget.toLowerCase(),)
-    const updatedItem: ConversationItem = existingIndex !== -1 ? {...conversations[existingIndex], name: conversations[existingIndex].name, actionTime, lastMessage, lastMessageAt: actionTime,} : {name: trimmedTarget, type: targetType, actionTime, lastMessage, lastMessageAt: actionTime,}
+    const updatedItem: ConversationItem = existingIndex !== -1 ? {...conversations[existingIndex], name: conversations[existingIndex].name, actionTime, lastMessage, lastMessageAt: actionTime, lastSender,} : {name: trimmedTarget, type: targetType, actionTime, lastMessage, lastMessageAt: actionTime, lastSender,}
     return [updatedItem, ...conversations.filter((c) => !(c.type === targetType && c.name.trim().toLowerCase() === trimmedTarget.toLowerCase()),),]
 }
 export function sortChatMessages(messages: ChatMessageItem[]): ChatMessageItem[] {
@@ -995,7 +995,7 @@ const applySentMessage = (state: ChatState, { message, tempId }: SentChatResult)
             }
         }
     }
-    state.conversations = updateConversationList(state.conversations, message.to, message.type, message.mes, message.createAt,)
+    state.conversations = updateConversationList(state.conversations, message.to, message.type, message.mes, message.createAt, message.name,)
     saveCachedConversations(state.conversations)
 }
 
@@ -1050,7 +1050,7 @@ export const chatSlice = createSlice({
             if (matches) {
                 state.messages.push({ ...msg })
             }
-            state.conversations = updateConversationList(state.conversations, msg.to, msg.type, msg.mes, msg.createAt,)
+            state.conversations = updateConversationList(state.conversations, msg.to, msg.type, msg.mes, msg.createAt, msg.name,)
         },
         removeOptimisticMessage: (state, action: PayloadAction<number>) => {
             delete state.uploadProgressMap[action.payload]
@@ -1084,6 +1084,7 @@ export const chatSlice = createSlice({
             if (existing.lastMessage && parseDateSafe(existing.lastMessageAt) > parseDateSafe(message.createAt)) return
             existing.lastMessage = message.mes
             existing.lastMessageAt = message.createAt
+            existing.lastSender = message.name
             saveCachedConversations(state.conversations)
         },
         conversationPreviewReplaced: (state, action: PayloadAction<{ conversation: ConversationItem; message?: ChatMessageItem }>) => {
@@ -1091,6 +1092,7 @@ export const chatSlice = createSlice({
             const existing = state.conversations.find((c) => getConversationKey(c) === getConversationKey(conversation))
             if (!existing) return
             existing.lastMessage = message?.mes ?? ''
+            existing.lastSender = message?.name
             if (message) existing.lastMessageAt = message.createAt
             saveCachedConversations(state.conversations)
         },
@@ -1127,7 +1129,7 @@ export const chatSlice = createSlice({
             } else {
                 targetConversationName = isSelf ? incoming.to.trim() : incoming.name.trim()
             }
-            state.conversations = updateConversationList(state.conversations, targetConversationName, incoming.type, incoming.mes, incoming.createAt,)
+            state.conversations = updateConversationList(state.conversations, targetConversationName, incoming.type, incoming.mes, incoming.createAt, incoming.name,)
             saveCachedConversations(state.conversations)
             const target = state.currentChatTarget
             const isTargetConversation = target !== null && target.type === incoming.type && target.name.trim().toLowerCase() === targetConversationName.toLowerCase()
@@ -1219,6 +1221,7 @@ export const chatSlice = createSlice({
                     if (conv) {
                         conv.lastMessage = lastRemaining ? lastRemaining.mes : ''
                         conv.lastMessageAt = lastRemaining ? lastRemaining.createAt : ''
+                        conv.lastSender = lastRemaining?.name
                         saveCachedConversations(state.conversations)
                     }
                 }
@@ -1263,7 +1266,7 @@ export const chatSlice = createSlice({
                     const existing = existingMap.get(`${item.type}-${item.name.toLowerCase()}`)
                     return item.lastMessage
                         ? { ...item, lastMessageAt: item.actionTime }
-                        : { ...item, lastMessage: existing?.lastMessage, lastMessageAt: existing?.lastMessageAt }
+                        : { ...item, lastMessage: existing?.lastMessage, lastMessageAt: existing?.lastMessageAt, lastSender: existing?.lastSender }
                 })
                 const sortedList = sortConversations(mergedList)
                 state.conversations = sortedList

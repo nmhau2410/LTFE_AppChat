@@ -1,4 +1,6 @@
 export interface ChatLabel { id: string; name: string; color: string }
+export const LABEL_COLORS = ['#dc2626', '#db2777', '#ea580c', '#eab308', '#22c55e', '#2563eb', '#7c3aed', '#0891b2', '#64748b']
+export const LABEL_NAME_MAX = 20
 export const DEFAULT_LABELS: ChatLabel[] = [
     { id: 'label_cong_viec', name: 'Công việc', color: '#dc2626' },
     { id: 'label_gia_dinh', name: 'Gia đình', color: '#db2777' },

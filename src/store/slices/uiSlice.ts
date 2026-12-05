@@ -184,6 +184,34 @@ const uiSlice = createSlice({
             saveLabels(state)
             saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
         },
+        addLabel: (state, action: PayloadAction<{ name: string; color: string }>) => {
+            if (!state.owner) return
+            state.labels.push({ id: `label_${Date.now()}`, name: action.payload.name, color: action.payload.color })
+            saveLabels(state)
+        },
+        updateLabel: (state, action: PayloadAction<ChatLabel>) => {
+            const label = state.labels.find((l) => l.id === action.payload.id)
+            if (!state.owner || !label) return
+            label.name = action.payload.name
+            label.color = action.payload.color
+            saveLabels(state)
+        },
+        removeLabel: (state, action: PayloadAction<string>) => {
+            if (!state.owner) return
+            const keys = Object.keys(state.conversationLabels).filter((key) => state.conversationLabels[key] === action.payload)
+            state.labels = state.labels.filter((l) => l.id !== action.payload)
+            keys.forEach((key) => delete state.conversationLabels[key])
+            state.saved = state.saved.filter((savedKey) => !keys.includes(savedKey))
+            saveLabels(state)
+            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
+        },
+        moveLabel: (state, action: PayloadAction<{ from: number; to: number }>) => {
+            const { from, to } = action.payload
+            if (!state.owner || from === to || !state.labels[from] || !state.labels[to]) return
+            const [label] = state.labels.splice(from, 1)
+            state.labels.splice(to, 0, label)
+            saveLabels(state)
+        },
         toggleBlock: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
             const target = normalizeBlockedName(action.payload)
@@ -221,5 +249,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setConversationLabel } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel } = uiSlice.actions
 export default uiSlice.reducer

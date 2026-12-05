@@ -2,12 +2,14 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setConversationLabel } from '@/store/slices/uiSlice'
+import LabelManagerModal from './LabelManagerModal'
 interface LabelMenuProps { conversationKey: string }
 export default function LabelMenu({ conversationKey }: LabelMenuProps) {
     const dispatch = useAppDispatch()
     const labels = useAppSelector((state) => state.ui.labels)
     const labelId = useAppSelector((state) => state.ui.conversationLabels[conversationKey])
     const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null)
+    const [showManager, setShowManager] = useState(false)
     const current = labels.find((l) => l.id === labelId)
     const closeMenu = () => setMenuPos(null)
     const handleSelect = (id: string) => {
@@ -22,7 +24,10 @@ export default function LabelMenu({ conversationKey }: LabelMenuProps) {
             <div className="fixed inset-0 z-40" onClick={closeMenu} />
             <div style={menuPos} className="fixed z-50 w-56 py-1.5 bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
                 {labels.map((label) => (<button key={label.id} type="button" onClick={() => handleSelect(label.id)} className="w-full flex items-center gap-3 px-4 py-2 bg-transparent border-0 text-left text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><i className="fa-solid fa-tag" style={{ color: label.color }} aria-hidden="true" /><span className="flex-1 truncate">{label.name}</span>{label.id === labelId && <i className="fa-solid fa-check text-blue-600" aria-hidden="true" />}</button>))}
+                <div className="my-1.5 border-t border-slate-200 dark:border-slate-700" />
+                <button type="button" onClick={() => { closeMenu(); setShowManager(true) }} className="w-full px-4 py-2 bg-transparent border-0 text-left text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Quản lý thẻ phân loại</button>
             </div>
         </>)}
+        <LabelManagerModal isOpen={showManager} onClose={() => setShowManager(false)} />
     </div>)
 }

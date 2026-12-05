@@ -515,7 +515,7 @@ export default function ChatArea({
         return pinIds
     }, [pinnedMessages])
     const latestPin = pinnedMessages[0]
-    const [messageMenu, setMessageMenu] = useState<{ key: string; id: number } | null>(null)
+    const [messageMenu, setMessageMenu] = useState<{ key: string; id: number; up?: boolean } | null>(null)
     const [showHideModal, setShowHideModal] = useState(false)
     const [hideTarget, setHideTarget] = useState<ChatMessageItem | null>(null)
     const handleHideMessage = () => {
@@ -537,9 +537,11 @@ export default function ChatArea({
     const activeReply = replyTarget?.key === conversationKey ? replyTarget : null
     const openMenuMessageId = messageMenu?.key === conversationKey ? messageMenu.id : null
     const openReactionMessageId = reactionPicker?.key === conversationKey ? reactionPicker.id : null
-    const toggleMessageMenu = (id: number) => {
+    const toggleMessageMenu = (id: number, button: HTMLElement) => {
         setReactionPicker(null)
-        setMessageMenu((prev) => (prev?.key === conversationKey && prev.id === id ? null : { key: conversationKey, id }))
+        const bottom = messagesContainerRef.current?.getBoundingClientRect().bottom ?? window.innerHeight
+        const up = bottom - button.getBoundingClientRect().bottom < 300
+        setMessageMenu((prev) => (prev?.key === conversationKey && prev.id === id ? null : { key: conversationKey, id, up }))
     }
     const closeMessageMenu = () => {
         setMessageMenu(null)
@@ -1458,11 +1460,11 @@ export default function ChatArea({
                                             )}
                                         </div>
                                         <div data-message-menu className="relative">
-                                        <button type="button" onClick={() => toggleMessageMenu(msg.id)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 ${openMenuMessageId === msg.id ? 'opacity-100 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thao tác" aria-label="Thao tác với tin nhắn" aria-haspopup="menu" aria-expanded={openMenuMessageId === msg.id}>
+                                        <button type="button" onClick={(e) => toggleMessageMenu(msg.id, e.currentTarget)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 ${openMenuMessageId === msg.id ? 'opacity-100 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thao tác" aria-label="Thao tác với tin nhắn" aria-haspopup="menu" aria-expanded={openMenuMessageId === msg.id}>
                                             <i className="fa-solid fa-ellipsis" aria-hidden="true" />
                                         </button>
                                         {openMenuMessageId === msg.id && (
-                                            <div role="menu" className={`absolute top-full mt-1 z-20 w-48 py-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg select-none ${isSelf ? 'right-0' : 'left-0'}`}>
+                                            <div role="menu" className={`absolute ${messageMenu?.up ? 'bottom-full mb-1' : 'top-full mt-1'} z-20 w-48 py-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-lg select-none ${isSelf ? 'right-0' : 'left-0'}`}>
                                                 {copyText && (
                                                 <button type="button" role="menuitem" onClick={() => void handleCopyMessage(copyText)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
                                                     <i className="fa-regular fa-copy w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />

@@ -16,7 +16,7 @@ import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
-import { hideMessage, isHiddenMessage } from '@/store/slices/uiSlice'
+import { hideMessage, isHiddenMessage, normalizeBlockedName, toggleBlock } from '@/store/slices/uiSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallStartTime, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
@@ -138,10 +138,14 @@ export default function ChatArea({
     const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const hiddenMessages = useAppSelector((state) => state.ui.hidden)
+    const blockedUsers = useAppSelector((state) => state.ui.blocked)
     const visibleMessages = useMemo(() => {
         const shownEndIds = new Set<string>()
+        const currentLower = currentUser?.trim().toLowerCase() ?? ''
         return roomMessages.filter((m) => {
             if (isHiddenMessage(hiddenMessages, m)) return false
+            const senderLower = normalizeBlockedName(m.name)
+            if (senderLower && senderLower !== currentLower && blockedUsers.includes(senderLower)) return false
             const sys = parseSystemMessage(m.mes)
             if (sys.isSystem && sys.action === 'call_end' && typeof sys.raw?.roomId === 'string') {
                 if (shownEndIds.has(sys.raw.roomId)) return false
@@ -149,7 +153,7 @@ export default function ChatArea({
             }
             return !(sys.isSystem && sys.action === 'reaction')
         })
-    }, [roomMessages, hiddenMessages])
+    }, [roomMessages, hiddenMessages, blockedUsers, currentUser])
     const [now, setNow] = useState(() => Date.now())
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer)}, [])
     const endedCallIds = useMemo(() => {
@@ -169,6 +173,7 @@ export default function ChatArea({
     const activeName = currentChatTarget?.name ?? conversationName
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const isSelfChat = !isGroupChat && Boolean(currentUser && activeName.toLowerCase() === currentUser.toLowerCase())
+    const isBlocked = !isGroupChat && !isSelfChat && Boolean(activeName && blockedUsers.includes(normalizeBlockedName(activeName)))
     const isNotInRoom = isGroupChat && messagesError === 'Room not found or You not in room'
     const isOnline = !isGroupChat && !isSelfChat && activeName ? Boolean(userOnlineMap[activeName.trim()]) : false
     const currentGroupAvatar = isGroupChat ? groupAvatars[activeName] : undefined
@@ -1375,6 +1380,18 @@ export default function ChatArea({
                     <div className="p-4 bg-slate-50 dark:bg-slate-950 text-center text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-2">
                         <i className="fa-solid fa-lock text-slate-400" aria-hidden="true" />
                         <span>Bạn cần tham gia phòng để gửi tin nhắn</span>
+                    </div>) : isBlocked ? (
+                    <div className="p-4 bg-slate-50 dark:bg-slate-950 text-center text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-3">
+                        <span className="flex items-center gap-2">
+                            <i className="fa-solid fa-ban text-red-500" aria-hidden="true" />
+                            <span>Bạn đã chặn người này</span>
+                        </span>
+                        <button type="button" onClick={() => {
+                                dispatch(toggleBlock(activeName))
+                                toast.success(`Đã bỏ chặn ${activeName}`)
+                            }} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold border-0 cursor-pointer transition">
+                            Bỏ chặn
+                        </button>
                     </div> ) : (
                     <>
                         {activeReply && (

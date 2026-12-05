@@ -4,6 +4,7 @@ import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
+import { isUserBlockedForOwner } from './uiSlice'
 import { isHiddenMessage, type HiddenMessage } from './uiSlice'
 import { createMessagePayload, extractMessageContent, formatPreviewMessage, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
 import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
@@ -1130,7 +1131,8 @@ export const chatSlice = createSlice({
             const target = state.currentChatTarget
             const isTargetConversation = target !== null && target.type === incoming.type && target.name.trim().toLowerCase() === targetConversationName.toLowerCase()
             const isCloud = incoming.type === 0 && Boolean(currentLoggedInUser && targetConversationName.toLowerCase() === currentLoggedInUser.toLowerCase())
-            if (!isSelf && !isCloud && !parseSystemMessage(incoming.mes).isSystem && !(state.isChatOpen && isTargetConversation)) {
+            const isBlockedSender = isUserBlockedForOwner(currentLoggedInUser, incoming.name)
+            if (!isSelf && !isCloud && !isBlockedSender && !parseSystemMessage(incoming.mes).isSystem && !(state.isChatOpen && isTargetConversation)) {
                 const unreadKey = getConversationKey({ name: targetConversationName, type: incoming.type })
                 state.unread[unreadKey] = (state.unread[unreadKey] ?? 0) + 1
                 saveUnreadCounts(state.unreadOwner, state.unread)
@@ -1452,10 +1454,11 @@ export interface IncomingMessageNotice {
 
 export const getIncomingMessageNotice = (
     message: ChatMessageItem,
-): ThunkAction<IncomingMessageNotice | null, { chat: ChatState; user: { currentUser: string | null }; ui: { muted: string[] } }, unknown, UnknownAction> =>
+): ThunkAction<IncomingMessageNotice | null, { chat: ChatState; user: { currentUser: string | null }; ui: { muted: string[]; blocked?: string[] } }, unknown, UnknownAction> =>
     (_, getState) => {
         const { chat, user, ui } = getState()
         if (!user.currentUser || message.name.trim().toLowerCase() === user.currentUser.trim().toLowerCase()) return null
+        if (ui.blocked?.includes(message.name.trim().toLowerCase())) return null
         const conversationName = message.type === 1 ? message.to.trim() : message.name.trim()
         if (message.type === 0 && conversationName.toLowerCase() === user.currentUser.trim().toLowerCase()) return null
         const sys = parseSystemMessage(message.mes)

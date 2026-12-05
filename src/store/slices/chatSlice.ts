@@ -1447,8 +1447,8 @@ export const getIncomingMessageNotice = (
         const sys = parseSystemMessage(message.mes)
         const isReactionNotice = sys.isSystem && sys.action === 'reaction'
         if (sys.isSystem) {
-            if (!isReactionNotice || !sys.emoji) return null
-            if (!sys.target?.name || sys.target.name.trim().toLowerCase() !== user.currentUser.trim().toLowerCase()) {
+            if (sys.action !== 'call' && (!isReactionNotice || !sys.emoji)) return null
+            if (isReactionNotice && (!sys.target?.name || sys.target.name.trim().toLowerCase() !== user.currentUser.trim().toLowerCase())) {
                 return null
             }
         }

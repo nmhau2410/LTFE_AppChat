@@ -1,0 +1,93 @@
+import { useEffect, useRef } from 'react'
+import toast from 'react-hot-toast'
+import { ZegoUIKitPrebuilt } from '@zegocloud/zego-uikit-prebuilt'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { CALL_LIMIT_MS, endCall, getCallStartTime, sendCallEnd, sendCallEndNow } from '@/store/slices/callSlice'
+export default function CallModal() {
+    const dispatch = useAppDispatch()
+    const call = useAppSelector((state) => state.call.call)
+    const currentUser = useAppSelector((state) => state.user.currentUser)
+    const boxRef = useRef<HTMLDivElement>(null)
+    const membersRef = useRef(new Set<string>())
+    const leftRef = useRef(false)
+    const isLastPerson = () => !call?.isGroup || membersRef.current.size === 0
+    const leaveCall = () => {
+        if (!call || leftRef.current) return
+        leftRef.current = true
+        if (isLastPerson()) dispatch(sendCallEnd(call))
+        dispatch(endCall())
+    }
+    useEffect(() => {
+        const box = boxRef.current
+        if (!call || !currentUser || !box) return
+        const appId = Number(import.meta.env.VITE_ZEGO_APP_ID)
+        const secret = import.meta.env.VITE_ZEGO_SERVER_SECRET
+        if (!appId || !secret) {toast.error('Chưa cấu hình dịch vụ gọi thoại'); dispatch(endCall()); return}
+        const timeLeft = getCallStartTime(call.roomId) + CALL_LIMIT_MS - Date.now()
+        if (timeLeft <= 0) {toast('Cuộc gọi đã kết thúc'); dispatch(endCall()); return}
+        membersRef.current = new Set()
+        leftRef.current = false
+        const people = () => [currentUser, ...membersRef.current]
+        const lastPerson = () => !call.isGroup || membersRef.current.size === 0
+        const endSender = () => (people().includes(call.caller) ? call.caller === currentUser : [...people()].sort()[0] === currentUser)
+        let emptyTimer: ReturnType<typeof setTimeout> | undefined
+        const warnTimer = setTimeout(() => toast('Cuộc gọi sẽ kết thúc sau 5 phút'), timeLeft - 5 * 60 * 1000)
+        const limitTimer = setTimeout(() => {
+            if (leftRef.current) return
+            leftRef.current = true
+            toast('Cuộc gọi đã đạt giới hạn 2 giờ')
+            if (endSender()) dispatch(sendCallEnd(call))
+            dispatch(endCall())
+        }, timeLeft)
+        const handleCloseTab = () => {if (!leftRef.current && lastPerson()) sendCallEndNow(call)}
+        window.addEventListener('pagehide', handleCloseTab)
+        const token = ZegoUIKitPrebuilt.generateKitTokenForTest(appId, secret, call.roomId, currentUser, currentUser)
+        const zp = ZegoUIKitPrebuilt.create(token)
+        zp.joinRoom({
+            container: box,
+            scenario: { mode: call.isGroup ? ZegoUIKitPrebuilt.GroupCall : ZegoUIKitPrebuilt.OneONoneCall },
+            showPreJoinView: false, turnOnCameraWhenJoining: Boolean(call.isVideo), showMyCameraToggleButton: Boolean(call.isVideo),
+            showScreenSharingButton: false, showTextChat: false, showLayoutButton: false,
+            showRoomTimer: true, showLeavingView: false, showLeaveRoomConfirmDialog: false,
+            onJoinRoom: () => {
+                emptyTimer = setTimeout(() => {
+                    if (membersRef.current.size > 0 || leftRef.current) return
+                    leftRef.current = true
+                    toast(call.isCaller ? 'Không có ai tham gia cuộc gọi' : 'Cuộc gọi đã kết thúc')
+                    dispatch(sendCallEnd(call))
+                    dispatch(endCall())
+                }, call.isCaller ? 60000 : 30000)
+            },
+            onUserJoin: (users) => {users.forEach((u) => membersRef.current.add(u.userID)); clearTimeout(emptyTimer)},
+            onUserLeave: (users) => {
+                users.forEach((u) => membersRef.current.delete(u.userID))
+                if (!call.isGroup && membersRef.current.size === 0 && !leftRef.current) {
+                    leftRef.current = true
+                    toast('Người kia đã kết thúc cuộc gọi')
+                    dispatch(endCall())
+                }
+            },
+            onLeaveRoom: () => {
+                if (leftRef.current) return
+                leftRef.current = true
+                if (lastPerson()) dispatch(sendCallEnd(call))
+                dispatch(endCall())
+            },
+        })
+        return () => {
+            window.removeEventListener('pagehide', handleCloseTab)
+            clearTimeout(emptyTimer)
+            clearTimeout(warnTimer)
+            clearTimeout(limitTimer)
+            zp.destroy()
+        }
+    }, [call, currentUser, dispatch])
+    if (!call) return null
+    return (<div className="fixed inset-0 z-[60] flex flex-col bg-slate-950/95">
+            <div className="flex items-center justify-between px-5 py-3 text-white">
+                <span className="truncate text-sm font-semibold"><i className={`fa-solid ${call.isVideo ? 'fa-video' : 'fa-phone'} mr-2 text-emerald-400`} aria-hidden="true" />{call.isVideo ? 'Cuộc gọi video' : 'Cuộc gọi thoại'} · {call.name}</span>
+                <button type="button" onClick={leaveCall} className="px-4 py-1.5 rounded-full border-0 bg-red-600 text-white text-sm font-semibold cursor-pointer hover:bg-red-700" title="Kết thúc cuộc gọi">Kết thúc</button>
+            </div>
+            <div ref={boxRef} className="flex-1 min-h-0" />
+        </div>)
+}

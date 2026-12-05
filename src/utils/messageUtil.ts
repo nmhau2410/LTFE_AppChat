@@ -15,12 +15,19 @@ export function isVideoUrl(url?: string): boolean {
     if (!url || typeof url !== 'string') return false
     return /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.includes('/video/upload/')
 }
-export type SystemActionType = 'update_group_avatar' | string
+export type SystemActionType = 'update_group_avatar' | 'reaction' | string
+export interface ReactionTarget {
+    name: string
+    createAt: string
+    preview: string
+}
 export interface SystemMessageData {
     isSystem: boolean
     action?: SystemActionType
     text?: string
     avatarUrl?: string
+    emoji?: string
+    target?: ReactionTarget
     raw?: Record<string, unknown>
 }
 export function parseSystemMessage(mes?: string): SystemMessageData {
@@ -37,6 +44,24 @@ export function parseSystemMessage(mes?: string): SystemMessageData {
             const systemAction = typeof parsed.systemAction === 'string' ? parsed.systemAction : undefined
             const text = typeof parsed.text === 'string' ? parsed.text : ''
             const avatarUrl = typeof parsed.avatarUrl === 'string' ? parsed.avatarUrl : undefined
+            if (systemAction === 'reaction') {
+                const emoji = typeof parsed.emoji === 'string' ? parsed.emoji : ''
+                const rawTarget = parsed.target
+                const target: ReactionTarget | undefined = rawTarget && typeof rawTarget === 'object' ? {
+                              name: typeof rawTarget.name === 'string' ? rawTarget.name : '',
+                              createAt: typeof rawTarget.createAt === 'string' ? rawTarget.createAt : '',
+                              preview: typeof rawTarget.preview === 'string' ? rawTarget.preview : '',
+                          }
+                        : undefined
+                return {
+                    isSystem: true,
+                    action: 'reaction',
+                    text: text || (emoji ? `Đã thả ${emoji} vào một tin nhắn` : 'Đã gỡ cảm xúc khỏi một tin nhắn'),
+                    emoji,
+                    target,
+                    raw: parsed,
+                }
+            }
             if (systemAction) {
                 return {
                     isSystem: true,
@@ -94,6 +119,20 @@ export function createMessagePayload(text: string, attachments?: Array<string | 
         text: trimmedText,
         ...(normalizedAttachments.length > 0 ? { attachments: normalizedAttachments } : {}), ...(replyTo ? { replyTo } : {}),
     })
+}
+export function getReactionTargetPreview(mes?: string): string {
+    if (!mes) return 'Tin nhắn'
+    const extracted = extractMessageContent(mes)
+    if (extracted.isStickerMessage && !extracted.text.trim()) {
+        return '[Nhãn dán]'
+    }
+    const preview = formatPreviewMessage(mes)
+    return (preview || 'Tin nhắn').slice(0, 80)
+}
+export function createReactionPayload(senderName: string, emoji: string, target: ReactionTarget,): string {
+    const actor = senderName.trim() || 'Người dùng'
+    const text = emoji ? `${actor} đã thả ${emoji} vào một tin nhắn` : `${actor} đã gỡ cảm xúc khỏi một tin nhắn`
+    return JSON.stringify({systemAction: 'reaction', emoji, target, text,})
 }
 
 export function createStickerPayload(stickerUrl: string, stickerName?: string, replyTo?: ReplyToData): string {

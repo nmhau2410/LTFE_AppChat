@@ -1,13 +1,13 @@
-import { Fragment, useState, useRef, useEffect, useLayoutEffect, type KeyboardEvent } from 'react'
+import { Fragment, useState, useRef, useEffect, useLayoutEffect, useMemo, type KeyboardEvent } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
+import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
@@ -134,8 +134,14 @@ export default function ChatArea({
     const messagesPage = useAppSelector((state) => state.chat.messagesPage)
     const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const currentUser = useAppSelector((state) => state.user.currentUser)
-    const dateSeparatorLabels = getDateSeparatorLabels(roomMessages)
-    const latestSentOwnMessageId = [...roomMessages].reverse().find((m) => m.name === currentUser && !isPendingMessage(m))?.id
+    const visibleMessages = useMemo(() =>
+            roomMessages.filter((m) => {
+                const sys = parseSystemMessage(m.mes)
+                return !(sys.isSystem && sys.action === 'reaction')
+            }),
+        [roomMessages],)
+    const dateSeparatorLabels = getDateSeparatorLabels(visibleMessages)
+    const latestSentOwnMessageId = [...visibleMessages].reverse().find((m) => m.name === currentUser && !isPendingMessage(m))?.id
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
@@ -351,14 +357,89 @@ export default function ChatArea({
     const handleMessageMediaLoaded = () => {
         if (isNearBottomRef.current) scrollToLatestMessage('auto')
     }
-    const REACTION_EMOJIS = [
+    const REACTION_EMOJIS = useMemo(() => [
         { unified: '1f44d', label: 'Thích' },
         { unified: '2764-fe0f', label: 'Yêu thích' },
         { unified: '1f602', label: 'Haha' },
         { unified: '1f62e', label: 'Wow' },
         { unified: '1f622', label: 'Buồn' },
         { unified: '1f621', label: 'Phẫn nộ' },
-    ]
+            ].map((item) => ({...item, emoji: String.fromCodePoint(...item.unified.split('-').map((code) => parseInt(code, 16))),})), [],)
+    const reactionsByMessageId = useMemo(() => {
+        const userReactionMap = new Map<number, Map<string, { displayName: string; emoji: string }>>()
+        const targetPreviewCache = new Map<number, string>()
+        const getCachedPreview = (m: ChatMessageItem) => {
+            let p = targetPreviewCache.get(m.id)
+            if (p === undefined) {
+                p = getReactionTargetPreview(m.mes)
+                targetPreviewCache.set(m.id, p)
+            }
+            return p
+        }
+        for (const msg of roomMessages) {
+            const sys = parseSystemMessage(msg.mes)
+            if (!sys.isSystem || sys.action !== 'reaction' || !sys.target) continue
+            const targetNameLower = sys.target.name.trim().toLowerCase()
+            if (!targetNameLower) continue
+            const candidates = visibleMessages.filter((m) => m.name.trim().toLowerCase() === targetNameLower && getCachedPreview(m) === sys.target!.preview && (m.createAt === sys.target!.createAt || isWithinTimeWindow(m.createAt, sys.target!.createAt, 10000)),)
+            if (candidates.length === 0) continue
+            const exactMatch = candidates.find((m) => m.createAt === sys.target!.createAt)
+            const matchedMsg = exactMatch ?? candidates.reduce((best, curr) => {
+                    const targetTime = parseDateSafe(sys.target!.createAt)
+                    const bestDiff = Math.abs(parseDateSafe(best.createAt) - targetTime)
+                    const currDiff = Math.abs(parseDateSafe(curr.createAt) - targetTime)
+                    return currDiff < bestDiff ? curr : best
+                })
+            let perMessage = userReactionMap.get(matchedMsg.id)
+            if (!perMessage) {
+                perMessage = new Map()
+                userReactionMap.set(matchedMsg.id, perMessage)
+            }
+            const reactorDisplay = msg.name.trim() || 'Người dùng'
+            perMessage.set(reactorDisplay.toLowerCase(), {
+                displayName: reactorDisplay,
+                emoji: sys.emoji ?? '',
+            })
+        }
+        const result = new Map<number,
+            {
+                groups: Array<{ emoji: string; unified?: string; count: number; users: string[]; reactedByMe: boolean }>
+                myReaction: string
+            }>()
+        const currentLower = currentUser?.trim().toLowerCase() ?? ''
+        const unifiedByEmoji = new Map(REACTION_EMOJIS.map((r) => [r.emoji, r.unified]))
+        userReactionMap.forEach((perUser, msgId) => {
+            const grouped = new Map<string, { users: string[]; reactedByMe: boolean }>()
+            let myReaction = ''
+            perUser.forEach((entry, reactorLower) => {
+                if (!entry.emoji) return
+                if (currentLower && reactorLower === currentLower) {
+                    myReaction = entry.emoji
+                }
+                const existing = grouped.get(entry.emoji)
+                if (existing) {
+                    existing.users.push(entry.displayName)
+                    if (currentLower && reactorLower === currentLower) existing.reactedByMe = true
+                } else {
+                    grouped.set(entry.emoji, {
+                        users: [entry.displayName],
+                        reactedByMe: Boolean(currentLower && reactorLower === currentLower),
+                    })
+                }
+            })
+            if (grouped.size > 0) {
+                const groups = Array.from(grouped.entries()).map(([emoji, info]) => ({
+                        emoji,
+                        unified: unifiedByEmoji.get(emoji),
+                        count: info.users.length,
+                        users: info.users,
+                        reactedByMe: info.reactedByMe,
+                    })).sort((a, b) => b.count - a.count)
+                result.set(msgId, { groups, myReaction })
+            }
+        })
+        return result
+    }, [roomMessages, visibleMessages, currentUser, REACTION_EMOJIS])
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number } | null>(null)
     const [reactionPicker, setReactionPicker] = useState<{ key: string; id: number } | null>(null)
     const [replyTarget, setReplyTarget] = useState<{ key: string; name: string; preview: string } | null>(null)
@@ -386,9 +467,16 @@ export default function ChatArea({
         setMessageMenu(null)
         setReactionPicker((prev) => (prev?.key === conversationKey && prev.id === id ? null : { key: conversationKey, id }))
     }
-    const handleSelectReaction = () => {
+    const handleSelectReaction = (targetMsg: ChatMessageItem, emoji: string) => {
         setReactionPicker(null)
-        toast('Tính năng đang phát triển')
+        const currentMyReaction = reactionsByMessageId.get(targetMsg.id)?.myReaction ?? ''
+        const nextEmoji = currentMyReaction === emoji ? '' : emoji
+        const payload = createReactionPayload(currentUser || 'Người dùng', nextEmoji, {
+            name: targetMsg.name,
+            createAt: targetMsg.createAt,
+            preview: getReactionTargetPreview(targetMsg.mes),
+        })
+        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Thả cảm xúc thất bại'))
     }
     const handleCopyMessage = async (text: string) => {
         setMessageMenu(null)
@@ -865,6 +953,9 @@ export default function ChatArea({
                             const palette = getAvatarPalette(msg.name)
                             const initial = getInitial(msg.name)
                             const sysMsg = parseSystemMessage(msg.mes)
+                            if (sysMsg.isSystem && sysMsg.action === 'reaction') {
+                                return null
+                            }
                             const isAvatarUpdateMessage = sysMsg.isSystem && sysMsg.action === 'update_group_avatar'
                             const dateSeparatorLabel = dateSeparatorLabels.get(msg.id)
                             const dateSeparator = dateSeparatorLabel && (
@@ -920,6 +1011,9 @@ export default function ChatArea({
                             const emojiInfo = !hasImages && !hasVideos && !hasStickers && !hasFiles ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
                             const isOnlyEmoji = !hasImages && !hasVideos && !hasStickers && !hasFiles && (extracted.isEmojiMessage || emojiInfo.isOnlyEmoji)
                             const copyText = getMessageCopyText(msg.mes)
+                            const msgReactions = reactionsByMessageId.get(msg.id)
+                            const reactionGroups = msgReactions?.groups ?? []
+                            const myReaction = msgReactions?.myReaction ?? ''
                             return (
                                 <Fragment key={msg.id}>
                                 {dateSeparator}
@@ -1114,6 +1208,31 @@ export default function ChatArea({
                                                 )}
                                             </div>
                                         )}
+                                        {reactionGroups.length > 0 && (
+                                            <div className={`flex flex-wrap items-center gap-1 mt-1 ${isSelf ? 'justify-end' : 'justify-start'}`}>
+                                                {reactionGroups.map((group) => (
+                                                    <button
+                                                        key={group.emoji}
+                                                        type="button"
+                                                        onClick={() => handleSelectReaction(msg, group.emoji)}
+                                                        title={group.users.join(', ')}
+                                                        aria-label={`${group.emoji} (${group.count}): ${group.users.join(', ')}`}
+                                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border cursor-pointer transition select-none ${
+                                                            group.reactedByMe
+                                                                ? 'bg-blue-50 border-blue-300 text-blue-700 font-semibold dark:bg-blue-950/60 dark:border-blue-700 dark:text-blue-300'
+                                                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700'
+                                                        }`}
+                                                    >
+                                                        {group.unified ? (
+                                                            <Emoji unified={group.unified} emojiStyle={EmojiStyle.NATIVE} size={14} />
+                                                        ) : (
+                                                            <span>{group.emoji}</span>
+                                                        )}
+                                                        <span>{group.count}</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        )}
                                         {isSelf && (
                                             <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">
                                                 {msg.sendFailed ? (
@@ -1142,8 +1261,10 @@ export default function ChatArea({
                                             {openReactionMessageId === msg.id && (
                                                 <div role="menu" className={`absolute bottom-full mb-1.5 z-20 flex items-center gap-1 px-2 py-1.5 bg-white rounded-full border border-slate-200 shadow-lg select-none dark:bg-slate-800 dark:border-slate-700 ${isSelf ? 'right-0' : 'left-0'}`}>
                                                     {REACTION_EMOJIS.map((reaction) => (
-                                                        <button key={reaction.unified} type="button" role="menuitem" onClick={handleSelectReaction} className="w-8 h-8 rounded-full bg-transparent border-0 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 hover:scale-125 dark:hover:bg-slate-700" title={reaction.label} aria-label={reaction.label}>
-                                                            <Emoji unified={reaction.unified} emojiStyle={EmojiStyle.FACEBOOK} size={22} />
+                                                        <button key={reaction.unified} type="button" role="menuitem" onClick={() => handleSelectReaction(msg, reaction.emoji)} className={`w-8 h-8 rounded-full border-0 flex items-center justify-center cursor-pointer transition hover:scale-125 ${
+                                                                myReaction === reaction.emoji ? 'bg-blue-100 dark:bg-blue-900/60 ring-1 ring-blue-400' : 'bg-transparent hover:bg-slate-100 dark:hover:bg-slate-700'
+                                                            }`} title={reaction.label} aria-label={reaction.label}>
+                                                            <Emoji unified={reaction.unified} emojiStyle={EmojiStyle.NATIVE} size={22} />
                                                         </button>
                                                     ))}
                                                 </div>

@@ -7,7 +7,7 @@ import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
-import LabelFilter from './LabelFilter'
+import LabelDropdown from './LabelDropdown'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
 import { formatPreviewMessage, formatUnreadCount, parseSystemMessage } from '@/utils/messageUtil'
 export type { ConversationItem, ChatTarget }
@@ -69,7 +69,8 @@ export default function ChatSidebar({
     const [searchQuery, setSearchQuery] = useState('')
     const [isSearching, setIsSearching] = useState(false)
     const [currentFilter, setCurrentFilter] = useState<'all' | 'group' | 'direct'>('all')
-    const [labelFilter, setLabelFilter] = useState('')
+    const [labelChecks, setLabelChecks] = useState<string[]>([])
+    const [statusChecks, setStatusChecks] = useState<string[]>([])
     const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
     const [isJoinRoomOpen, setIsJoinRoomOpen] = useState(false)
 
@@ -85,7 +86,7 @@ export default function ChatSidebar({
     const savedKeys = useAppSelector((state) => state.ui.saved)
     const labels = useAppSelector((state) => state.ui.labels)
     const conversationLabels = useAppSelector((state) => state.ui.conversationLabels)
-    const activeLabelFilter = labelFilter && labels.some((l) => l.id === labelFilter) ? labelFilter : ''
+    const activeLabelChecks = useMemo(() => labelChecks.filter((id) => labels.some((l) => l.id === id)), [labelChecks, labels])
     const [searchParams] = useSearchParams()
     const isSavedView = searchParams.get('saved') === '1'
     const isConversationSaved = (item: ConversationItem) => savedKeys.includes(getConversationPinKey(item.name, item.type))
@@ -119,19 +120,17 @@ export default function ChatSidebar({
             const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
             if (!matchesSearch) return false
             const key = getConversationPinKey(item.name, item.type)
-            if (isSavedView) {
-                if (!savedKeys.includes(key)) return false
-                if (activeLabelFilter && conversationLabels[key] !== activeLabelFilter) return false
-                return true
-            }
+            if (isSavedView && !savedKeys.includes(key)) return false
+            if (activeLabelChecks.length > 0 && !activeLabelChecks.includes(conversationLabels[key])) return false
+            if (statusChecks.length > 0 && (item.type === 1 || !statusChecks.includes(userOnlineMap[item.name.trim()] ? 'online' : 'offline'))) return false
             if (currentFilter === 'group') return item.type === 1
             if (currentFilter === 'direct') return item.type === 0
             return true
         })
         .sort((a, b) => Number(isConversationPinned(b)) - Number(isConversationPinned(a)))
-        if (cloudConversation && (isSavedView || currentFilter !== 'group')) {
+        if (cloudConversation && currentFilter !== 'group') {
             const cloudKey = getConversationPinKey(cloudConversation.name, cloudConversation.type)
-            const matchesSaved = !isSavedView || (savedKeys.includes(cloudKey) && (!activeLabelFilter || conversationLabels[cloudKey] === activeLabelFilter))
+            const matchesSaved = (!isSavedView || savedKeys.includes(cloudKey)) && statusChecks.length === 0 && (activeLabelChecks.length === 0 || activeLabelChecks.includes(conversationLabels[cloudKey]))
             if (matchesSaved) {
             const trimmedQ = searchQuery.toLowerCase().trim()
             const matchesCloudSearch = !trimmedQ || 'cloud của tôi'.includes(trimmedQ) || 'cloud'.includes(trimmedQ) || trimmedQ.includes('cloud') || currentUser?.toLowerCase().includes(trimmedQ)
@@ -141,7 +140,7 @@ export default function ChatSidebar({
             }
         }
         return list
-    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, savedKeys, isSavedView, activeLabelFilter, conversationLabels, currentUser])
+    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, savedKeys, isSavedView, activeLabelChecks, statusChecks, userOnlineMap, conversationLabels, currentUser])
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
             <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
@@ -213,13 +212,12 @@ export default function ChatSidebar({
                 />
             ) : (
                 <>
-                    {isSavedView ? (<LabelFilter value={activeLabelFilter} onChange={setLabelFilter} className="shrink-0 [padding:0_1rem_0.75rem_1rem]"/>) : (
                     <div className="shrink-0 flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
                         <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
                         <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
                         <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
+                        <LabelDropdown value={activeLabelChecks} onChange={setLabelChecks} status={statusChecks} onStatusChange={setStatusChecks} />
                     </div>
-                    )}
                     <div className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                         {(status === 'loading' || status === 'idle') && conversations.length === 0 ? (
                             <div className="flex items-center justify-center p-8 text-sm text-slate-400 gap-2">
@@ -233,7 +231,7 @@ export default function ChatSidebar({
                             </div>
                         ) : filteredConversations.length === 0 ? (
                             <div className="text-center p-8 text-sm text-slate-400">
-                                {isSavedView && savedKeys.length === 0 ? 'Bạn chưa lưu cuộc trò chuyện nào' : isSavedView && activeLabelFilter ? 'Không có cuộc trò chuyện nào thuộc thẻ này' : 'Không có cuộc trò chuyện nào'}
+                                {isSavedView && savedKeys.length === 0 ? 'Bạn chưa lưu cuộc trò chuyện nào' : 'Không có cuộc trò chuyện nào'}
                             </div>
                         ) : (
                             filteredConversations.map((item) => {

@@ -119,7 +119,7 @@ export default function Contacts() {
             setIsCheckingUser(false)
         }
     }
-    const tabTitle = activeTab === 'online' ? 'Hoạt động' : activeTab === 'offline' ? 'Không hoạt động' : 'Danh sách bạn bè'
+    const tabTitle = activeTab === 'online' ? 'Hoạt động' : activeTab === 'offline' ? 'Không hoạt động' : 'Danh sách bạn nhắn tin'
     return (
         <div className="flex h-screen w-full overflow-hidden bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
             <MainSidebar />
@@ -145,7 +145,7 @@ export default function Contacts() {
                             activeTab === 'all' ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400' : 'bg-transparent text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60'
                         }`}>
                         <i className="fa-regular fa-address-book w-5 text-center" aria-hidden="true" />
-                        <span>Danh sách bạn bè</span>
+                        <span>Danh sách bạn nhắn tin</span>
                     </button>
                     <button type="button" onClick={() => setActiveTab('online')} className={`w-full flex items-center gap-3 px-4 py-3 text-sm font-medium border-0 cursor-pointer text-left transition ${
                             activeTab === 'online' ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400' : 'bg-transparent text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/60'

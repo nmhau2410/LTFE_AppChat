@@ -3,7 +3,7 @@ import toast from 'react-hot-toast'
 import ProfilePreviewCard from './ProfilePreviewCard'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import {updateProfile, DEFAULT_AVATAR, DEFAULT_COVER,getDefaultProfile,} from '@/store/slices/userSlice'
+import {updateProfile, DEFAULT_AVATAR,getDefaultProfile,} from '@/store/slices/userSlice'
 
 export default function ProfileTab() {
     const dispatch = useAppDispatch()

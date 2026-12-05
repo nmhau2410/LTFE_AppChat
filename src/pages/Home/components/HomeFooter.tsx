@@ -2,14 +2,14 @@ import { Link } from 'react-router-dom'
 
 export default function HomeFooter() {
     const productLinks = [
-        { label: 'Chat trực tiếp', path: '#' },
-        { label: 'Gọi nhóm', path: '#' },
-        { label: 'Chia sẻ tệp', path: '#' },
-        { label: 'Tiện ích bot', path: '#' },]
+        { label: 'Chat trực tiếp', path: '/chat' },
+        { label: 'Gọi nhóm', path: '/chat' },
+        { label: 'Chia sẻ tệp', path: '/chat' },
+        { label: 'Tiện ích bot', path: '/coming-soon?feature=Tiện ích bot' },]
     const resourceLinks = [
         { label: 'Hướng dẫn nhanh', path: '/guide' },
-        { label: 'Nhật ký cập nhật', path: '#' },
-        { label: 'Trạng thái hệ thống', path: '#' },
+        { label: 'Nhật ký cập nhật', path: '/coming-soon?feature=Nhật ký cập nhật' },
+        { label: 'Trạng thái hệ thống', path: '/coming-soon?feature=Trạng thái hệ thống' },
         { label: 'Hỗ trợ', path: '/support' },]
     const policyLinks = [
         { label: 'Điều khoản sử dụng', path: '/terms' },
@@ -33,14 +33,8 @@ export default function HomeFooter() {
                                 className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
                                 aria-label="Github">
                                 <i className="fa-brands fa-github text-sm"></i></a>
-                            <a href="#" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
-                                aria-label="Cộng đồng">
-                                <i className="fa-solid fa-comments text-sm"></i>
-                            </a>
-                            <a href="#"
-                                className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100" aria-label="Chia sẻ">
-                                <i className="fa-solid fa-share-nodes text-sm"></i>
-                            </a>
+                            <Link to="/coming-soon?feature=Cộng đồng" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100" aria-label="Cộng đồng"><i className="fa-solid fa-comments text-sm"></i></Link>
+                            <Link to="/coming-soon?feature=Chia sẻ" className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100" aria-label="Chia sẻ"><i className="fa-solid fa-share-nodes text-sm"></i></Link>
                             <a href="https://youtube.com"
                                 target="_blank" rel="noreferrer"
                                 className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 transition hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
@@ -55,7 +49,7 @@ export default function HomeFooter() {
                         <ul className="mt-4 space-y-2.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                             {productLinks.map((item) => (
                                 <li key={item.label}>
-                                    <a href={item.path} className="transition hover:text-blue-600 dark:hover:text-blue-400">{item.label}</a>
+                                    <Link to={item.path} className="transition hover:text-blue-600 dark:hover:text-blue-400">{item.label}</Link>
                                 </li>
                             ))}
                         </ul>

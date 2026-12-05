@@ -9,7 +9,7 @@ import MemberProfileModal from './MemberProfileModal'
 import DeleteConversationModal from './DeleteConversationModal'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
-import { useHref } from 'react-router-dom'
+import { useHref, useNavigate } from 'react-router-dom'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget, conversationPreviewReplaced } from '@/store/slices/chatSlice'
 import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin, toggleSaved } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
@@ -48,6 +48,8 @@ export default function GroupInfo({
     groupName = 'Project Team',
 }: GroupInfoProps) {
     const dispatch = useAppDispatch()
+    const navigate = useNavigate()
+    const openComingSoon = (feature: string) => navigate(`/coming-soon?feature=${encodeURIComponent(feature)}`)
     const inviteLink = window.location.origin + useHref(`/join/${encodeURIComponent(groupName)}`)
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
     const allMessages = useAppSelector((state) => state.chat.messages)
@@ -259,7 +261,7 @@ export default function GroupInfo({
                             </div>)}
                         <div className="flex items-center [gap:0.45rem] mb-5">
                             <span className="[font-size:1.05rem] font-bold text-slate-900 dark:text-slate-100">{groupName}</span>
-                            <button type="button" className="bg-transparent text-slate-500 dark:text-slate-400 border-0 w-6 h-6 rounded-full flex items-center justify-center [font-size:0.8125rem] cursor-pointer [transition:all_0.15s] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Đổi tên nhóm" aria-label="Đổi tên nhóm">
+                            <button type="button" onClick={() => openComingSoon('Đổi tên nhóm')} className="bg-transparent text-slate-500 dark:text-slate-400 border-0 w-6 h-6 rounded-full flex items-center justify-center [font-size:0.8125rem] cursor-pointer [transition:all_0.15s] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Đổi tên nhóm" aria-label="Đổi tên nhóm">
                                 <i className="fa-solid fa-pen" aria-hidden="true" />
                             </button>
                             </div>
@@ -288,7 +290,7 @@ export default function GroupInfo({
                                         {isSaved ? 'Bỏ lưu' : 'Lưu trò chuyện'}
                                     </span>
                             </button>
-                            <button type="button" className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                            <button type="button" onClick={() => openComingSoon('Mời thêm thành viên')} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                                 <div className="[width:2.375rem] [height:2.375rem] rounded-full bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 [border:1px_solid_var(--palette-f1f5f9)] dark:[border-color:var(--color-slate-800)] flex items-center justify-center text-sm [transition:all_0.15s] [.group-action-item:hover_&]:bg-slate-100 dark:[.group-action-item:hover_&]:bg-slate-800 [.group-action-item:hover_&]:text-slate-900 dark:[.group-action-item:hover_&]:text-slate-100 [.group-action-item:hover_&]:border-slate-200 dark:[.group-action-item:hover_&]:border-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:border-blue-200 dark:[&.active]:border-blue-900/50">
                                     <i className="fa-solid fa-user-plus" aria-hidden="true" />
                                 </div>
@@ -365,7 +367,7 @@ export default function GroupInfo({
                                                                         <i className="fa-regular fa-user" /> Xem trang cá nhân
                                                                     </button>
                                                                     {member.role !== 'Trưởng nhóm' && (
-                                                                        <button type="button" className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 dark:[.group-member-dropdown_&]:text-slate-200 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 dark:[.group-member-dropdown_&]:hover:bg-slate-800 [.group-member-dropdown_&]:hover:text-slate-900 dark:[.group-member-dropdown_&]:hover:text-slate-100 [.group-member-dropdown_&.danger]:text-red-600 dark:[.group-member-dropdown_&.danger]:text-red-400 [.group-member-dropdown_&.danger]:hover:bg-red-50 dark:[.group-member-dropdown_&.danger]:hover:bg-red-950/30 danger">
+                                                                        <button type="button" onClick={() => { setActiveMenuMemberId(null); openComingSoon('Xóa khỏi nhóm') }} className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 dark:[.group-member-dropdown_&]:text-slate-200 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 dark:[.group-member-dropdown_&]:hover:bg-slate-800 [.group-member-dropdown_&]:hover:text-slate-900 dark:[.group-member-dropdown_&]:hover:text-slate-100 [.group-member-dropdown_&.danger]:text-red-600 dark:[.group-member-dropdown_&.danger]:text-red-400 [.group-member-dropdown_&.danger]:hover:bg-red-50 dark:[.group-member-dropdown_&.danger]:hover:bg-red-950/30 danger">
                                                                             <i className="fa-solid fa-user-xmark" /> Xóa khỏi nhóm
                                                                         </button>
                                                                     )}

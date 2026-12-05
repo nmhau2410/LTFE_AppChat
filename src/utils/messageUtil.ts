@@ -15,12 +15,16 @@ export function isVideoUrl(url?: string): boolean {
     if (!url || typeof url !== 'string') return false
     return /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.includes('/video/upload/')
 }
-export type SystemActionType = 'update_group_avatar' | 'reaction' | string
+export type SystemActionType = 'update_group_avatar' | 'reaction' | 'pin_message' | 'unpin_message' | string
 export interface ReactionTarget {
     name: string
     createAt: string
     preview: string
 }
+export interface PinData extends ReactionTarget {
+    pinId: string
+}
+export const isPinAction = (action?: string) => action === 'pin_message' || action === 'unpin_message'
 export interface SystemMessageData {
     isSystem: boolean
     action?: SystemActionType
@@ -28,6 +32,7 @@ export interface SystemMessageData {
     avatarUrl?: string
     emoji?: string
     target?: ReactionTarget
+    pin?: PinData
     raw?: Record<string, unknown>
 }
 export function parseSystemMessage(mes?: string): SystemMessageData {
@@ -59,6 +64,20 @@ export function parseSystemMessage(mes?: string): SystemMessageData {
                     text: text || (emoji ? `Đã thả ${emoji} vào một tin nhắn` : 'Đã gỡ cảm xúc khỏi một tin nhắn'),
                     emoji,
                     target,
+                    raw: parsed,
+                }
+            }
+            if (isPinAction(systemAction) && typeof parsed.pinId === 'string' && parsed.pinId) {
+                return {
+                    isSystem: true,
+                    action: systemAction,
+                    text: text || (systemAction === 'pin_message' ? 'Đã ghim một tin nhắn' : 'Đã bỏ ghim một tin nhắn'),
+                    pin: {
+                        pinId: parsed.pinId,
+                        name: typeof parsed.name === 'string' ? parsed.name : '',
+                        createAt: typeof parsed.createAt === 'string' ? parsed.createAt : '',
+                        preview: typeof parsed.preview === 'string' ? parsed.preview : '',
+                    },
                     raw: parsed,
                 }
             }
@@ -133,6 +152,14 @@ export function createReactionPayload(senderName: string, emoji: string, target:
     const actor = senderName.trim() || 'Người dùng'
     const text = emoji ? `${actor} đã thả ${emoji} vào một tin nhắn` : `${actor} đã gỡ cảm xúc khỏi một tin nhắn`
     return JSON.stringify({systemAction: 'reaction', emoji, target, text,})
+}
+export function createPinPayload(senderName: string, pin: PinData): string {
+    const actor = senderName.trim() || 'Người dùng'
+    return JSON.stringify({ systemAction: 'pin_message', ...pin, text: `${actor} đã ghim một tin nhắn` })
+}
+export function createUnpinPayload(senderName: string, pinId: string): string {
+    const actor = senderName.trim() || 'Người dùng'
+    return JSON.stringify({ systemAction: 'unpin_message', pinId, text: `${actor} đã bỏ ghim một tin nhắn` })
 }
 
 export function createStickerPayload(stickerUrl: string, stickerName?: string, replyTo?: ReplyToData): string {

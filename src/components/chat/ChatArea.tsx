@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
@@ -213,7 +213,9 @@ export default function ChatArea({
     }
 
     const handleStickerSelect = (sticker: StickerItem) => {
-        const payload = createStickerPayload(sticker.url, sticker.name)
+        const replyTo = activeReply ? { name: activeReply.name, preview: activeReply.preview } : undefined
+        setReplyTarget(null)
+        const payload = createStickerPayload(sticker.url, sticker.name, replyTo)
         dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Gửi nhãn dán thất bại'))
     }
 
@@ -359,6 +361,8 @@ export default function ChatArea({
     ]
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number } | null>(null)
     const [reactionPicker, setReactionPicker] = useState<{ key: string; id: number } | null>(null)
+    const [replyTarget, setReplyTarget] = useState<{ key: string; name: string; preview: string } | null>(null)
+    const activeReply = replyTarget?.key === conversationKey ? replyTarget : null
     const openMenuMessageId = messageMenu?.key === conversationKey ? messageMenu.id : null
     const openReactionMessageId = reactionPicker?.key === conversationKey ? reactionPicker.id : null
     const toggleMessageMenu = (id: number) => {
@@ -367,6 +371,16 @@ export default function ChatArea({
     }
     const closeMessageMenu = () => {
         setMessageMenu(null)
+    }
+    const handleReplyMessage = (msg: ChatMessageItem) => {
+        closeMessageMenu()
+        const preview = formatPreviewMessage(msg.mes) || 'Tin nhắn'
+        setReplyTarget({
+            key: conversationKey,
+            name: msg.name,
+            preview,
+        })
+        editorRef.current?.focus()
     }
     const toggleReactionPicker = (id: number) => {
         setMessageMenu(null)
@@ -538,7 +552,9 @@ export default function ChatArea({
     const handleSendLike = () => {
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
-        const payload = createEmojiPayload(LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL)
+        const replyTo = activeReply ? { name: activeReply.name, preview: activeReply.preview } : undefined
+        setReplyTarget(null)
+        const payload = createEmojiPayload(LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, replyTo)
         dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Gửi biểu cảm thích thất bại'))
         editorRef.current?.focus()
     }
@@ -551,20 +567,25 @@ export default function ChatArea({
         const savedHtml = draftHtmlRef.current
         const savedFiles = [...selectedFiles]
         const savedDocFiles = [...selectedDocFiles]
+        const savedReply = activeReply ? { name: activeReply.name, preview: activeReply.preview } : undefined
         const imageFiles = savedFiles.filter((f) => f.type.startsWith('image/'))
         const videoFiles = savedFiles.filter((f) => f.type.startsWith('video/'))
         setInputValue('')
         setEditorHtml('')
         handleClearSelectedFiles()
         setSelectedDocFiles([])
+        setReplyTarget(null)
         editorRef.current?.focus()
-        dispatch(sendChat({ text: savedInput, images: imageFiles, videos: videoFiles, files: savedDocFiles })).unwrap().catch((err) => {
+        dispatch(sendChat({ text: savedInput, images: imageFiles, videos: videoFiles, files: savedDocFiles, replyTo: savedReply })).unwrap().catch((err) => {
             if (err !== SEND_CHAT_DELIVERY_FAILED && err !== SEND_CHAT_ALREADY_DELIVERED) {
                 setInputValue(savedInput)
                 setEditorHtml(savedHtml)
                 setSelectedFiles(savedFiles)
                 setPreviewUrls(savedFiles.map((file) => URL.createObjectURL(file)))
                 setSelectedDocFiles(savedDocFiles)
+                if (savedReply) {
+                    setReplyTarget({ key: conversationKey, ...savedReply })
+                }
             }
             notifySendFailed(err, 'Gửi tin nhắn thất bại')
         })
@@ -928,6 +949,12 @@ export default function ChatArea({
                                         )}
                                         {isStickerOnly ? (
                                             <div className="flex flex-col items-center select-none py-0.5">
+                                                {extracted.replyTo && (
+                                                    <div className={`mb-1.5 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-xs ${isSelf ? 'bg-blue-600/15 border-blue-500 text-slate-700 dark:text-slate-200' : 'bg-white dark:bg-slate-900 border-blue-500 text-slate-600 dark:text-slate-300 shadow-xs'}`}>
+                                                        <div className="font-semibold truncate text-slate-800 dark:text-slate-100">{extracted.replyTo.name}</div>
+                                                        <div className="truncate opacity-85">{extracted.replyTo.preview}</div>
+                                                    </div>
+                                                )}
                                                 {stickerAttachments.map((stk, stkIdx) => (
                                                     <div
                                                         key={stkIdx}
@@ -944,6 +971,13 @@ export default function ChatArea({
                                                 ))}
                                             </div>
                                         ) : isOnlyEmoji ? (
+                                            <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
+                                                {extracted.replyTo && (
+                                                    <div className={`mb-1 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-xs ${isSelf ? 'bg-blue-600/15 border-blue-500 text-slate-700 dark:text-slate-200' : 'bg-white dark:bg-slate-900 border-blue-500 text-slate-600 dark:text-slate-300 shadow-xs'}`}>
+                                                        <div className="font-semibold truncate text-slate-800 dark:text-slate-100">{extracted.replyTo.name}</div>
+                                                        <div className="truncate opacity-85">{extracted.replyTo.preview}</div>
+                                                    </div>
+                                                )}
                                             <div
                                                 className={`select-none transition-transform hover:scale-110 duration-150 leading-none py-1.5 cursor-default ${
                                                     emojiInfo.count === 1 || extracted.isEmojiMessage ? 'text-5xl' : emojiInfo.count === 2 ? 'text-4xl' : 'text-3xl'
@@ -959,14 +993,25 @@ export default function ChatArea({
                                                 ) : (
                                                     extracted.text
                                                 )}
+                                                </div>
                                             </div>
                                         ) : (
                                             <div
-                                                className={`${!extracted.text && (hasImages || hasVideos) && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
+                                                className={`${!extracted.text && !extracted.replyTo && (hasImages || hasVideos) && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                     ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                     : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                                     }`}
                                             >
+                                                {extracted.replyTo && (
+                                                    <div className={`mb-2 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-full ${isSelf ? 'bg-white/15 border-blue-200 text-blue-50' : 'bg-slate-100 dark:bg-slate-800 border-blue-500 text-slate-600 dark:text-slate-300'}`}>
+                                                        <div className={`font-semibold truncate ${isSelf ? 'text-white' : 'text-slate-800 dark:text-slate-100'}`}>
+                                                            {extracted.replyTo.name}
+                                                        </div>
+                                                        <div className="truncate opacity-85">
+                                                            {extracted.replyTo.preview}
+                                                        </div>
+                                                    </div>
+                                                )}
                                                 {hasStickers && (
                                                     <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text || hasImages || hasVideos || hasFiles ? 'border-b border-white/20 pb-2' : ''}`}>
                                                         {stickerAttachments.map((stk, stkIdx) => (
@@ -1116,7 +1161,7 @@ export default function ChatArea({
                                                     Sao chép nội dung
                                                 </button>
                                                 )}
-                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                <button type="button" role="menuitem" onClick={() => handleReplyMessage(msg)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
                                                     <i className="fa-solid fa-reply w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Trả lời
                                                 </button>
@@ -1146,6 +1191,19 @@ export default function ChatArea({
                         <span>Bạn cần tham gia phòng để gửi tin nhắn</span>
                     </div> ) : (
                     <>
+                        {activeReply && (
+                            <div className="flex items-center justify-between gap-3 px-5 py-2 bg-slate-50 border-b border-slate-200 dark:bg-slate-800/70 dark:border-slate-800">
+                                <div className="flex items-center gap-2.5 min-w-0 border-l-2 border-blue-500 pl-2.5">
+                                    <i className="fa-solid fa-reply text-blue-500 text-xs shrink-0" aria-hidden="true" />
+                                    <span className="text-xs text-slate-700 dark:text-slate-200 truncate">
+                                        Đang trả lời <strong className="font-semibold text-slate-900 dark:text-white">{activeReply.name}</strong>: <span className="text-slate-500 dark:text-slate-400">{activeReply.preview}</span>
+                                    </span>
+                                </div>
+                                <button type="button" onClick={() => setReplyTarget(null)} className="w-6 h-6 rounded-full bg-transparent border-0 text-slate-400 hover:text-slate-600 hover:bg-slate-200/70 flex items-center justify-center cursor-pointer shrink-0 transition dark:hover:bg-slate-700 dark:hover:text-slate-200" title="Hủy trả lời" aria-label="Hủy trả lời">
+                                    <i className="fa-solid fa-xmark text-xs" aria-hidden="true" />
+                                </button>
+                            </div>
+                        )}
                         <div className="flex items-center gap-2 [padding:0.45rem_1.25rem] [border-bottom:1px_solid_var(--palette-f1f5f9)] dark:[border-bottom-color:var(--color-slate-800)]" role="toolbar" aria-label="Công cụ soạn thảo" onMouseDown={(e) => e.preventDefault()}>
                             <button type="button" onClick={() => toggleFormat('h')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [font-size:0.9375rem] font-extrabold ${activeFormats['h'] ? 'active' : ''}`} title="Tiêu đề (Heading)">H</button>
                             <button type="button" onClick={() => toggleFormat('b')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [font-size:0.9375rem] [font-weight:900] ${activeFormats['b'] ? 'active' : ''}`} title="In đậm (Ctrl + B)">B</button>

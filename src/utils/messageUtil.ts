@@ -59,6 +59,10 @@ export function parseSystemMessage(mes?: string): SystemMessageData {
     } catch {}
     return { isSystem: false }
 }
+export interface ReplyToData {
+    name: string
+    preview: string
+}
 export interface ExtractedMessage {
     text: string
     attachments: MessageAttachment[]
@@ -69,13 +73,15 @@ export interface ExtractedMessage {
     isStickerMessage: boolean
     isEmojiMessage: boolean
     unifiedEmoji?: string
+    replyTo?: ReplyToData
 }
-export function createMessagePayload(text: string, attachments?: Array<string | MessageAttachment>): string {
+export function createMessagePayload(text: string, attachments?: Array<string | MessageAttachment>, replyTo?: ReplyToData): string {
     const trimmedText = text.trim()
-    if (!attachments || attachments.length === 0) {
+    const hasAttachments = Boolean(attachments && attachments.length > 0)
+    if (!hasAttachments && !replyTo) {
         return trimmedText
     }
-    const normalizedAttachments: MessageAttachment[] = attachments.map((att) => {
+    const normalizedAttachments: MessageAttachment[] = (attachments ?? []).map((att) => {
         if (typeof att === 'string') {
             return {
                 type: isVideoUrl(att) ? 'video' : 'image',
@@ -86,11 +92,11 @@ export function createMessagePayload(text: string, attachments?: Array<string | 
     })
     return JSON.stringify({
         text: trimmedText,
-        attachments: normalizedAttachments,
+        ...(normalizedAttachments.length > 0 ? { attachments: normalizedAttachments } : {}), ...(replyTo ? { replyTo } : {}),
     })
 }
 
-export function createStickerPayload(stickerUrl: string, stickerName?: string): string {
+export function createStickerPayload(stickerUrl: string, stickerName?: string, replyTo?: ReplyToData): string {
     return JSON.stringify({
         text: '',
         attachments: [
@@ -100,17 +106,20 @@ export function createStickerPayload(stickerUrl: string, stickerName?: string): 
                 name: stickerName,
             },
         ],
+        ...(replyTo ? { replyTo } : {}),
     })
 }
 
 export function createEmojiPayload(
     unified: string = LIKE_EMOJI_UNIFIED,
-    name: string = LIKE_EMOJI_LABEL
+    name: string = LIKE_EMOJI_LABEL,
+    replyTo?: ReplyToData
 ): string {
     return JSON.stringify({
         type: 'emoji',
         unified: unified || LIKE_EMOJI_UNIFIED,
         name: name || LIKE_EMOJI_LABEL,
+        ...(replyTo ? { replyTo } : {}),
     })
 }
 
@@ -162,6 +171,8 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
             if (parsed && typeof parsed === 'object') {
                 const text = typeof parsed.text === 'string' ? parsed.text : typeof parsed.content === 'string' ? parsed.content : typeof parsed.mes === 'string' ? parsed.mes : ''
                 const isEmoji = parsed.type === 'emoji' || Boolean(parsed.emoji)
+                const rawReply = parsed.replyTo
+                const replyTo: ReplyToData | undefined = rawReply && typeof rawReply === 'object' && typeof rawReply.name === 'string' && typeof rawReply.preview === 'string' ? { name: rawReply.name, preview: rawReply.preview } : undefined
                 let attachments: MessageAttachment[] = []
                 if (Array.isArray(parsed.attachments)) {
                     const rawAttachments: unknown[] = parsed.attachments
@@ -211,6 +222,7 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                         isFileMessage: attachments.some((a) => a.type === 'file'),
                         isStickerMessage: attachments.some((a) => a.type === 'sticker'),
                         isEmojiMessage: false,
+                        replyTo,
                     }
                 }
                 if (isEmoji) {
@@ -232,6 +244,23 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                         isStickerMessage: false,
                         isEmojiMessage: true,
                         unifiedEmoji: unified,
+                        replyTo,
+                    }
+                }
+                if (replyTo) {
+                    const emojiCheck = isOnlyEmojiMessage(text)
+                    const isLikeEmoji = text.trim() === LIKE_EMOJI_CHAR
+                    return {
+                        text,
+                        attachments: [],
+                        hasAttachments: false,
+                        isImageMessage: false,
+                        isVideoMessage: false,
+                        isFileMessage: false,
+                        isStickerMessage: false,
+                        isEmojiMessage: emojiCheck.isOnlyEmoji || isLikeEmoji,
+                        unifiedEmoji: isLikeEmoji ? LIKE_EMOJI_UNIFIED : undefined,
+                        replyTo,
                     }
                 }
             }
@@ -374,7 +403,7 @@ export function getMessageCopyText(mes?: string): string {
     if (!mes || parseSystemMessage(mes).isSystem) return ''
     const extracted = extractMessageContent(mes)
     if (extracted.unifiedEmoji) return ''
-    const text = extracted.hasAttachments ? extracted.text : mes
+    const text = extracted.hasAttachments || extracted.replyTo ? extracted.text : mes
     return text
         .replace(/\[([^\]]+)\]\s*url\(([^)]*)\)/gi, '$1')
         .replace(/url\(([^)]*)\)/gi, '$1')
@@ -396,7 +425,7 @@ export function getMessageSearchText(mes?: string): string {
     const extracted = extractMessageContent(mes)
     if (extracted.unifiedEmoji) return ''
     if (extracted.hasAttachments && !extracted.text.trim()) return ''
-    return formatPreviewMessage(extracted.hasAttachments ? extracted.text : mes)
+    return formatPreviewMessage(extracted.hasAttachments || extracted.replyTo ? extracted.text : mes)
 }
 export function formatPreviewMessage(mes?: string): string {
     if (!mes) return ''
@@ -408,7 +437,7 @@ export function formatPreviewMessage(mes?: string): string {
     if (extracted.unifiedEmoji) {
         return String.fromCodePoint(...extracted.unifiedEmoji.split('-').map((code) => parseInt(code, 16)))
     }
-    const textToClean = extracted.hasAttachments ? extracted.text : mes
+    const textToClean = extracted.hasAttachments || extracted.replyTo ? extracted.text : mes
     const cleanText = textToClean
         .replace(/\[([^\]]+)\]\s*url\(([^)]*)\)/gi, '$1')
         .replace(/url\(([^)]*)\)/gi, '$1')

@@ -1439,7 +1439,8 @@ export const getIncomingMessageNotice = (
         if (!user.currentUser || message.name.trim().toLowerCase() === user.currentUser.trim().toLowerCase()) return null
         const conversationName = message.type === 1 ? message.to.trim() : message.name.trim()
         if (message.type === 0 && conversationName.toLowerCase() === user.currentUser.trim().toLowerCase()) return null
-        if (parseSystemMessage(message.mes).isSystem) return null
+        const sysMsg = parseSystemMessage(message.mes)
+        if (sysMsg.isSystem && sysMsg.action !== 'call') return null
         const conversationKey = getConversationKey({ name: conversationName, type: message.type })
         if (ui.muted.includes(conversationKey)) return null
         const target = chat.currentChatTarget

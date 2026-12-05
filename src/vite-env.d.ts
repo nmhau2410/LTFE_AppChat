@@ -1,5 +1,7 @@
 interface ImportMetaEnv {
     readonly VITE_WS_URL: string
+    readonly VITE_ZEGO_APP_ID: string
+    readonly VITE_ZEGO_SERVER_SECRET: string
     readonly VITE_API_URL: string}
 interface ImportMeta {
     readonly env: ImportMetaEnv}

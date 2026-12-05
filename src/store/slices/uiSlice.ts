@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
+import { DEFAULT_LABELS, type ChatLabel } from '@/constants/labelConstants'
 
 export interface HiddenMessage {
     id: number
@@ -16,6 +17,8 @@ export interface UiState {
     hidden: HiddenMessage[]
     blocked: string[]
     historyClearedAt: Record<string, number>
+    labels: ChatLabel[]
+    conversationLabels: Record<string, string>
 }
 
 interface StoredUiPreferences {
@@ -31,6 +34,15 @@ const loadHidden = (owner: string): HiddenMessage[] => {
     try {const list = JSON.parse(localStorage.getItem(getHiddenKey(owner)) ?? '[]'); return Array.isArray(list) ? list : []} catch {return []}
 }
 const saveHidden = (owner: string, list: HiddenMessage[]) => {try {localStorage.setItem(getHiddenKey(owner), JSON.stringify(list))} catch {}}
+const getLabelKey = (owner: string) => `yumechat_labels_${owner}`
+const loadLabels = (owner: string): { labels: ChatLabel[]; conversationLabels: Record<string, string> } => {
+    try {
+        const data = JSON.parse(localStorage.getItem(getLabelKey(owner)) ?? 'null')
+        if (!data || !Array.isArray(data.labels)) return { labels: DEFAULT_LABELS, conversationLabels: {} }
+        return { labels: data.labels, conversationLabels: data.conversationLabels && typeof data.conversationLabels === 'object' ? data.conversationLabels : {} }
+    } catch {return { labels: DEFAULT_LABELS, conversationLabels: {} }}
+}
+const saveLabels = (state: UiState) => {try {if (state.owner) localStorage.setItem(getLabelKey(state.owner), JSON.stringify({ labels: state.labels, conversationLabels: state.conversationLabels }))} catch {}}
 const getHistoryClearedKey = (owner: string) => `yumechat_history_cleared_${owner}`
 const loadHistoryClearedAt = (owner: string): Record<string, number> => {
     try {
@@ -100,6 +112,8 @@ const initialState: UiState = {
     hidden: [],
     blocked: [],
     historyClearedAt: {},
+    labels: [],
+    conversationLabels: {},
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -111,6 +125,9 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.hidden = loadHidden(owner)
     state.blocked = preferences.blocked
     state.historyClearedAt = loadHistoryClearedAt(owner)
+    const labelData = loadLabels(owner)
+    state.labels = labelData.labels
+    state.conversationLabels = labelData.conversationLabels
 }
 
 const resetPreferences = (state: UiState) => {
@@ -121,6 +138,8 @@ const resetPreferences = (state: UiState) => {
     state.hidden = []
     state.blocked = []
     state.historyClearedAt = {}
+    state.labels = []
+    state.conversationLabels = {}
 }
 
 const uiSlice = createSlice({
@@ -150,6 +169,48 @@ const uiSlice = createSlice({
                 ? state.saved.filter((savedKey) => savedKey !== key)
                 : [key, ...state.saved]
             saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
+            if (!state.saved.includes(key) && state.conversationLabels[key]) {delete state.conversationLabels[key]; saveLabels(state)}
+        },
+        setConversationLabel: (state, action: PayloadAction<{ key: string; labelId: string | null }>) => {
+            if (!state.owner) return
+            const { key, labelId } = action.payload
+            if (labelId) {
+                state.conversationLabels[key] = labelId
+                if (!state.saved.includes(key)) state.saved = [key, ...state.saved]
+            } else {
+                delete state.conversationLabels[key]
+                state.saved = state.saved.filter((savedKey) => savedKey !== key)
+            }
+            saveLabels(state)
+            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
+        },
+        addLabel: (state, action: PayloadAction<{ name: string; color: string }>) => {
+            if (!state.owner) return
+            state.labels.push({ id: `label_${Date.now()}`, name: action.payload.name, color: action.payload.color })
+            saveLabels(state)
+        },
+        updateLabel: (state, action: PayloadAction<ChatLabel>) => {
+            const label = state.labels.find((l) => l.id === action.payload.id)
+            if (!state.owner || !label) return
+            label.name = action.payload.name
+            label.color = action.payload.color
+            saveLabels(state)
+        },
+        removeLabel: (state, action: PayloadAction<string>) => {
+            if (!state.owner) return
+            const keys = Object.keys(state.conversationLabels).filter((key) => state.conversationLabels[key] === action.payload)
+            state.labels = state.labels.filter((l) => l.id !== action.payload)
+            keys.forEach((key) => delete state.conversationLabels[key])
+            state.saved = state.saved.filter((savedKey) => !keys.includes(savedKey))
+            saveLabels(state)
+            saveUiPreferences(state.owner, { pinned: state.pinned, muted: state.muted, saved: state.saved, blocked: state.blocked })
+        },
+        moveLabel: (state, action: PayloadAction<{ from: number; to: number }>) => {
+            const { from, to } = action.payload
+            if (!state.owner || from === to || !state.labels[from] || !state.labels[to]) return
+            const [label] = state.labels.splice(from, 1)
+            state.labels.splice(to, 0, label)
+            saveLabels(state)
         },
         toggleBlock: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
@@ -188,5 +249,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel } = uiSlice.actions
 export default uiSlice.reducer

@@ -9,6 +9,7 @@ import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
 import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
+import HideMessageModal from './HideMessageModal'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
@@ -457,6 +458,7 @@ export default function ChatArea({
         return result
     }, [roomMessages, visibleMessages, currentUser, REACTION_EMOJIS])
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number } | null>(null)
+    const [showHideModal, setShowHideModal] = useState(false)
     const [reactionPicker, setReactionPicker] = useState<{ key: string; id: number } | null>(null)
     const [replyTarget, setReplyTarget] = useState<{ key: string; name: string; preview: string } | null>(null)
     const activeReply = replyTarget?.key === conversationKey ? replyTarget : null
@@ -1335,6 +1337,10 @@ export default function ChatArea({
                                                     <i className="fa-regular fa-bookmark w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Đánh dấu
                                                 </button>
+                                                <button type="button" role="menuitem" onClick={() => { closeMessageMenu(); setShowHideModal(true) }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-red-600 dark:text-red-400 bg-transparent border-0 text-left cursor-pointer hover:bg-red-50 dark:hover:bg-red-950/30">
+                                                    <i className="fa-regular fa-eye-slash w-4" aria-hidden="true" />
+                                                    Ẩn tin nhắn
+                                                </button>
                                             </div>
                                         )}
                                         </div>
@@ -1516,6 +1522,7 @@ export default function ChatArea({
                     </>
                 )}
             </footer>
+            <HideMessageModal isOpen={showHideModal} onClose={() => setShowHideModal(false)} onConfirm={() => setShowHideModal(false)} />
             <ImageModal
                 isOpen={lightboxOpen}
                 images={lightboxImages}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getConversationPinKey, isHiddenMessage, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { getConversationPinKey, isHiddenMessage, normalizeBlockedName, toggleBlock, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
@@ -36,11 +37,13 @@ export default function ConversationInfo({
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const allMessages = useAppSelector((state) => state.chat.messages)
     const hiddenMessages = useAppSelector((state) => state.ui.hidden)
-    const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m))
+    const blockedUsers = useAppSelector((state) => state.ui.blocked)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const activeName = currentChatTarget?.name ?? name
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const isSelf = !isGroupChat && Boolean(currentUser && activeName.toLowerCase() === currentUser.toLowerCase())
+    const isBlocked = !isGroupChat && !isSelf && Boolean(activeName && blockedUsers.includes(normalizeBlockedName(activeName)))
+    const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !blockedUsers.includes(normalizeBlockedName(m.name)),)
     const pinKey = getConversationPinKey(activeName, isGroupChat ? 1 : 0)
     const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
@@ -242,11 +245,16 @@ export default function ConversationInfo({
                         <span>Xóa lịch sử trò chuyện</span>
                     </button>
                     {!isSelf && (
-                    <button type="button" className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400 danger">
+                    <button type="button" onClick={() => {
+                            dispatch(toggleBlock(activeName))
+                            toast.success(isBlocked ? `Đã bỏ chặn ${activeName}` : `Đã chặn ${activeName}`)
+                        }}
+                        className={`flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left ${isBlocked ? 'text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium' : 'text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400 danger'
+                        }`}>
                         <span className="text-sm w-5 flex justify-center">
-                            <i className="fa-solid fa-ban" aria-hidden="true" />
+                            <i className={`fa-solid ${isBlocked ? 'fa-unlock' : 'fa-ban'}`} aria-hidden="true" />
                         </span>
-                        <span>Chặn {activeName}</span>
+                        <span>{isBlocked ? `Bỏ chặn ${activeName}` : `Chặn ${activeName}`}</span>
                     </button>
                     )}
                 </div>

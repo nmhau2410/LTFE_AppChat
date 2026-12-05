@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { RouterProvider } from 'react-router-dom'
 import toast, { Toaster } from 'react-hot-toast'
 import { router } from './routes'
 import ws from '@/services/websocket/WebSocketInstance'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { connectionLost, reconnectSocket, retryReconnectNow, startConnectionWatchdog } from '@/store/slices/socketSlice'
+import { normalizeBlockedName } from '@/store/slices/uiSlice'
 import {
     getIncomingMessageNotice,
     initChatWebSocketListener,
@@ -68,6 +69,11 @@ export default function App() {
     const dispatch = useAppDispatch()
     const currentUser = useAppSelector((s) => s.user.currentUser)
     const totalUnread = useAppSelector(selectTotalUnread)
+    const blockedUsers = useAppSelector((s) => s.ui.blocked)
+    const blockedUsersRef = useRef(blockedUsers)
+    useEffect(() => {
+        blockedUsersRef.current = blockedUsers
+    }, [blockedUsers])
 
     useEffect(() => {
         document.title = totalUnread > 0 ? `(${totalUnread}) ${APP_TITLE}` : APP_TITLE
@@ -101,6 +107,9 @@ export default function App() {
             return
         }
         const stopChatListener = initChatWebSocketListener(dispatch, (message) => {
+            if (blockedUsersRef.current.includes(normalizeBlockedName(message.name))) {
+                return
+            }
             const notice = dispatch(getIncomingMessageNotice(message))
             if (notice) {
                 showIncomingMessageToast(notice, () => {

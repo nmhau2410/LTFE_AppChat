@@ -7,7 +7,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, isPinAction, type PinData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import HideMessageModal from './HideMessageModal'
 import EmojiPickerPopover from './EmojiPickerPopover'
@@ -93,6 +93,27 @@ function getDateSeparatorLabels(messages: ChatMessageItem[]): Map<number, string
         previousDayKey = dayKey
     }
     return labels
+}
+function PushpinIcon() {
+    return (
+        <svg width="20" height="28" viewBox="0 0 24 34" aria-hidden="true" className="drop-shadow-[0_2px_2px_rgba(0,0,0,0.3)]">
+            <rect x="11.3" y="19" width="1.4" height="14" rx="0.7" fill="#94a3b8" />
+            <path d="M7.5 6.5 L9.3 15.5 H14.7 L16.5 6.5 Z" fill="#b91c1c" />
+            <ellipse cx="12" cy="17.2" rx="8" ry="3.4" fill="#dc2626" />
+            <ellipse cx="12" cy="16.4" rx="6.8" ry="2.4" fill="#ef4444" />
+            <ellipse cx="12" cy="5.2" rx="7" ry="3.6" fill="#dc2626" />
+            <ellipse cx="12" cy="4.6" rx="6" ry="2.7" fill="#ef4444" />
+            <ellipse cx="9.6" cy="3.9" rx="2.2" ry="1" fill="#ffffff" opacity="0.55" />
+        </svg>
+    )
+}
+function findPinnedMessage(messages: ChatMessageItem[], pin: PinData): ChatMessageItem | undefined {
+    const senderLower = pin.name.trim().toLowerCase()
+    const candidates = messages.filter((m) => !isPendingMessage(m)
+        && m.name.trim().toLowerCase() === senderLower
+        && (m.createAt === pin.createAt || isWithinTimeWindow(m.createAt, pin.createAt, 10000))
+        && getReactionTargetPreview(m.mes) === pin.preview)
+    return candidates.find((m) => m.createAt === pin.createAt) ?? candidates[0]
 }
 function getShortUrlLabel(href: string, rawUrl: string): string {
     try {
@@ -465,6 +486,27 @@ export default function ChatArea({
         })
         return result
     }, [roomMessages, visibleMessages, currentUser, REACTION_EMOJIS])
+    const pinnedMessages = useMemo(() => {
+        const activePins = new Map<string, { pin: PinData; pinnedBy: string }>()
+        for (const msg of roomMessages) {
+            const sys = parseSystemMessage(msg.mes)
+            if (!sys.pin) continue
+            if (sys.action === 'pin_message') {
+                activePins.set(sys.pin.pinId, { pin: sys.pin, pinnedBy: msg.name })
+            } else {
+                activePins.delete(sys.pin.pinId)
+            }
+        }
+        return Array.from(activePins.values()).reverse().map((entry) => ({ ...entry, messageId: findPinnedMessage(visibleMessages, entry.pin)?.id }))
+    }, [roomMessages, visibleMessages])
+    const pinIdByMessageId = useMemo(() => {
+        const pinIds = new Map<number, string>()
+        pinnedMessages.forEach((entry) => {
+            if (entry.messageId !== undefined && !pinIds.has(entry.messageId)) pinIds.set(entry.messageId, entry.pin.pinId)
+        })
+        return pinIds
+    }, [pinnedMessages])
+    const latestPin = pinnedMessages[0]
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number } | null>(null)
     const [showHideModal, setShowHideModal] = useState(false)
     const [hideTarget, setHideTarget] = useState<ChatMessageItem | null>(null)
@@ -519,6 +561,48 @@ export default function ChatArea({
         })
         dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Thả cảm xúc thất bại'))
     }
+    const handlePinMessage = (targetMsg: ChatMessageItem) => {
+        closeMessageMenu()
+        const payload = createPinPayload(currentUser || 'Người dùng', {
+            pinId: crypto.randomUUID(),
+            name: targetMsg.name,
+            createAt: targetMsg.createAt,
+            preview: getReactionTargetPreview(targetMsg.mes),
+        })
+        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Ghim tin nhắn thất bại'))
+    }
+    const handleUnpinMessage = (pinId: string) => {
+        closeMessageMenu()
+        const payload = createUnpinPayload(currentUser || 'Người dùng', pinId)
+        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Bỏ ghim tin nhắn thất bại'))
+    }
+    const [pinListKey, setPinListKey] = useState<string | null>(null)
+    const isPinListOpen = pinListKey === conversationKey && pinnedMessages.length > 0
+    const togglePinList = () => setPinListKey(isPinListOpen ? null : conversationKey)
+    const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null)
+    const jumpToPinnedMessage = (messageId?: number) => {
+        setPinListKey(null)
+        const element = messageId === undefined ? null : messagesContainerRef.current?.querySelector(`[data-message-id="${messageId}"]`)
+        if (!element || messageId === undefined) {
+            toast('Tin nhắn này nằm trong phần tin cũ chưa tải. Hãy tải thêm tin nhắn cũ để xem.')
+            return
+        }
+        element.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        setHighlightedMessageId(messageId)
+    }
+    useEffect(() => {
+        if (highlightedMessageId === null) return
+        const timer = setTimeout(() => setHighlightedMessageId(null), 2000)
+        return () => clearTimeout(timer)
+    }, [highlightedMessageId])
+    useEffect(() => {
+        if (!isPinListOpen) return
+        const handleClickOutside = (e: MouseEvent) => {
+            if (!(e.target as HTMLElement).closest('[data-pin-list]')) setPinListKey(null)
+        }
+        document.addEventListener('mousedown', handleClickOutside)
+        return () => document.removeEventListener('mousedown', handleClickOutside)
+    }, [isPinListOpen])
     const handleCopyMessage = async (text: string) => {
         setMessageMenu(null)
         try {
@@ -890,17 +974,37 @@ export default function ChatArea({
                     </button>
                 </div>
             )}
-            {isGroupChat && (
-                <div className="flex items-center justify-between [padding:0.5rem_1.25rem] bg-white dark:bg-slate-900 [border-bottom:1px_solid_var(--palette-f1f5f9)] dark:[border-bottom-color:var(--color-slate-800)] [font-size:0.8125rem] shrink-0 [z-index:5]">
-                    <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 min-w-0 overflow-hidden">
-                        <span className="text-sm text-blue-600 dark:text-blue-400 shrink-0">
-                            <i className="fa-solid fa-thumbtack" aria-hidden="true" />
-                        </span>
-                        <span className="whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
-                            <strong>Tin ghim:</strong> Hạn chót demo đồ án giữa kỳ: Thứ 6 (20:00). Nhớ...
-                        </span>
+            {latestPin && (
+                <div data-pin-list className="relative shrink-0 [z-index:5]">
+                    <div className="flex items-center justify-between gap-3 [padding:0.5rem_1.25rem] bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 [font-size:0.8125rem]">
+                        <button type="button" onClick={() => jumpToPinnedMessage(latestPin.messageId)} className="flex items-center gap-2 min-w-0 flex-1 p-0 bg-transparent border-0 text-left text-slate-700 dark:text-slate-200 cursor-pointer" title="Đi tới tin nhắn được ghim">
+                            <span className="text-sm text-blue-600 dark:text-blue-400 shrink-0">
+                                <i className="fa-solid fa-thumbtack" aria-hidden="true" />
+                            </span>
+                            <span className="whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
+                                <strong>{latestPin.pin.name}:</strong> {latestPin.pin.preview}
+                            </span>
+                        </button>
+                        <button type="button" onClick={togglePinList} aria-expanded={isPinListOpen} className="text-blue-600 dark:text-blue-400 [font-size:0.8125rem] font-medium bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0 hover:[text-decoration:underline]">
+                            {isPinListOpen ? 'Đóng danh sách' : `Mở danh sách (${pinnedMessages.length})`}
+                        </button>
                     </div>
-                    <button type="button" className="text-blue-600 dark:text-blue-400 [font-size:0.8125rem] font-medium bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0 ml-3 hover:[text-decoration:underline]">Mở danh sách (3)</button>
+                    {isPinListOpen && (
+                        <ul className="absolute left-0 right-0 top-full m-0 p-2 list-none max-h-72 overflow-y-auto bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-lg" aria-label="Tin nhắn đã ghim">
+                            {pinnedMessages.map((entry) => (
+                                <li key={entry.pin.pinId} className="flex items-center gap-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800">
+                                    <button type="button" onClick={() => jumpToPinnedMessage(entry.messageId)} className="flex-1 min-w-0 flex flex-col items-start gap-0.5 px-3 py-2 bg-transparent border-0 text-left cursor-pointer">
+                                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">{entry.pin.name}</span>
+                                        <span className="w-full text-sm text-slate-600 dark:text-slate-300 truncate">{entry.pin.preview}</span>
+                                        <span className="text-[11px] text-slate-400">Ghim bởi {entry.pinnedBy}</span>
+                                    </button>
+                                    <button type="button" onClick={() => handleUnpinMessage(entry.pin.pinId)} className="shrink-0 mr-2 px-2.5 py-1 rounded-full border-0 bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30 dark:hover:text-red-400">
+                                        Bỏ ghim
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
             )}
             {messagesError && !isNotInRoom && (
@@ -928,7 +1032,7 @@ export default function ChatArea({
                 </div>
             )}
 
-            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} className="flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 dark:bg-slate-950 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} className="isolate flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 dark:bg-slate-950 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                 {isNotInRoom ? (
                     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center max-w-sm mx-auto my-auto select-none">
                         <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-2xl mb-4 shadow-sm border border-blue-100 dark:border-blue-900/50">
@@ -1054,7 +1158,7 @@ export default function ChatArea({
                                     {dateSeparator}
                                     <div className="w-full flex items-center justify-center my-3 select-none">
                                         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 text-xs font-medium border border-slate-200/60 dark:border-slate-800/60 shadow-xs">
-                                            <i className="fa-solid fa-circle-info text-slate-400 text-[11px]" aria-hidden="true" />
+                                            <i className={`fa-solid ${isPinAction(sysMsg.action) ? 'fa-thumbtack' : 'fa-circle-info'} text-slate-400 text-[11px]`} aria-hidden="true" />
                                             <span>{sysMsg.text}</span>
                                             <span className="text-[10px] text-slate-400 ml-1">
                                                 {formatMessageTime(msg.createAt)}
@@ -1080,12 +1184,18 @@ export default function ChatArea({
                             const msgReactions = reactionsByMessageId.get(msg.id)
                             const reactionGroups = msgReactions?.groups ?? []
                             const myReaction = msgReactions?.myReaction ?? ''
+                            const pinnedId = pinIdByMessageId.get(msg.id)
+                            const pinBadge = pinnedId && (
+                                <span role="img" aria-label="Tin nhắn đã ghim" className={`pointer-events-none absolute -top-4 z-10 ${isSelf ? '-left-2.5 -rotate-[30deg]' : '-right-2.5 rotate-[30deg]'}`}>
+                                    <PushpinIcon />
+                                </span>
+                            )
                             return (
                                 <Fragment key={msg.id}>
                                 {dateSeparator}
                                 <div
                                     data-message-id={msg.id}
-                                    className={`chat-message-row group flex items-start gap-3 [max-width:70%] ${isSearchOpen && activeSearchId === msg.id ? 'rounded-2xl ring-2 ring-amber-400 ring-offset-4 dark:ring-offset-slate-950' : ''} ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
+                                    className={`chat-message-row group flex items-start gap-3 [max-width:70%] ${(isSearchOpen && activeSearchId === msg.id) || highlightedMessageId === msg.id ? 'rounded-2xl ring-2 ring-amber-400 ring-offset-4 dark:ring-offset-slate-950' : ''} ${isSelf ? 'self-end flex-row-reverse sent' : 'self-start received'
                                     }`}
                                 >
                                     {!isSelf && (
@@ -1108,7 +1218,8 @@ export default function ChatArea({
                                             </div>
                                         )}
                                         {isStickerOnly ? (
-                                            <div className="flex flex-col items-center select-none py-0.5">
+                                            <div className="relative flex flex-col items-center select-none py-0.5">
+                                                {pinBadge}
                                                 {extracted.replyTo && (
                                                     <div className={`mb-1.5 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-xs ${isSelf ? 'bg-blue-600/15 border-blue-500 text-slate-700 dark:text-slate-200' : 'bg-white dark:bg-slate-900 border-blue-500 text-slate-600 dark:text-slate-300 shadow-xs'}`}>
                                                         <div className="font-semibold truncate text-slate-800 dark:text-slate-100">{extracted.replyTo.name}</div>
@@ -1131,7 +1242,8 @@ export default function ChatArea({
                                                 ))}
                                             </div>
                                         ) : isOnlyEmoji ? (
-                                            <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
+                                            <div className={`relative flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
+                                                {pinBadge}
                                                 {extracted.replyTo && (
                                                     <div className={`mb-1 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-xs ${isSelf ? 'bg-blue-600/15 border-blue-500 text-slate-700 dark:text-slate-200' : 'bg-white dark:bg-slate-900 border-blue-500 text-slate-600 dark:text-slate-300 shadow-xs'}`}>
                                                         <div className="font-semibold truncate text-slate-800 dark:text-slate-100">{extracted.replyTo.name}</div>
@@ -1157,11 +1269,12 @@ export default function ChatArea({
                                             </div>
                                         ) : (
                                             <div
-                                                className={`${!extracted.text && !extracted.replyTo && (hasImages || hasVideos) && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
+                                                className={`relative ${!extracted.text && !extracted.replyTo && (hasImages || hasVideos) && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
                                                     ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
                                                     : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
                                                     }`}
                                             >
+                                                {pinBadge}
                                                 {extracted.replyTo && (
                                                     <div className={`mb-2 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-full ${isSelf ? 'bg-white/15 border-blue-200 text-blue-50' : 'bg-slate-100 dark:bg-slate-800 border-blue-500 text-slate-600 dark:text-slate-300'}`}>
                                                         <div className={`font-semibold truncate ${isSelf ? 'text-white' : 'text-slate-800 dark:text-slate-100'}`}>
@@ -1352,10 +1465,12 @@ export default function ChatArea({
                                                     <i className="fa-solid fa-reply w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Trả lời
                                                 </button>
-                                                <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                {!isPendingMessage(msg) && (
+                                                <button type="button" role="menuitem" onClick={() => (pinnedId ? handleUnpinMessage(pinnedId) : handlePinMessage(msg))} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
                                                     <i className="fa-solid fa-thumbtack w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
-                                                    Ghim tin nhắn
+                                                    {pinnedId ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
                                                 </button>
+                                                )}
                                                 <button type="button" role="menuitem" onClick={closeMessageMenu} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
                                                     <i className="fa-regular fa-bookmark w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Đánh dấu

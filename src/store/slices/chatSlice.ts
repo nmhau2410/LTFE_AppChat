@@ -6,7 +6,7 @@ import { loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { isUserBlockedForOwner } from './uiSlice'
 import { isHiddenMessage, type HiddenMessage } from './uiSlice'
-import { createMessagePayload, extractMessageContent, formatPreviewMessage, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
+import { createMessagePayload, extractMessageContent, formatPreviewMessage, isPinAction, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
 import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 import toast from 'react-hot-toast'
@@ -1132,7 +1132,9 @@ export const chatSlice = createSlice({
             const isTargetConversation = target !== null && target.type === incoming.type && target.name.trim().toLowerCase() === targetConversationName.toLowerCase()
             const isCloud = incoming.type === 0 && Boolean(currentLoggedInUser && targetConversationName.toLowerCase() === currentLoggedInUser.toLowerCase())
             const isBlockedSender = isUserBlockedForOwner(currentLoggedInUser, incoming.name)
-            if (!isSelf && !isCloud && !isBlockedSender && !parseSystemMessage(incoming.mes).isSystem && !(state.isChatOpen && isTargetConversation)) {
+            const incomingSystem = parseSystemMessage(incoming.mes)
+            const countsAsUnread = !incomingSystem.isSystem || isPinAction(incomingSystem.action)
+            if (!isSelf && !isCloud && !isBlockedSender && countsAsUnread && !(state.isChatOpen && isTargetConversation)) {
                 const unreadKey = getConversationKey({ name: targetConversationName, type: incoming.type })
                 state.unread[unreadKey] = (state.unread[unreadKey] ?? 0) + 1
                 saveUnreadCounts(state.unreadOwner, state.unread)
@@ -1464,7 +1466,7 @@ export const getIncomingMessageNotice = (
         const sys = parseSystemMessage(message.mes)
         const isReactionNotice = sys.isSystem && sys.action === 'reaction'
         if (sys.isSystem) {
-            if (sys.action !== 'call' && (!isReactionNotice || !sys.emoji)) return null
+            if (sys.action !== 'call' && !isPinAction(sys.action) && (!isReactionNotice || !sys.emoji)) return null
             if (isReactionNotice && (!sys.target?.name || sys.target.name.trim().toLowerCase() !== user.currentUser.trim().toLowerCase())) {
                 return null
             }

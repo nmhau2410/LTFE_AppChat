@@ -36,7 +36,7 @@ const showIncomingMessageToast = (notice: IncomingMessageNotice, onOpenConversat
         >
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="text-[11px] font-semibold uppercase tracking-wide text-blue-600 dark:text-blue-400">
-                    {notice.isReaction ? 'Cảm xúc mới' : 'Tin nhắn mới'}
+                    {notice.isMention ? 'Nhắc đến bạn' : notice.isReaction ? 'Cảm xúc mới' : 'Tin nhắn mới'}
                 </span>
                 <span className="truncate text-base font-bold text-slate-900 dark:text-white">
                     {notice.title}

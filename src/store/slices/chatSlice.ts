@@ -5,6 +5,7 @@ import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatM
 import { loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { isUserBlockedForOwner } from './uiSlice'
+import { isUserMentioned } from '@/utils/richText'
 import { isClearedFromHistory, isHiddenMessage, type HiddenMessage } from './uiSlice'
 import { createMessagePayload, extractMessageContent, formatPreviewMessage, isPinAction, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
 import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
@@ -1451,6 +1452,7 @@ export interface IncomingMessageNotice {
     preview: string
     target: ChatTarget
     isReaction?: boolean
+    isMention?: boolean
 }
 
 export const getIncomingMessageNotice = (
@@ -1471,7 +1473,8 @@ export const getIncomingMessageNotice = (
             }
         }
         const conversationKey = getConversationKey({ name: conversationName, type: message.type })
-        if (ui.muted.includes(conversationKey)) return null
+        const isMention = !sys.isSystem && message.type === 1 && isUserMentioned(extractMessageContent(message.mes).text, user.currentUser)
+        if (!isMention && ui.muted.includes(conversationKey)) return null
         const target = chat.currentChatTarget
         const isViewing = chat.isChatOpen
             && target !== null
@@ -1479,9 +1482,10 @@ export const getIncomingMessageNotice = (
         if (isViewing) return null
         return {
             title: message.type === 1 ? `${message.name} · ${conversationName}` : message.name,
-            preview: isReactionNotice ? (sys.text || `${message.name} đã thả ${sys.emoji} vào một tin nhắn`) : (formatPreviewMessage(message.mes) || 'Tin nhắn mới'),
+            preview: isMention ? `${message.name} đã nhắc bạn trong ${conversationName}` : isReactionNotice ? (sys.text || `${message.name} đã thả ${sys.emoji} vào một tin nhắn`) : (formatPreviewMessage(message.mes) || 'Tin nhắn mới'),
             target: { name: conversationName, type: message.type },
             isReaction: isReactionNotice,
+            isMention,
         }
     }
 

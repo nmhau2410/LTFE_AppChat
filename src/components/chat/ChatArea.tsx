@@ -15,6 +15,7 @@ import HideMessageModal from './HideMessageModal'
 import ForwardModal from './ForwardModal'
 import CreatePollModal, { type NewPoll } from './CreatePollModal'
 import PollCard, { type PollVoter } from './PollCard'
+import SuggestionPopup, { type SuggestionItem } from './SuggestionPopup'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
@@ -23,7 +24,7 @@ import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
 import { getConversationPinKey, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, updateHiddenIds } from '@/store/slices/uiSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallStartTime, startCall } from '@/store/slices/callSlice'
-import { applyFormat, findParent, getActiveFormats, getAlignMode, toMessageText } from '@/utils/richText'
+import { applyFormat, findParent, getActiveFormats, getAlignMode, highlightMentions, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
@@ -147,6 +148,7 @@ function formatMessageLinks(mes: string): string {
 const htmlSchema = {
     ...defaultSchema,
     tagNames: [...(defaultSchema.tagNames ?? []).filter((tag) => !['img', 'picture', 'source'].includes(tag)), 'u', 'center'],
+    attributes: { ...defaultSchema.attributes, span: [...(defaultSchema.attributes?.span ?? []), 'dataMention'] },
     strip: ['script', 'style', 'iframe'],
 }
 export default function ChatArea({
@@ -245,6 +247,52 @@ export default function ChatArea({
         if (!editor) return
         draftHtmlRef.current = editor.innerHTML
         setInputValue(toMessageText(editor))
+    }
+    const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+    const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0)
+    const suggestionRangeRef = useRef<Range | null>(null)
+    const closeSuggestions = () => {
+        suggestionRangeRef.current = null
+        setMentionQuery(null)
+    }
+    const detectSuggestionTrigger = () => {
+        const editor = editorRef.current
+        const selection = window.getSelection()
+        const caretNode = selection?.anchorNode
+        if (!editor || !selection || !selection.isCollapsed || !caretNode || caretNode.nodeType !== Node.TEXT_NODE || !editor.contains(caretNode)) {
+            closeSuggestions()
+            return
+        }
+        const caretOffset = selection.anchorOffset
+        const textBeforeCaret = (caretNode.textContent ?? '').slice(0, caretOffset)
+        const mentionMatch = /(?:^|\s)@(\S*)$/.exec(textBeforeCaret)
+        if (!mentionMatch) {
+            closeSuggestions()
+            return
+        }
+        const query = mentionMatch[1]
+        const triggerRange = document.createRange()
+        triggerRange.setStart(caretNode, caretOffset - query.length - 1)
+        triggerRange.setEnd(caretNode, caretOffset)
+        suggestionRangeRef.current = triggerRange
+        if (query !== mentionQuery) setActiveSuggestionIndex(0)
+        setMentionQuery(query)
+    }
+    const handleEditorInput = () => {
+        updateDraft()
+        detectSuggestionTrigger()
+    }
+    const insertSuggestion = (text: string) => {
+        const editor = editorRef.current
+        const triggerRange = suggestionRangeRef.current
+        const selection = window.getSelection()
+        closeSuggestions()
+        if (!editor || !triggerRange || !selection) return
+        editor.focus()
+        selection.removeAllRanges()
+        selection.addRange(triggerRange)
+        document.execCommand('insertText', false, text)
+        updateDraft()
     }
     const setEditorHtml = (html: string) => {
         draftHtmlRef.current = html
@@ -520,6 +568,15 @@ export default function ChatArea({
     const latestPin = pinnedMessages[0]
     const groupOwnerName = isGroupChat ? roomUsers[0]?.name.trim().toLowerCase() : undefined
     const currentUserLower = currentUser?.trim().toLowerCase()
+    const mentionableNames = useMemo(() => (isGroupChat && !isNotInRoom ? roomUsers.map((user) => user.name.trim()).filter(Boolean) : []), [isGroupChat, isNotInRoom, roomUsers])
+    const normalizedMentionQuery = mentionQuery?.toLowerCase() ?? ''
+    const suggestionItems: SuggestionItem[] = mentionQuery === null ? [] : mentionableNames
+        .filter((name) => name.toLowerCase() !== currentUserLower && name.toLowerCase().includes(normalizedMentionQuery))
+        .sort((a, b) => Number(!a.toLowerCase().startsWith(normalizedMentionQuery)) - Number(!b.toLowerCase().startsWith(normalizedMentionQuery)))
+        .slice(0, 8)
+        .map((name) => ({ id: name, label: name, badge: name.charAt(0).toUpperCase() }))
+    const isSuggestionOpen = suggestionItems.length > 0
+    const handleSelectSuggestion = (item: SuggestionItem) => insertSuggestion(`@${item.label} `)
     const isGroupOwner = Boolean(currentUserLower && currentUserLower === groupOwnerName)
     const { pollVotesById, closedPollIds } = useMemo(() => {
         const votesByPoll = new Map<string, Map<string, PollVoter>>()
@@ -878,6 +935,24 @@ export default function ChatArea({
     const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
         if (e.nativeEvent.isComposing || (e as unknown as { keyCode?: number }).keyCode === 229) {
             return
+        }
+        if (isSuggestionOpen) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault()
+                const step = e.key === 'ArrowDown' ? 1 : -1
+                setActiveSuggestionIndex((index) => (index + step + suggestionItems.length) % suggestionItems.length)
+                return
+            }
+            if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
+                e.preventDefault()
+                handleSelectSuggestion(suggestionItems[Math.min(activeSuggestionIndex, suggestionItems.length - 1)])
+                return
+            }
+            if (e.key === 'Escape') {
+                e.preventDefault()
+                closeSuggestions()
+                return
+            }
         }
         if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
             const key = e.key.toLowerCase()
@@ -1458,8 +1533,9 @@ export default function ChatArea({
                                                                 </blockquote>
                                                             ),
                                                             p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
+                                                            span: ({ node, children }) => (node?.properties?.dataMention ? <span className={`font-bold ${isSelf ? 'text-white underline underline-offset-2' : 'text-blue-700 dark:text-blue-400'}`}>{children}</span> : <span>{children}</span>),
                                                         }}>
-                                                        {formatMessageLinks(extracted.text)}
+                                                        {highlightMentions(formatMessageLinks(extracted.text), mentionableNames)}
                                                     </ReactMarkdown>
                                                 )}
                                             </div>
@@ -1688,9 +1764,12 @@ export default function ChatArea({
                             </div>
                         )}
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem] relative">
+                            {isSuggestionOpen && (
+                                <SuggestionPopup title="Nhắc đến thành viên" items={suggestionItems} activeIndex={Math.min(activeSuggestionIndex, suggestionItems.length - 1)} onActiveIndexChange={setActiveSuggestionIndex} onSelect={handleSelectSuggestion} />
+                            )}
                             <div className="flex-1 relative flex items-center min-w-0">
                                 <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Nội dung tin nhắn" spellCheck={false}
-                                    onInput={updateDraft} onFocus={closeSearch} onKeyDown={handleKeyDown} onKeyUp={refreshToolbar} onPaste={handlePaste} onDrop={(e) => e.preventDefault()}
+                                    onInput={handleEditorInput} onClick={detectSuggestionTrigger} onBlur={closeSuggestions} onFocus={closeSearch} onKeyDown={handleKeyDown} onKeyUp={refreshToolbar} onPaste={handlePaste} onDrop={(e) => e.preventDefault()}
                                     data-empty={!inputValue} data-placeholder={previewUrls.length > 0 || selectedDocFiles.length > 0 ? "Thêm chú thích..." : "Nhập tin nhắn..."}
                                     className="w-full min-w-0 min-h-[2.5rem] max-h-32 overflow-y-auto select-text whitespace-pre-wrap break-words bg-slate-100 dark:bg-slate-800 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 dark:text-slate-100 outline-none transition-all duration-150 focus:bg-white dark:focus:bg-slate-900 focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] data-[empty=true]:before:content-[attr(data-placeholder)] before:text-slate-400 before:pointer-events-none before:float-left before:w-0 before:whitespace-nowrap [&_h3]:text-lg [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:font-mono [&_code]:bg-slate-200 dark:[&_code]:bg-slate-700 [&_code]:rounded [&_code]:px-1 [&_pre]:font-mono [&_pre]:bg-slate-200 dark:[&_pre]:bg-slate-700 [&_pre]:rounded [&_pre]:p-2 [&_a]:text-blue-600 dark:[&_a]:text-blue-400 [&_a]:underline"
                                 />

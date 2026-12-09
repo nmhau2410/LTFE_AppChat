@@ -12,7 +12,12 @@ export const saveSession = ({ user, code }: SessionCredentials) =>
     localStorage.setItem(KEY, JSON.stringify({ user, code, createdAt: Date.now() }))
 
 export const updateSessionCode = (session: Session, code: string) =>
-    localStorage.setItem(KEY, JSON.stringify({ ...session, code }))
+    localStorage.setItem(KEY, JSON.stringify({ ...session, code, createdAt: Date.now() }))
+
+export const touchSession = () => {
+    const session = loadSession()
+    if (session) localStorage.setItem(KEY, JSON.stringify({ ...session, createdAt: Date.now() }))
+}
 
 export const clearSession = () => localStorage.removeItem(KEY)
 

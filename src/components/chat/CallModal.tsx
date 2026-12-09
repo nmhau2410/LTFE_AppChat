@@ -47,7 +47,7 @@ export default function CallModal() {
             container: box,
             scenario: { mode: call.isGroup ? ZegoUIKitPrebuilt.GroupCall : ZegoUIKitPrebuilt.OneONoneCall },
             showPreJoinView: false, turnOnCameraWhenJoining: Boolean(call.isVideo), showMyCameraToggleButton: Boolean(call.isVideo),
-            showScreenSharingButton: false, showTextChat: false, showLayoutButton: false,
+            showScreenSharingButton: Boolean(call.isVideo), showTextChat: false, showLayoutButton: false,
             showRoomTimer: true, showLeavingView: false, showLeaveRoomConfirmDialog: false,
             onJoinRoom: () => {
                 emptyTimer = setTimeout(() => {

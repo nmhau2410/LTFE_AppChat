@@ -5,6 +5,7 @@ import HeaderSetting from '@/components/settings/SettingsHeader'
 import ProfileTab from './ProfileTab'
 import AppearanceTab from './AppearanceTab'
 import PrivacyTab from './PrivacyTab'
+import QuickRepliesTab from './QuickRepliesTab'
 export default function Settings() {
     const [activeTab, setActiveTab] = useState('profile')
 
@@ -12,6 +13,7 @@ export default function Settings() {
         profile: 'Hồ sơ cá nhân',
         appearance: 'Giao diện',
         privacy: 'Quyền riêng tư',
+        quickReplies: 'Câu trả lời nhanh',
         contact: 'Liên hệ & Trợ giúp',
     }
 
@@ -26,6 +28,7 @@ export default function Settings() {
                         {activeTab === 'profile' && <ProfileTab />}
                         {activeTab === 'appearance' && <AppearanceTab />}
                         {activeTab === 'privacy' && <PrivacyTab />}
+                        {activeTab === 'quickReplies' && <QuickRepliesTab />}
                         {activeTab === 'contact' && <div>Liên hệ & Trợ giúp</div>}
                     </div>
                 </div>

@@ -145,6 +145,13 @@ function formatMessageLinks(mes: string): string {
         return `[${shortLabel}](${href})`
     })
 }
+interface ComposerDraft {
+    html: string
+    text: string
+    files: File[]
+    previewUrls: string[]
+    docFiles: File[]
+}
 const htmlSchema = {
     ...defaultSchema,
     tagNames: [...(defaultSchema.tagNames ?? []).filter((tag) => !['img', 'picture', 'source'].includes(tag)), 'u', 'center'],
@@ -169,6 +176,7 @@ export default function ChatArea({
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const hiddenMessages = useAppSelector((state) => state.ui.hidden)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
+    const quickReplies = useAppSelector((state) => state.ui.quickReplies)
     const historyClearedAt = useAppSelector((state) => currentChatTarget ? state.ui.historyClearedAt[getConversationPinKey(currentChatTarget.name, currentChatTarget.type)] : undefined)
     const visibleMessages = useMemo(() => {
         const shownEndIds = new Set<string>()
@@ -248,12 +256,12 @@ export default function ChatArea({
         draftHtmlRef.current = editor.innerHTML
         setInputValue(toMessageText(editor))
     }
-    const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+    const [suggestionTrigger, setSuggestionTrigger] = useState<{ kind: 'mention' | 'quickReply'; query: string } | null>(null)
     const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(0)
     const suggestionRangeRef = useRef<Range | null>(null)
     const closeSuggestions = () => {
         suggestionRangeRef.current = null
-        setMentionQuery(null)
+        setSuggestionTrigger(null)
     }
     const detectSuggestionTrigger = () => {
         const editor = editorRef.current
@@ -264,19 +272,21 @@ export default function ChatArea({
             return
         }
         const caretOffset = selection.anchorOffset
-        const textBeforeCaret = (caretNode.textContent ?? '').slice(0, caretOffset)
-        const mentionMatch = /(?:^|\s)@(\S*)$/.exec(textBeforeCaret)
-        if (!mentionMatch) {
+        const triggerRange = document.createRange()
+        triggerRange.setStart(editor, 0)
+        triggerRange.setEnd(caretNode, caretOffset)
+        const quickReplyMatch = /^\/(.*)$/.exec(triggerRange.toString())
+        const mentionMatch = quickReplyMatch ? null : /(?:^|\s)@(\S*)$/.exec((caretNode.textContent ?? '').slice(0, caretOffset))
+        if (!quickReplyMatch && !mentionMatch) {
             closeSuggestions()
             return
         }
-        const query = mentionMatch[1]
-        const triggerRange = document.createRange()
-        triggerRange.setStart(caretNode, caretOffset - query.length - 1)
-        triggerRange.setEnd(caretNode, caretOffset)
+        const kind = quickReplyMatch ? 'quickReply' : 'mention'
+        const query = quickReplyMatch ? quickReplyMatch[1] : mentionMatch![1]
+        if (kind === 'mention') triggerRange.setStart(caretNode, caretOffset - query.length - 1)
         suggestionRangeRef.current = triggerRange
-        if (query !== mentionQuery) setActiveSuggestionIndex(0)
-        setMentionQuery(query)
+        if (kind !== suggestionTrigger?.kind || query !== suggestionTrigger.query) setActiveSuggestionIndex(0)
+        setSuggestionTrigger({ kind, query })
     }
     const handleEditorInput = () => {
         updateDraft()
@@ -334,9 +344,12 @@ export default function ChatArea({
     useEffect(() => {
         previewUrlsRef.current = previewUrls
     }, [previewUrls])
+    const composerDraftsRef = useRef(new Map<string, ComposerDraft>())
     useEffect(() => {
+        const composerDrafts = composerDraftsRef.current
         return () => {
             previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+            composerDrafts.forEach((draft) => draft.previewUrls.forEach((url) => URL.revokeObjectURL(url)))
         }
     }, [])
     const MAX_VIDEO_SIZE = 50 * 1024 * 1024
@@ -435,6 +448,34 @@ export default function ChatArea({
     }, [dispatch, isGroupChat, activeName])
     useOnlineStatusPolling(isGroupChat || isSelfChat ? [] : [activeName])
     const conversationKey = `${isGroupChat ? 1 : 0}-${activeName?.trim().toLowerCase() ?? ''}`
+    const latestComposerRef = useRef<Omit<ComposerDraft, 'html'>>({ text: '', files: [], previewUrls: [], docFiles: [] })
+    useLayoutEffect(() => {
+        latestComposerRef.current = { text: inputValue, files: selectedFiles, previewUrls, docFiles: selectedDocFiles }
+    }, [inputValue, selectedFiles, previewUrls, selectedDocFiles])
+    const draftConversationKeyRef = useRef(conversationKey)
+    useLayoutEffect(() => {
+        const previousKey = draftConversationKeyRef.current
+        if (previousKey === conversationKey) return
+        draftConversationKeyRef.current = conversationKey
+        const drafts = composerDraftsRef.current
+        const leavingDraft: ComposerDraft = { ...latestComposerRef.current, html: draftHtmlRef.current }
+        if (leavingDraft.text.trim() || leavingDraft.files.length > 0 || leavingDraft.docFiles.length > 0) {
+            drafts.set(previousKey, leavingDraft)
+        } else {
+            drafts.delete(previousKey)
+        }
+        const nextDraft = drafts.get(conversationKey)
+        drafts.delete(conversationKey)
+        suggestionRangeRef.current = null
+        savedRangeRef.current = null
+        draftHtmlRef.current = nextDraft?.html ?? ''
+        if (editorRef.current) editorRef.current.innerHTML = draftHtmlRef.current
+        setSuggestionTrigger(null)
+        setInputValue(nextDraft?.text ?? '')
+        setSelectedFiles(nextDraft?.files ?? [])
+        setPreviewUrls(nextDraft?.previewUrls ?? [])
+        setSelectedDocFiles(nextDraft?.docFiles ?? [])
+    }, [conversationKey])
     const scrollToLatestMessage = (behavior: ScrollBehavior) => {
         const container = messagesContainerRef.current
         if (!container) return
@@ -569,14 +610,18 @@ export default function ChatArea({
     const groupOwnerName = isGroupChat ? roomUsers[0]?.name.trim().toLowerCase() : undefined
     const currentUserLower = currentUser?.trim().toLowerCase()
     const mentionableNames = useMemo(() => (isGroupChat && !isNotInRoom ? roomUsers.map((user) => user.name.trim()).filter(Boolean) : []), [isGroupChat, isNotInRoom, roomUsers])
-    const normalizedMentionQuery = mentionQuery?.toLowerCase() ?? ''
-    const suggestionItems: SuggestionItem[] = mentionQuery === null ? [] : mentionableNames
-        .filter((name) => name.toLowerCase() !== currentUserLower && name.toLowerCase().includes(normalizedMentionQuery))
-        .sort((a, b) => Number(!a.toLowerCase().startsWith(normalizedMentionQuery)) - Number(!b.toLowerCase().startsWith(normalizedMentionQuery)))
+    const normalizedSuggestionQuery = suggestionTrigger?.query.toLowerCase() ?? ''
+    const getMentionSuggestions = (): SuggestionItem[] => mentionableNames
+        .filter((name) => name.toLowerCase() !== currentUserLower && name.toLowerCase().includes(normalizedSuggestionQuery))
+        .sort((a, b) => Number(!a.toLowerCase().startsWith(normalizedSuggestionQuery)) - Number(!b.toLowerCase().startsWith(normalizedSuggestionQuery)))
         .slice(0, 8)
         .map((name) => ({ id: name, label: name, badge: name.charAt(0).toUpperCase() }))
+    const getQuickReplySuggestions = (): SuggestionItem[] => quickReplies
+        .filter((quickReply) => quickReply.text.toLowerCase().includes(normalizedSuggestionQuery.trim()))
+        .map((quickReply) => ({ id: quickReply.id, label: quickReply.text }))
+    const suggestionItems: SuggestionItem[] = !suggestionTrigger ? [] : suggestionTrigger.kind === 'mention' ? getMentionSuggestions() : getQuickReplySuggestions()
     const isSuggestionOpen = suggestionItems.length > 0
-    const handleSelectSuggestion = (item: SuggestionItem) => insertSuggestion(`@${item.label} `)
+    const handleSelectSuggestion = (item: SuggestionItem) => insertSuggestion(suggestionTrigger?.kind === 'mention' ? `@${item.label} ` : item.label)
     const isGroupOwner = Boolean(currentUserLower && currentUserLower === groupOwnerName)
     const { pollVotesById, closedPollIds } = useMemo(() => {
         const votesByPoll = new Map<string, Map<string, PollVoter>>()
@@ -1765,7 +1810,7 @@ export default function ChatArea({
                         )}
                         <div className="flex items-center gap-1.5 [padding:0.5rem_1rem_0.625rem_1rem] relative">
                             {isSuggestionOpen && (
-                                <SuggestionPopup title="Nhắc đến thành viên" items={suggestionItems} activeIndex={Math.min(activeSuggestionIndex, suggestionItems.length - 1)} onActiveIndexChange={setActiveSuggestionIndex} onSelect={handleSelectSuggestion} />
+                                <SuggestionPopup title={suggestionTrigger?.kind === 'mention' ? 'Nhắc đến thành viên' : 'Câu trả lời nhanh'} items={suggestionItems} activeIndex={Math.min(activeSuggestionIndex, suggestionItems.length - 1)} onActiveIndexChange={setActiveSuggestionIndex} onSelect={handleSelectSuggestion} />
                             )}
                             <div className="flex-1 relative flex items-center min-w-0">
                                 <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Nội dung tin nhắn" spellCheck={false}

@@ -1482,7 +1482,7 @@ export const getIncomingMessageNotice = (
         if (isViewing) return null
         return {
             title: message.type === 1 ? `${message.name} · ${conversationName}` : message.name,
-            preview: isMention ? `${message.name} đã nhắc bạn trong ${conversationName}` : isReactionNotice ? (sys.text || `${message.name} đã thả ${sys.emoji} vào một tin nhắn`) : (formatPreviewMessage(message.mes) || 'Tin nhắn mới'),
+            preview: isMention ? `${message.name} đã nhắc bạn: ${formatPreviewMessage(message.mes)}` : isReactionNotice ? (sys.text || `${message.name} đã thả ${sys.emoji} vào một tin nhắn`) : (formatPreviewMessage(message.mes) || 'Tin nhắn mới'),
             target: { name: conversationName, type: message.type },
             isReaction: isReactionNotice,
             isMention,

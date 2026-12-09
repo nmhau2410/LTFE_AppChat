@@ -7,6 +7,7 @@ import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import MemberProfileModal from './MemberProfileModal'
 import DeleteConversationModal from './DeleteConversationModal'
+import InviteMemberModal from './InviteMemberModal'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { useHref, useNavigate } from 'react-router-dom'
@@ -92,6 +93,7 @@ export default function GroupInfo({
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
     const [copied, setCopied] = useState(false)
     const [showLeave, setShowLeave] = useState(false)
+    const [showInvite, setShowInvite] = useState(false)
     const [showOwner, setShowOwner] = useState(false)
     const [loading, setLoading] = useState(false)
     const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
@@ -281,7 +283,7 @@ export default function GroupInfo({
                                         {isPinned ? 'Bỏ ghim' : 'Ghim hội thoại'}
                                     </span>
                             </button>
-                            <button type="button" onClick={() => openComingSoon('Mời thêm thành viên')} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                            <button type="button" onClick={() => setShowInvite(true)} className="group-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                                 <div className="[width:2.375rem] [height:2.375rem] rounded-full bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 [border:1px_solid_var(--palette-f1f5f9)] dark:[border-color:var(--color-slate-800)] flex items-center justify-center text-sm [transition:all_0.15s] [.group-action-item:hover_&]:bg-slate-100 dark:[.group-action-item:hover_&]:bg-slate-800 [.group-action-item:hover_&]:text-slate-900 dark:[.group-action-item:hover_&]:text-slate-100 [.group-action-item:hover_&]:border-slate-200 dark:[.group-action-item:hover_&]:border-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:border-blue-200 dark:[&.active]:border-blue-900/50">
                                     <i className="fa-solid fa-user-plus" aria-hidden="true" />
                                 </div>
@@ -510,6 +512,7 @@ export default function GroupInfo({
                 />
             )}
             <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
+            <InviteMemberModal isOpen={showInvite} groupName={groupName} memberNames={memberNames} onClose={() => setShowInvite(false)} />
             <LeaveRoomModal isOpen={showLeave} roomName={groupName} loading={loading} onClose={() => setShowLeave(false)} onConfirm={handleLeaveRoom} />
             <MemberProfileModal member={profileMember} isOnline={profileMember ? profileMember.isYou || Boolean(userOnlineMap[profileMember.name.trim()]) : false} palette={getAvatarPalette(profileMember?.name ?? '')} onClose={() => setProfileMember(null)} onMessage={(name) => { setProfileMember(null); handleMessagePrivately(name) }} />
             <OwnerCannotLeaveModal isOpen={showOwner} roomName={groupName} onClose={() => setShowOwner(false)} />

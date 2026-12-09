@@ -1337,6 +1337,23 @@ export default function ChatArea({
                                     </div>
                                 </Fragment>)
                             }
+                            if (sysMsg.inviteRoom) {
+                                const room = sysMsg.inviteRoom
+                                const isMine = Boolean(currentUserLower && msg.name.trim().toLowerCase() === currentUserLower)
+                                return (<Fragment key={msg.id}>
+                                    {dateSeparator}
+                                    <div className="w-full flex justify-center my-3 select-none">
+                                        <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm max-w-[90%]">
+                                            <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"><i className="fa-solid fa-user-plus" aria-hidden="true" /></span>
+                                            <div className="flex flex-col min-w-0">
+                                                <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 break-words">{isMine ? `Bạn đã mời ${activeName} vào nhóm ${room}` : `${msg.name} mời bạn vào nhóm ${room}`}</span>
+                                                <span className="text-[11px] text-slate-400">{formatMessageTime(msg.createAt)}</span>
+                                            </div>
+                                            <button type="button" onClick={() => navigate(`/join/${encodeURIComponent(room)}`)} className="ml-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700">{isMine ? 'Mở nhóm' : 'Tham gia'}</button>
+                                        </div>
+                                    </div>
+                                </Fragment>)
+                            }
                             if (sysMsg.poll) {
                                 const poll = sysMsg.poll
                                 const voters = getPollVoters(poll)

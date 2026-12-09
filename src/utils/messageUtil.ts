@@ -47,6 +47,7 @@ export interface SystemMessageData {
     poll?: PollData
     vote?: PollVoteData
     closedPollId?: string
+    inviteRoom?: string
     raw?: Record<string, unknown>
 }
 export function parseSystemMessage(mes?: string): SystemMessageData {
@@ -123,6 +124,9 @@ export function parseSystemMessage(mes?: string): SystemMessageData {
                     closedPollId: parsed.pollId,
                     raw: parsed,
                 }
+            }
+            if (systemAction === 'group_invite' && typeof parsed.room === 'string' && parsed.room.trim()) {
+                return { isSystem: true, action: 'group_invite', text: text || `Lời mời vào nhóm ${parsed.room}`, inviteRoom: parsed.room.trim(), raw: parsed }
             }
             if (systemAction) {
                 return {
@@ -217,6 +221,10 @@ export function createPollVotePayload(senderName: string, vote: PollVoteData): s
 export function createPollClosePayload(senderName: string, poll: Pick<PollData, 'pollId' | 'question'>): string {
     const actor = senderName.trim() || 'Người dùng'
     return JSON.stringify({ systemAction: 'poll_close', pollId: poll.pollId, text: `${actor} đã kết thúc bình chọn: ${poll.question}` })
+}
+export function createGroupInvitePayload(senderName: string, room: string): string {
+    const actor = senderName.trim() || 'Người dùng'
+    return JSON.stringify({ systemAction: 'group_invite', room, text: `${actor} đã gửi lời mời vào nhóm ${room}` })
 }
 
 export function createStickerPayload(stickerUrl: string, stickerName?: string, replyTo?: ReplyToData): string {

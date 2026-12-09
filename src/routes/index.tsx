@@ -16,9 +16,6 @@ import JoinRoomByLink from '@/pages/JoinRoom'
 import ProtectedRoute from '@/routes/ProtectedRoute'
 import GuestRoute from '@/routes/GuestRoute'
 
-export enum RouterBase {
-    Dev = '/',
-    Prod = '/LTFE_AppChat/',}
 export const router = createBrowserRouter(
         [{ path: '/', element: <Home /> },
         {element: <GuestRoute />,
@@ -40,5 +37,4 @@ export const router = createBrowserRouter(
         { path: '/guide', element: <QuickGuide /> },
         { path: '/security', element: <Security /> },
         { path: '/coming-soon', element: <ComingSoon /> },
-        { path: '*', element: <NotFound /> },],
-    {basename: import.meta.env.DEV ? RouterBase.Dev : RouterBase.Prod,})
+        { path: '*', element: <NotFound /> },])

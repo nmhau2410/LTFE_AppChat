@@ -2,6 +2,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { DEFAULT_LABELS, type ChatLabel } from '@/constants/labelConstants'
 import { DEFAULT_QUICK_REPLIES, type QuickReply } from '@/constants/chatConstants'
+import { DEFAULT_NOTIFICATION_SOUND, isNotificationSoundId, type NotificationSoundId } from '@/utils/notificationSound'
 
 export interface HiddenMessage {
     id: number
@@ -21,6 +22,8 @@ export interface UiState {
     labels: ChatLabel[]
     conversationLabels: Record<string, string>
     quickReplies: QuickReply[]
+    sound: NotificationSoundId
+    soundOn: boolean
 }
 
 interface StoredUiPreferences {
@@ -63,6 +66,27 @@ const saveQuickReplies = (state: UiState) => {
         localStorage.setItem(getQuickRepliesKey(state.owner), JSON.stringify(state.quickReplies))
     } catch (error) {
         console.error('Không thể lưu câu trả lời nhanh:', error)
+    }
+}
+const getSoundKey = (owner: string) => `yumechat_sound_${owner}`
+const loadSoundSettings = (owner: string): Pick<UiState, 'sound' | 'soundOn'> => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(getSoundKey(owner)) ?? 'null') as Partial<Pick<UiState, 'sound' | 'soundOn'>> | null
+        return {
+            sound: isNotificationSoundId(parsed?.sound) ? parsed.sound : DEFAULT_NOTIFICATION_SOUND,
+            soundOn: typeof parsed?.soundOn === 'boolean' ? parsed.soundOn : true,
+        }
+    } catch (error) {
+        console.error('Không thể đọc cài đặt âm thanh:', error)
+        return { sound: DEFAULT_NOTIFICATION_SOUND, soundOn: true }
+    }
+}
+const saveSoundSettings = (state: UiState) => {
+    if (!state.owner) return
+    try {
+        localStorage.setItem(getSoundKey(state.owner), JSON.stringify({ sound: state.sound, soundOn: state.soundOn }))
+    } catch (error) {
+        console.error('Không thể lưu cài đặt âm thanh:', error)
     }
 }
 const getHistoryClearedKey = (owner: string) => `yumechat_history_cleared_${owner}`
@@ -137,6 +161,8 @@ const initialState: UiState = {
     labels: [],
     conversationLabels: {},
     quickReplies: [],
+    sound: DEFAULT_NOTIFICATION_SOUND,
+    soundOn: true,
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -152,6 +178,9 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.labels = labelData.labels
     state.conversationLabels = labelData.conversationLabels
     state.quickReplies = loadQuickReplies(owner)
+    const soundSettings = loadSoundSettings(owner)
+    state.sound = soundSettings.sound
+    state.soundOn = soundSettings.soundOn
 }
 
 const resetPreferences = (state: UiState) => {
@@ -165,6 +194,8 @@ const resetPreferences = (state: UiState) => {
     state.labels = []
     state.conversationLabels = {}
     state.quickReplies = []
+    state.sound = DEFAULT_NOTIFICATION_SOUND
+    state.soundOn = true
 }
 
 const uiSlice = createSlice({
@@ -255,6 +286,16 @@ const uiSlice = createSlice({
             state.quickReplies = state.quickReplies.filter((item) => item.id !== action.payload)
             saveQuickReplies(state)
         },
+        setSoundOn: (state, action: PayloadAction<boolean>) => {
+            if (!state.owner) return
+            state.soundOn = action.payload
+            saveSoundSettings(state)
+        },
+        setNotificationSound: (state, action: PayloadAction<NotificationSoundId>) => {
+            if (!state.owner) return
+            state.sound = action.payload
+            saveSoundSettings(state)
+        },
         toggleBlock: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
             const target = normalizeBlockedName(action.payload)
@@ -292,5 +333,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound } = uiSlice.actions
 export default uiSlice.reducer

@@ -1,8 +1,7 @@
 import { useState, useRef } from 'react'
-import { useAppDispatch } from '@/store/hooks'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { createRoom, setGroupAvatar, sendChat } from '@/store/slices/chatSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
-import { loadSession } from '@/utils/session'
 import toast from 'react-hot-toast'
 
 interface CreateRoomModalProps {
@@ -16,6 +15,7 @@ export default function CreateRoomModal({
     onCreateRoom,
 }: CreateRoomModalProps) {
     const dispatch = useAppDispatch()
+    const currentUser = useAppSelector((state) => state.user.currentUser)
     const [roomName, setRoomName] = useState('')
     const [avatarFile, setAvatarFile] = useState<File | null>(null)
     const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
@@ -56,9 +56,8 @@ export default function CreateRoomModal({
                     const url = await uploadImageToCloudinary(avatarFile, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
                     dispatch(setGroupAvatar({ groupName: trimmedName, avatarUrl: url }))
                     try {
-                        const currentUser = loadSession()?.user?.trim() || 'Người dùng'
                         const payload = JSON.stringify({
-                            text: `${currentUser} đã cập nhật ảnh nhóm`,
+                            text: `${currentUser?.trim() || 'Người dùng'} đã cập nhật ảnh nhóm`,
                             avatarUrl: url,
                             systemAction: 'update_group_avatar',
                         })

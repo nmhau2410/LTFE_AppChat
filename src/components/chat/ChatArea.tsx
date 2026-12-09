@@ -196,6 +196,7 @@ export default function ChatArea({
     useEffect(() => {if (hiddenMessages.some((h) => !isRealId(h.id))) dispatch(updateHiddenIds(roomMessages))}, [roomMessages, hiddenMessages, dispatch])
     const isOlderHistoryCleared = roomMessages.length > 0 && isClearedFromHistory(historyClearedAt, roomMessages[0].createAt)
     const hasMoreMessages = hasMoreServerMessages && !isOlderHistoryCleared
+    const INVITE_EXPIRE_MS = 24 * 60 * 60 * 1000
     const [now, setNow] = useState(() => Date.now())
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer)}, [])
     const endedCallIds = useMemo(() => {
@@ -211,6 +212,8 @@ export default function ChatArea({
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const roomUsers = useAppSelector((state) => state.chat.roomUsers)
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
+    const conversations = useAppSelector((state) => state.chat.conversations)
+    const joinedRooms = useMemo(() => new Set(conversations.filter((c) => c.type === 1).map((c) => c.name.trim().toLowerCase())), [conversations])
     const uploadProgressMap = useAppSelector((state) => state.chat.uploadProgressMap)
     const activeName = currentChatTarget?.name ?? conversationName
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
@@ -1340,6 +1343,10 @@ export default function ChatArea({
                             if (sysMsg.inviteRoom) {
                                 const room = sysMsg.inviteRoom
                                 const isMine = Boolean(currentUserLower && msg.name.trim().toLowerCase() === currentUserLower)
+                                const isJoined = joinedRooms.has(room.toLowerCase())
+                                const sentAt = parseDateSafe(msg.createAt)
+                                const isExpired = sentAt > 0 && now - sentAt >= INVITE_EXPIRE_MS
+                                const canJoin = isMine || (!isJoined && !isExpired)
                                 return (<Fragment key={msg.id}>
                                     {dateSeparator}
                                     <div className="w-full flex justify-center my-3 select-none">
@@ -1349,7 +1356,7 @@ export default function ChatArea({
                                                 <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 break-words">{isMine ? `Bạn đã mời ${activeName} vào nhóm ${room}` : `${msg.name} mời bạn vào nhóm ${room}`}</span>
                                                 <span className="text-[11px] text-slate-400">{formatMessageTime(msg.createAt)}</span>
                                             </div>
-                                            <button type="button" onClick={() => navigate(`/join/${encodeURIComponent(room)}`)} className="ml-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700">{isMine ? 'Mở nhóm' : 'Tham gia'}</button>
+                                            <button type="button" onClick={() => navigate(`/join/${encodeURIComponent(room)}`)} disabled={!canJoin} className="ml-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed dark:disabled:bg-slate-800 dark:disabled:text-slate-500">{isMine ? 'Mở nhóm' : isJoined ? 'Đã tham gia' : isExpired ? 'Đã hết hạn' : 'Tham gia'}</button>
                                         </div>
                                     </div>
                                 </Fragment>)

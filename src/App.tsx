@@ -6,6 +6,8 @@ import ws from '@/services/websocket/WebSocketInstance'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { connectionLost, reconnectSocket, retryReconnectNow, startConnectionWatchdog } from '@/store/slices/socketSlice'
 import { normalizeBlockedName } from '@/store/slices/uiSlice'
+import { sessionExpired } from '@/store/slices/userSlice'
+import { IN_OTHER_TAB_MESSAGE, SESSION_KEY, TAKEOVER_KEY, isOtherTabSession, loadSession } from '@/utils/session'
 import { playNotificationSound } from '@/utils/notificationSound'
 import {
     getIncomingMessageNotice,
@@ -109,6 +111,30 @@ export default function App() {
     }, [dispatch])
 
     useEffect(() => {
+        const handleStorage = (e: StorageEvent) => {
+            if (e.key === TAKEOVER_KEY) {
+                if (!currentUser) return
+                ws.disconnect()
+                dispatch(sessionExpired(IN_OTHER_TAB_MESSAGE))
+                toast.error(IN_OTHER_TAB_MESSAGE, { id: 'session-changed' })
+                return
+            }
+            if (e.key !== SESSION_KEY && e.key !== null) return
+            let user = ''
+            try { user = e.newValue ? String(JSON.parse(e.newValue).user ?? '') : '' } catch {}
+            if (!currentUser) return
+            const isSameUser = user.toLowerCase() === currentUser.toLowerCase()
+            if (isSameUser && !isOtherTabSession(loadSession())) return
+            ws.disconnect()
+            const message = !user ? 'Bạn đã đăng xuất ở tab khác' : isSameUser ? IN_OTHER_TAB_MESSAGE : 'Tài khoản khác đã đăng nhập trên trình duyệt này, vui lòng đăng nhập lại'
+            dispatch(sessionExpired(message))
+            toast.error(message, { id: 'session-changed' })
+        }
+        window.addEventListener('storage', handleStorage)
+        return () => window.removeEventListener('storage', handleStorage)
+    }, [currentUser, dispatch])
+
+    useEffect(() => {
         if (!currentUser) {
             releasePendingMessageFiles()
             return
@@ -127,7 +153,7 @@ export default function App() {
                     void router.navigate('/chat')
                 })
             }
-        })
+        }, currentUser)
         void dispatch(restorePendingMessages())
         const stopOutboxSync = dispatch(startOutboxSync())
         const stopConnectionWatchdog = dispatch(startConnectionWatchdog())

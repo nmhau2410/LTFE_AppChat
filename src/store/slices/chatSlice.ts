@@ -937,6 +937,16 @@ interface ChatState {
     isChatOpen: boolean
     uploadProgressMap: Record<number, number>
 }
+const resetAccountData = (state: ChatState) => {
+    state.conversations = []
+    state.currentChatTarget = null
+    state.messages = []
+    state.roomUsers = []
+    state.status = 'idle'
+    state.messagesStatus = 'idle'
+    state.messagesError = null
+    state.isChatOpen = false
+}
 const cachedConversations = loadCachedConversations()
 const initialState: ChatState = {
     conversations: cachedConversations,
@@ -1228,10 +1238,10 @@ export const chatSlice = createSlice({
     extraReducers: (builder) => {
         builder
             .addCase(login.fulfilled, (state, action) => {
+                resetAccountData(state)
                 state.unreadOwner = action.payload.user
                 state.unread = loadUnreadCounts(action.payload.user)
                 state.outbox = []
-                state.messages = []
                 recentSentChats = []
             })
             .addCase(restoreSession.fulfilled, (state, action) => {
@@ -1239,14 +1249,17 @@ export const chatSlice = createSlice({
                 state.unread = loadUnreadCounts(action.payload.user)
             })
             .addCase(sessionExpired, (state) => {
-                state.unread = {}
-                state.unreadOwner = null
-            })
-            .addCase(logoutUser.pending, (state) => {
+                resetAccountData(state)
                 state.unread = {}
                 state.unreadOwner = null
                 state.outbox = []
-                state.messages = state.messages.filter((m) => !isPendingMessage(m))
+                recentSentChats = []
+            })
+            .addCase(logoutUser.pending, (state) => {
+                resetAccountData(state)
+                state.unread = {}
+                state.unreadOwner = null
+                state.outbox = []
                 recentSentChats = []
             })
             .addCase(getUserList.pending, (state) => {
@@ -1492,6 +1505,7 @@ export const getIncomingMessageNotice = (
 export const initChatWebSocketListener = (
     dispatch: (action: unknown) => void,
     onIncomingMessage: (message: ChatMessageItem) => void,
+    owner?: string,
 ) => {
     return ws.setChatListener((res) => {
         if (res.event !== WsEvent.SEND_CHAT) {
@@ -1531,8 +1545,7 @@ export const initChatWebSocketListener = (
             createAt,
             type: isRoom ? 1 : 0,
         }
-        const session = loadSession()
-        const currentUser = session?.user ?? null
+        const currentUser = owner ?? loadSession()?.user ?? null
         const isSelf = Boolean(currentUser && messageItem.name.trim().toLowerCase() === currentUser.trim().toLowerCase())
         if (isSelf) {
             const successIdx = recentSentChats.findIndex((r) => (messageItem.to ? r.to.toLowerCase() === messageItem.to.toLowerCase() : true) && (messageItem.mes ? r.mes === messageItem.mes : true),)

@@ -1,7 +1,8 @@
+import toast from 'react-hot-toast'
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import ws, { WsServerError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
-import { clearSession, isSessionValid, loadSession, saveSession, updateSessionCode } from '@/utils/session'
+import { IN_OTHER_TAB_MESSAGE, clearSession, isSessionValid, isUsedInOtherTab, loadSession, saveSession, takeOverOtherTab, updateSessionCode } from '@/utils/session'
 import { clearOutgoingMessages } from '@/utils/outboxStorage'
 
 type AuthStatus = 'checking' | 'restoring' | 'authenticated' | 'loggingOut' | 'unauthenticated'
@@ -177,6 +178,7 @@ export const login = createAsyncThunk<
     { rejectValue: string }
 >('user/login', async ({ user, pass }, { rejectWithValue }) => {
     try {
+        await takeOverOtherTab()
         await ws.connect()
         const res = await ws.request<{ RE_LOGIN_CODE: string }>(WsEvent.LOGIN, { user, pass })
         saveSession({ user, code: res.data!.RE_LOGIN_CODE })
@@ -201,6 +203,7 @@ export const restoreSession = createAsyncThunk<
         }
 
         try {
+            await takeOverOtherTab()
             await ws.connect()
             const response = await ws.request<{ RE_LOGIN_CODE: string }>(WsEvent.RE_LOGIN, {
                 user: session.user,
@@ -217,6 +220,11 @@ export const restoreSession = createAsyncThunk<
             if (!rejected && session && isSessionValid(session)) {
                 ws.markLoggedIn()
                 return { user: session.user }
+            }
+            ws.disconnect()
+            if (isUsedInOtherTab(loadSession())) {
+                toast.error(IN_OTHER_TAB_MESSAGE, { id: 'session-changed' })
+                return rejectWithValue(IN_OTHER_TAB_MESSAGE)
             }
             clearSession()
             return rejectWithValue(error instanceof Error ? error.message : 'Re-Login error, session expired!')

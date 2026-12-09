@@ -2,7 +2,7 @@ import toast from 'react-hot-toast'
 import { createAsyncThunk, createSlice, type PayloadAction, type ThunkAction, type UnknownAction } from '@reduxjs/toolkit'
 import ws, { WsServerError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
-import { SESSION_MAX_AGE_MS, clearSession, isSessionValid, loadSession, touchSession, updateSessionCode } from '@/utils/session'
+import { IN_OTHER_TAB_MESSAGE, SESSION_MAX_AGE_MS, clearSession, isOtherTabSession, isSessionValid, loadSession, touchSession, updateSessionCode } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { getPeopleChatMes, getRoomChatMes, refreshConversationList } from './chatSlice'
 import type { RootState } from '@/store'
@@ -66,8 +66,14 @@ export const retryReconnectNow = () => {
     skipRetryWait?.()
 }
 
+const OTHER_ACCOUNT_MESSAGE = 'Tài khoản khác đã đăng nhập trên trình duyệt này, vui lòng đăng nhập lại'
+let sessionOwner: string | null = null
+const isOtherAccount = (user?: string) => Boolean(sessionOwner && user && user.toLowerCase() !== sessionOwner.toLowerCase())
+
 const getValidSession = () => {
     const session = loadSession()
+    if (session && isOtherAccount(session.user)) throw new SessionRejectedError(OTHER_ACCOUNT_MESSAGE)
+    if (session && isOtherTabSession(session)) throw new SessionRejectedError(IN_OTHER_TAB_MESSAGE)
     if (!session || !isSessionValid(session)) {
         throw new SessionRejectedError('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại')
     }
@@ -104,6 +110,7 @@ export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
     'socket/reconnect',
     async (_, { dispatch, getState }) => {
         const isStillLoggedIn = () => getState().user.authStatus === 'authenticated'
+        sessionOwner = getState().user.currentUser
         const scheduleReconnect = () => {
             setTimeout(() => void dispatch(reconnectSocket()), INITIAL_RETRY_DELAY_MS)
         }
@@ -162,11 +169,16 @@ export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
                 if (isStillLoggedIn()) scheduleReconnect()
                 return
             }
-            clearSession()
-            localStorage.removeItem('yumechat_cached_conversations')
+            const latest = loadSession()
+            const isOtherTab = !isOtherAccount(latest?.user) && error.message !== OTHER_ACCOUNT_MESSAGE && isOtherTabSession(latest)
+            const message = isOtherTab ? IN_OTHER_TAB_MESSAGE : error.message
+            if (!isOtherAccount(latest?.user) && !isOtherTab) {
+                clearSession()
+                localStorage.removeItem('yumechat_cached_conversations')
+            }
             ws.disconnect()
-            dispatch(sessionExpired(error.message))
-            toast.error(error.message)
+            dispatch(sessionExpired(message))
+            toast.error(message, { id: 'session-changed' })
         }
     },
     {

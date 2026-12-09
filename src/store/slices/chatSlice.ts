@@ -417,6 +417,7 @@ export interface OutgoingChatContent {
     videos?: File[]
     files?: File[]
     replyTo?: ReplyToData
+    target?: ChatTarget
 }
 
 interface PendingAttachments {
@@ -783,14 +784,14 @@ export const sendChat = createAsyncThunk<
     SentChatResult,
     string | OutgoingChatContent,
     ChatThunkConfig>('chat/sendChat', async (content, { getState, dispatch, rejectWithValue }) => {
-    const { text, images = [], videos = [], files = [], replyTo } = typeof content === 'string' ? { text: content } : content
+    const { text, images = [], videos = [], files = [], replyTo, target: explicitTarget } = typeof content === 'string' ? { text: content } : content
     const trimmed = text.trim()
     const hasAttachments = images.length > 0 || videos.length > 0 || files.length > 0
     if (!trimmed && !hasAttachments) {
         return rejectWithValue('Nội dung tin nhắn không được để trống')
     }
     const state = getState()
-    const target = state.chat.currentChatTarget
+    const target = explicitTarget ?? state.chat.currentChatTarget
     const currentUser = state.user.currentUser
     if (!currentUser) {
         return rejectWithValue('Chưa đăng nhập')
@@ -980,18 +981,14 @@ const updateOutgoingMessage = (state: ChatState, tempId: number, update: (messag
 const applySentMessage = (state: ChatState, { message, tempId }: SentChatResult) => {
     delete state.uploadProgressMap[tempId]
     state.outbox = state.outbox.filter((m) => m.id !== tempId)
-    const target = state.currentChatTarget
-    if (target && target.type === message.type) {
-        const matches = target.type === 1 ? target.name.trim().toLowerCase() === message.to.trim().toLowerCase() : target.name.trim().toLowerCase() === message.to.trim().toLowerCase() || target.name.trim().toLowerCase() === message.name.trim().toLowerCase()
-        if (matches) {
-            const tempIndex = state.messages.findIndex((m) => m.id === tempId)
-            if (tempIndex !== -1) {
-                state.messages[tempIndex] = message
-            } else {
-                const exists = state.messages.some((m) => (message.id > 0 && m.id === message.id) || (m.name.trim().toLowerCase() === message.name.trim().toLowerCase() && m.to.trim().toLowerCase() === message.to.trim().toLowerCase() && m.mes === message.mes && isWithinTimeWindow(m.createAt, message.createAt)),)
-                if (!exists) {
-                    state.messages.push(message)
-                }
+    if (isInConversation(message, state.currentChatTarget)) {
+        const tempIndex = state.messages.findIndex((m) => m.id === tempId)
+        if (tempIndex !== -1) {
+            state.messages[tempIndex] = message
+        } else {
+            const exists = state.messages.some((m) => (message.id > 0 && m.id === message.id) || (m.name.trim().toLowerCase() === message.name.trim().toLowerCase() && m.to.trim().toLowerCase() === message.to.trim().toLowerCase() && m.mes === message.mes && isWithinTimeWindow(m.createAt, message.createAt)),)
+            if (!exists) {
+                state.messages.push(message)
             }
         }
     }
@@ -1044,10 +1041,8 @@ export const chatSlice = createSlice({
             const target = state.currentChatTarget
             if (!target) return
             const msg = action.payload
-            if (target.type !== msg.type) return
-            const matches = target.type === 1 ? target.name.toLowerCase() === msg.to.toLowerCase() : target.name.toLowerCase() === msg.to.toLowerCase() || target.name.toLowerCase() === msg.name.toLowerCase()
             state.outbox.push(msg)
-            if (matches) {
+            if (isInConversation(msg, target)) {
                 state.messages.push({ ...msg })
             }
             state.conversations = updateConversationList(state.conversations, msg.to, msg.type, msg.mes, msg.createAt, msg.name,)

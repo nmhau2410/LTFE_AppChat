@@ -8,6 +8,7 @@ import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import MemberProfileModal from './MemberProfileModal'
 import DeleteConversationModal from './DeleteConversationModal'
 import InviteMemberModal from './InviteMemberModal'
+import GroupQrModal from './GroupQrModal'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { useHref, useNavigate } from 'react-router-dom'
@@ -94,6 +95,7 @@ export default function GroupInfo({
     const [copied, setCopied] = useState(false)
     const [showLeave, setShowLeave] = useState(false)
     const [showInvite, setShowInvite] = useState(false)
+    const [showQr, setShowQr] = useState(false)
     const [showOwner, setShowOwner] = useState(false)
     const [loading, setLoading] = useState(false)
     const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
@@ -473,6 +475,9 @@ export default function GroupInfo({
                                     <button type="button" onClick={handleCopyLink} className="bg-transparent border-0 text-slate-500 dark:text-slate-400 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700" title={copied ? 'Đã sao chép' : 'Sao chép liên kết'} aria-label="Sao chép liên kết">
                                         <i className={copied ? 'fa-solid fa-check text-green-500' : 'fa-regular fa-copy'} aria-hidden="true" />
                                     </button>
+                                    <button type="button" onClick={() => setShowQr(true)} className="bg-transparent border-0 text-slate-500 dark:text-slate-400 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700" title="Mã QR" aria-label="Mã QR">
+                                        <i className="fa-solid fa-qrcode" aria-hidden="true" />
+                                    </button>
                                     <button type="button" onClick={() => void handleShareLink()} className="bg-transparent border-0 text-slate-500 dark:text-slate-400 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700" title="Chia sẻ liên kết" aria-label="Chia sẻ liên kết">
                                         <i className="fa-solid fa-share-nodes" aria-hidden="true" />
                                     </button>
@@ -512,6 +517,7 @@ export default function GroupInfo({
                 />
             )}
             <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
+            <GroupQrModal isOpen={showQr} groupName={groupName} link={inviteLink} onClose={() => setShowQr(false)} />
             <InviteMemberModal isOpen={showInvite} groupName={groupName} memberNames={memberNames} onClose={() => setShowInvite(false)} />
             <LeaveRoomModal isOpen={showLeave} roomName={groupName} loading={loading} onClose={() => setShowLeave(false)} onConfirm={handleLeaveRoom} />
             <MemberProfileModal member={profileMember} isOnline={profileMember ? profileMember.isYou || Boolean(userOnlineMap[profileMember.name.trim()]) : false} palette={getAvatarPalette(profileMember?.name ?? '')} onClose={() => setProfileMember(null)} onMessage={(name) => { setProfileMember(null); handleMessagePrivately(name) }} />

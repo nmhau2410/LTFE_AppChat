@@ -15,6 +15,7 @@ import HideMessageModal from './HideMessageModal'
 import ForwardModal from './ForwardModal'
 import CreatePollModal, { type NewPoll } from './CreatePollModal'
 import CameraModal from './CameraModal'
+import ReactionListModal from './ReactionListModal'
 import { getChatBackgroundStyle } from './BackgroundPickerModal'
 import PollCard, { type PollVoter } from './PollCard'
 import SuggestionPopup, { type SuggestionItem } from './SuggestionPopup'
@@ -204,6 +205,7 @@ export default function ChatArea({
     const hasMoreMessages = hasMoreServerMessages && !isOlderHistoryCleared
     const INVITE_EXPIRE_MS = 24 * 60 * 60 * 1000
     const [now, setNow] = useState(() => Date.now())
+    const [reactionModalState, setReactionModalState] = useState<{ messageId: number; initialEmoji?: string } | null>(null)
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer)}, [])
     const endedCallIds = useMemo(() => {
         const ids = new Set<string>()
@@ -1633,7 +1635,7 @@ export default function ChatArea({
                                                     <button
                                                         key={group.emoji}
                                                         type="button"
-                                                        onClick={() => handleSelectReaction(msg, group.emoji)}
+                                                        onClick={() => setReactionModalState({ messageId: msg.id, initialEmoji: group.emoji })}
                                                         title={group.users.join(', ')}
                                                         aria-label={`${group.emoji} (${group.count}): ${group.users.join(', ')}`}
                                                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border cursor-pointer transition select-none ${
@@ -1940,6 +1942,7 @@ export default function ChatArea({
             <ForwardModal message={forwardMessage} onClose={() => setForwardMessage(null)} />
             <CameraModal isOpen={showCamera} onClose={() => setShowCamera(false)} onSend={(file) => { dispatch(sendChat({ text: '', images: [file] })).unwrap().catch((err) => notifySendFailed(err, 'Gửi ảnh thất bại')) }} />
             <CreatePollModal isOpen={showCreatePoll} onClose={() => setShowCreatePoll(false)} onCreate={handleCreatePoll} />
+            <ReactionListModal isOpen={Boolean(reactionModalState)} groups={reactionModalState ? (reactionsByMessageId.get(reactionModalState.messageId)?.groups ?? []) : []} initialEmoji={reactionModalState?.initialEmoji} onClose={() => setReactionModalState(null)}/>
             <ImageModal
                 isOpen={lightboxOpen}
                 images={lightboxImages}

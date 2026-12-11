@@ -23,7 +23,7 @@ import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, MAX_PINNED_MESSAGES } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
-import { getConversationPinKey, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, updateHiddenIds } from '@/store/slices/uiSlice'
+import { getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, updateHiddenIds } from '@/store/slices/uiSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallStartTime, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, highlightMentions, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
@@ -177,6 +177,7 @@ export default function ChatArea({
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const hiddenMessages = useAppSelector((state) => state.ui.hidden)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const quickReplies = useAppSelector((state) => state.ui.quickReplies)
     const historyClearedAt = useAppSelector((state) => currentChatTarget ? state.ui.historyClearedAt[getConversationPinKey(currentChatTarget.name, currentChatTarget.type)] : undefined)
     const visibleMessages = useMemo(() => {
@@ -223,8 +224,10 @@ export default function ChatArea({
     const isNotInRoom = isGroupChat && messagesError === 'Room not found or You not in room'
     const isOnline = !isGroupChat && !isSelfChat && activeName ? Boolean(userOnlineMap[activeName.trim()]) : false
     const currentGroupAvatar = isGroupChat ? groupAvatars[activeName] : undefined
-    const headerPalette = getAvatarPalette(activeName)
-    const headerInitial = getInitial(activeName)
+    const headerDisplayName = isSelfChat ? 'Cloud của tôi' : isGroupChat ? activeName : getDisplayName(nicknames, activeName)
+    const hasHeaderNickname = !isSelfChat && !isGroupChat && Boolean(headerDisplayName && headerDisplayName !== activeName.trim())
+    const headerPalette = getAvatarPalette(headerDisplayName || activeName)
+    const headerInitial = getInitial(headerDisplayName || activeName)
     const [inputValue, setInputValue] = useState('')
     const [loadingMore, setLoadingMore] = useState(false)
     const [alignMode, setAlignMode] = useState<'left' | 'center' | 'right'>('left')
@@ -1095,8 +1098,13 @@ export default function ChatArea({
                     )}
                     <div className="flex flex-col min-w-0">
                         <span className="[font-size:1.0625rem] font-bold text-slate-900 dark:text-slate-100 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
-                            {isSelfChat ? 'Cloud của tôi' : activeName}
+                            {headerDisplayName}
                         </span>
+                        {hasHeaderNickname && (
+                            <span className="text-[11px] text-slate-400 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
+                                @{activeName}
+                            </span>
+                        )}
                         {isSelfChat ? (
                             <span className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
                                 Lưu tin nhắn, ảnh và tệp của bạn
@@ -1436,7 +1444,7 @@ export default function ChatArea({
                                     <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
                                         {!isSelf && (
                                             <div className="flex items-center gap-2 mb-1">
-                                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{msg.name}</span>
+                                                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{getDisplayName(nicknames, msg.name)}</span>
                                                 <span className="[font-size:0.6875rem] text-slate-400">{formatMessageTime(msg.createAt)}</span>
                                             </div>
                                         )}

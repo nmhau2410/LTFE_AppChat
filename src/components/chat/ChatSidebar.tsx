@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, refreshConversationList, getConversationKey } from '@/store/slices/chatSlice'
-import { getConversationPinKey, isConversationCleared } from '@/store/slices/uiSlice'
+import { getConversationPinKey, getDisplayName, isConversationCleared } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
@@ -86,6 +86,7 @@ export default function ChatSidebar({
     const savedKeys = useAppSelector((state) => state.ui.saved)
     const labels = useAppSelector((state) => state.ui.labels)
     const conversationLabels = useAppSelector((state) => state.ui.conversationLabels)
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const activeLabelChecks = useMemo(() => labelChecks.filter((id) => labels.some((l) => l.id === id)), [labelChecks, labels])
     const [searchParams] = useSearchParams()
     const isSavedView = searchParams.get('saved') === '1'
@@ -115,9 +116,11 @@ export default function ChatSidebar({
         }
     }, [currentUser, selfConv])
     const filteredConversations = useMemo(() => {
+        const q = searchQuery.toLowerCase().trim()
         const list = nonSelfConversations
         .filter((item) => {
-            const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase().trim())
+            const shownName = item.type === 0 ? getDisplayName(nicknames, item.name) : item.name
+            const matchesSearch = item.name.toLowerCase().includes(q) || shownName.toLowerCase().includes(q)
             if (!matchesSearch) return false
             const key = getConversationPinKey(item.name, item.type)
             if (isSavedView && !savedKeys.includes(key)) return false
@@ -140,7 +143,7 @@ export default function ChatSidebar({
             }
         }
         return list
-    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, savedKeys, isSavedView, activeLabelChecks, statusChecks, userOnlineMap, conversationLabels, currentUser])
+    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, savedKeys, isSavedView, activeLabelChecks, statusChecks, userOnlineMap, conversationLabels, nicknames, currentUser])
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
             <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
@@ -237,7 +240,7 @@ export default function ChatSidebar({
                             filteredConversations.map((item) => {
                                 const isCloudItem = Boolean(currentUser && item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
                                 const isActive = Boolean(selectedTarget && selectedTarget === item.name)
-                                const displayName = isCloudItem ? 'Cloud của tôi' : item.name?.trim() || '(Phòng chưa đặt tên)'
+                                const displayName = isCloudItem ? 'Cloud của tôi' : item.type === 1 ? (item.name?.trim() || '(Phòng chưa đặt tên)') : (getDisplayName(nicknames, item.name) || '(Phòng chưa đặt tên)')
                                 const unreadCount = isCloudItem ? 0 : unreadCounts[getConversationKey(item)] ?? 0
                                 const palette = getAvatarPalette(displayName)
                                 const initial = getInitial(displayName)
@@ -247,7 +250,7 @@ export default function ChatSidebar({
                                 const convLabelId = conversationLabels[getConversationPinKey(item.name, item.type)]
                                 const convLabel = convLabelId ? labels.find((l) => l.id === convLabelId) : undefined
                                 const preview = formatPreviewMessage(item.lastMessage)
-                                const sender = preview && item.lastSender && !isCloudItem && !parseSystemMessage(item.lastMessage).isSystem ? (item.lastSender.toLowerCase() === currentUser?.toLowerCase() ? 'Bạn' : item.type === 1 ? item.lastSender : '') : ''
+                                const sender = preview && item.lastSender && !isCloudItem && !parseSystemMessage(item.lastMessage).isSystem ? (item.lastSender.toLowerCase() === currentUser?.toLowerCase() ? 'Bạn' : item.type === 1 ? getDisplayName(nicknames, item.lastSender) : '') : ''
                                 return (
                                     <button
                                         key={`${item.type}-${item.name}`}

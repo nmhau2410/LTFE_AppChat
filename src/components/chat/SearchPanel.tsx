@@ -4,6 +4,7 @@ import { checkUserExist, checkMultipleUsersOnline } from '@/store/slices/userSli
 import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import type { ConversationItem } from '@/types/chat'
 import LabelFilter from './LabelFilter'
+import SecretPinModal from './SecretPinModal'
 
 interface SearchPanelProps {
     searchQuery: string
@@ -29,6 +30,8 @@ export default function SearchPanel({
     const labels = useAppSelector((state) => state.ui.labels)
     const conversationLabels = useAppSelector((state) => state.ui.conversationLabels)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
+    const [pendingSecretItem, setPendingSecretItem] = useState<ConversationItem | null>(null)
     const [labelFilter, setLabelFilter] = useState('')
     const activeLabelFilter = labelFilter && labels.some((l) => l.id === labelFilter) ? labelFilter : ''
     const [isCheckingUser, setIsCheckingUser] = useState(false)
@@ -71,16 +74,27 @@ export default function SearchPanel({
             clearTimeout(timer)
         }
     }, [searchQuery, currentUser, dispatch])
-
+    const handlePickConversation = (item: ConversationItem) => {
+        const key = getConversationPinKey(item.name, item.type)
+        if (secretChats.includes(key)) {
+            setPendingSecretItem(item)
+            return
+        }
+        onSelectConversation(item)
+    }
     const isCloudMatch = Boolean(!activeLabelFilter && currentUser && ('cloud của tôi'.includes(trimmedQuery) || 'cloud'.includes(trimmedQuery) || trimmedQuery.includes('cloud') || currentUser.toLowerCase().includes(trimmedQuery)))
     const allDirect: ConversationItem[] = useMemo(() => {
         const matchingDirect = conversations.filter((c) => {
             if (c.type !== 0) return false
             if (currentUser && c.name.toLowerCase() === currentUser.toLowerCase()) return false
+            const key = getConversationPinKey(c.name, 0)
             const nick = getDisplayName(nicknames, c.name).toLowerCase()
-            if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery) && !nick.includes(trimmedQuery)) return false
+            if (secretChats.includes(key)) {
+                if (!trimmedQuery || (c.name.trim().toLowerCase() !== trimmedQuery && nick !== trimmedQuery)) return false
+            } else if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery) && !nick.includes(trimmedQuery)) {
+                return false
+            }
             if (activeLabelFilter) {
-                const key = getConversationPinKey(c.name, 0)
                 if (conversationLabels[key] !== activeLabelFilter) return false
             }
             return true
@@ -108,7 +122,7 @@ export default function SearchPanel({
             })
         }
         return result
-    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, activeLabelFilter, conversationLabels, nicknames])
+    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, activeLabelFilter, conversationLabels, nicknames, secretChats])
 
     useEffect(() => {
         const directUsers = allDirect.map((c) => c.name.trim()).filter((name) => Boolean(name) && (!currentUser || name.toLowerCase() !== currentUser.toLowerCase()))
@@ -119,9 +133,13 @@ export default function SearchPanel({
 
     const matchingGroups = conversations.filter((c) => {
         if (c.type !== 1) return false
-        if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery)) return false
+        const key = getConversationPinKey(c.name, 1)
+        if (secretChats.includes(key)) {
+            if (!trimmedQuery || c.name.trim().toLowerCase() !== trimmedQuery) return false
+        } else if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery)) {
+            return false
+        }
         if (activeLabelFilter) {
-            const key = getConversationPinKey(c.name, 1)
             if (conversationLabels[key] !== activeLabelFilter) return false
         }
         return true
@@ -184,7 +202,7 @@ export default function SearchPanel({
                                         <button
                                             key={item.name}
                                             type="button"
-                                            onClick={() => onSelectConversation(item)}
+                                            onClick={() => handlePickConversation(item)}
                                             className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left border-0 bg-transparent cursor-pointer transition"
                                         >
                                             <div className="relative shrink-0">
@@ -223,6 +241,7 @@ export default function SearchPanel({
                                                         <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                                                             {displayName}
                                                         </span>
+                                                        {secretChats.includes(getConversationPinKey(item.name, item.type)) && (<i className="fa-solid fa-lock text-amber-500 text-[10px] shrink-0" title="Trò chuyện đã ẩn" aria-hidden="true" />)}
                                                     </div>
                                                     <span className="text-[10px] text-slate-400">
                                                         {item.actionTime ? formatActionTime(item.actionTime) : ''}
@@ -256,7 +275,7 @@ export default function SearchPanel({
                                         <button
                                             key={item.name}
                                             type="button"
-                                            onClick={() => onSelectConversation(item)}
+                                            onClick={() => handlePickConversation(item)}
                                             className="w-full flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-left border-0 bg-transparent cursor-pointer transition"
                                         >
                                             <div className="relative shrink-0">
@@ -285,6 +304,7 @@ export default function SearchPanel({
                                                         <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                                                             {displayName}
                                                         </span>
+                                                        {secretChats.includes(getConversationPinKey(item.name, item.type)) && (<i className="fa-solid fa-lock text-amber-500 text-[10px] shrink-0" title="Trò chuyện đã ẩn" aria-hidden="true" />)}
                                                     </div>
                                                     <span className="text-[10px] text-slate-400">
                                                         {formatActionTime(item.actionTime)}
@@ -302,6 +322,12 @@ export default function SearchPanel({
                     )}
                 </div>
             )}
+            <SecretPinModal isOpen={Boolean(pendingSecretItem)} mode="verify" targetName={pendingSecretItem ? (pendingSecretItem.type === 0 ? getDisplayName(nicknames, pendingSecretItem.name) : pendingSecretItem.name) : undefined} onVerified={() => {
+                    if (pendingSecretItem) {
+                        onSelectConversation(pendingSecretItem)
+                    }
+                    setPendingSecretItem(null)
+                }} onClose={() => setPendingSecretItem(null)}/>
         </div>
     )
 }

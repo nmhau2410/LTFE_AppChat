@@ -26,6 +26,8 @@ export interface UiState {
     soundOn: boolean
     nicknames: Record<string, string>
     backgrounds: Record<string, string>
+    secretChats: string[]
+    secretPinHash: string | null
 }
 
 interface StoredUiPreferences {
@@ -77,6 +79,33 @@ const saveBackgrounds = (state: UiState) => {
         localStorage.setItem(getBackgroundsKey(state.owner), JSON.stringify(state.backgrounds))
     } catch {
     }
+}
+const getSecretKey = (owner: string) => `yumechat_secret_${owner}`
+const loadSecretChats = (owner: string): { secretChats: string[]; secretPinHash: string | null } => {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(getSecretKey(owner)) ?? 'null')
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return { secretChats: [], secretPinHash: null }
+        }
+        const obj = parsed as { secretChats?: unknown; pinHash?: unknown }
+        const secretChats = Array.isArray(obj.secretChats) ? Array.from(new Set(obj.secretChats.filter((k): k is string => typeof k === 'string' && k.trim().length > 0))) : []
+        const secretPinHash = typeof obj.pinHash === 'string' && obj.pinHash.trim() ? obj.pinHash.trim() : null
+        return { secretChats, secretPinHash }
+    } catch {
+        return { secretChats: [], secretPinHash: null }
+    }
+}
+const saveSecretChats = (state: UiState) => {
+    if (!state.owner) return
+    try {
+        localStorage.setItem(getSecretKey(state.owner), JSON.stringify({ secretChats: state.secretChats, pinHash: state.secretPinHash }),)
+    } catch {
+    }
+}
+export const hashSecretPin = async (pin: string): Promise<string> => {
+    const data = new TextEncoder().encode(pin)
+    const digest = await crypto.subtle.digest('SHA-256', data)
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('')
 }
 export const getDisplayName = (nicknames: Record<string, string> | undefined, name?: string | null): string => {
     const trimmed = name?.trim() ?? ''
@@ -215,6 +244,8 @@ const initialState: UiState = {
     soundOn: true,
     nicknames: {},
     backgrounds: {},
+    secretChats: [],
+    secretPinHash: null,
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -235,6 +266,9 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.soundOn = soundSettings.soundOn
     state.nicknames = loadNicknames(owner)
     state.backgrounds = loadBackgrounds(owner)
+    const secretData = loadSecretChats(owner)
+    state.secretChats = secretData.secretChats
+    state.secretPinHash = secretData.secretPinHash
 }
 
 const resetPreferences = (state: UiState) => {
@@ -252,6 +286,8 @@ const resetPreferences = (state: UiState) => {
     state.soundOn = true
     state.nicknames = {}
     state.backgrounds = {}
+    state.secretChats = []
+    state.secretPinHash = null
 }
 
 const uiSlice = createSlice({
@@ -401,6 +437,23 @@ const uiSlice = createSlice({
             }
             saveBackgrounds(state)
         },
+        setSecretPinHash: (state, action: PayloadAction<string>) => {
+            if (!state.owner || !action.payload.trim()) return
+            state.secretPinHash = action.payload.trim()
+            saveSecretChats(state)
+        },
+        hideSecretChat: (state, action: PayloadAction<string>) => {
+            if (!state.owner || !action.payload) return
+            if (!state.secretChats.includes(action.payload)) {
+                state.secretChats.push(action.payload)
+                saveSecretChats(state)
+            }
+        },
+        unhideSecretChat: (state, action: PayloadAction<string>) => {
+            if (!state.owner || !action.payload) return
+            state.secretChats = state.secretChats.filter((key) => key !== action.payload)
+            saveSecretChats(state)
+        },
     },
     extraReducers: (b) => {
         b.addCase(login.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
@@ -411,5 +464,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound } = uiSlice.actions
 export default uiSlice.reducer

@@ -87,6 +87,7 @@ export default function ChatSidebar({
     const labels = useAppSelector((state) => state.ui.labels)
     const conversationLabels = useAppSelector((state) => state.ui.conversationLabels)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
     const activeLabelChecks = useMemo(() => labelChecks.filter((id) => labels.some((l) => l.id === id)), [labelChecks, labels])
     const [searchParams] = useSearchParams()
     const isSavedView = searchParams.get('saved') === '1'
@@ -96,11 +97,13 @@ export default function ChatSidebar({
     const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt)
     const nonSelfConversations = useMemo(() => {
         return conversations.filter((item) => {
-            if (isConversationCleared(historyClearedAt[getConversationPinKey(item.name, item.type)], item.lastMessageAt ?? item.actionTime)) return false
+            const key = getConversationPinKey(item.name, item.type)
+            if (secretChats.includes(key)) return false
+            if (isConversationCleared(historyClearedAt[key], item.lastMessageAt ?? item.actionTime)) return false
             if (!currentUser) return true
             return !(item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
         })
-    }, [conversations, currentUser, historyClearedAt])
+    }, [conversations, currentUser, historyClearedAt, secretChats])
     const selfConv = useMemo(() => {
         if (!currentUser) return null
         return conversations.find((item) => item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())

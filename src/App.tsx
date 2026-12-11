@@ -5,7 +5,7 @@ import { router } from './routes'
 import ws from '@/services/websocket/WebSocketInstance'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { connectionLost, reconnectSocket, retryReconnectNow, startConnectionWatchdog } from '@/store/slices/socketSlice'
-import { normalizeBlockedName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, normalizeBlockedName } from '@/store/slices/uiSlice'
 import { sessionExpired } from '@/store/slices/userSlice'
 import { IN_OTHER_TAB_MESSAGE, SESSION_KEY, TAKEOVER_KEY, isOtherTabSession, loadSession } from '@/utils/session'
 import { playNotificationSound } from '@/utils/notificationSound'
@@ -77,6 +77,11 @@ export default function App() {
     useEffect(() => {
         blockedUsersRef.current = blockedUsers
     }, [blockedUsers])
+    const secretChats = useAppSelector((s) => s.ui.secretChats)
+    const secretChatsRef = useRef(secretChats)
+    useEffect(() => {
+        secretChatsRef.current = secretChats
+    }, [secretChats])
     const soundOn = useAppSelector((s) => s.ui.soundOn)
     const notificationSound = useAppSelector((s) => s.ui.sound)
     const soundSettingsRef = useRef({ soundOn, notificationSound })
@@ -145,6 +150,10 @@ export default function App() {
             }
             const notice = dispatch(getIncomingMessageNotice(message))
             if (notice) {
+                const targetKey = getConversationPinKey(notice.target.name, notice.target.type)
+                if (secretChatsRef.current.includes(targetKey)) {
+                    return
+                }
                 if (soundSettingsRef.current.soundOn) {
                     playNotificationSound(soundSettingsRef.current.notificationSound).catch(() => {})
                 }

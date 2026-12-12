@@ -524,6 +524,24 @@ export function getFilesFromMessages(messages: Array<{ mes: string; sendFailed?:
     }
     return shouldReverse ? files.reverse() : files
 }
+const LINK_PATTERN = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|((?:https?:\/\/|www\.)[^\s<>()[\]]+[^\s<>()[\].,!?;:'"])/gi
+export const normalizeLink = (input: string) => /^https?:\/\//i.test(input.trim()) ? input.trim() : `https://${input.trim()}`
+export const isValidLink = (input: string) => /^(https?:\/\/)?[^\s./]+(\.[^\s./]+)+(\/\S*)?$/i.test(input.trim()) || /^https?:\/\/localhost(:\d+)?(\/\S*)?$/i.test(input.trim())
+export function getLinksFromMessages(messages: Array<{ mes: string; name: string; createAt: string; sendFailed?: boolean }>) {
+    const map = new Map<string, { url: string; label: string; domain: string; short: string; sender: string; createAt: string }>()
+    messages.forEach((m) => {
+        if (m.sendFailed || parseSystemMessage(m.mes).isSystem) return
+        for (const match of extractMessageContent(m.mes).text.matchAll(LINK_PATTERN)) {
+            const raw = match[2] ?? match[3]
+            const url = normalizeLink(raw)
+            let domain = raw
+            try {domain = new URL(url).host.replace(/^www\./, '')} catch {}
+            map.delete(url)
+            map.set(url, { url, label: match[1] && match[1] !== raw ? match[1] : '', domain, short: url.replace(/^https?:\/\/(www\.)?/i, ''), sender: m.name, createAt: m.createAt })
+        }
+    })
+    return [...map.values()].reverse()
+}
 export async function downloadFile(url: string, fileName?: string): Promise<void> {
     try {
         const res = await fetch(url)

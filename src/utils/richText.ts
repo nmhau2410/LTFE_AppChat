@@ -180,25 +180,8 @@ const toggleCode = (editor: HTMLElement) => {
 }
 
 const toggleLink = (editor: HTMLElement) => {
-    const selection = window.getSelection()
-    if (!selection || selection.rangeCount === 0) return
     const link = findParent(editor, 'A')
-    if (link) {
-        link.replaceWith(...Array.from(link.childNodes))
-        return
-    }
-    const range = selection.getRangeAt(0).cloneRange()
-    const input = window.prompt('Nhập đường dẫn:')?.trim()
-    if (!input) return
-    const url = /^https?:\/\//i.test(input) ? input : `https://${input}`
-    editor.focus()
-    selection.removeAllRanges()
-    selection.addRange(range)
-    if (range.collapsed) {
-        document.execCommand('insertHTML', false, `<a href="${escapeHtml(url)}">${escapeHtml(input)}</a>&nbsp;`)
-    } else {
-        document.execCommand('createLink', false, url)
-    }
+    if (link) link.replaceWith(...Array.from(link.childNodes))
 }
 
 export const applyFormat = (editor: HTMLElement, key: string) => {

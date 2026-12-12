@@ -7,6 +7,8 @@ import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
 import GroupInfo from './GroupInfo'
+import SharedLinks from './SharedLinks'
+import StorageView, { type StorageTab } from './StorageView'
 import DeleteConversationModal from './DeleteConversationModal'
 import InviteMemberModal from './InviteMemberModal'
 import BackgroundPickerModal from './BackgroundPickerModal'
@@ -103,9 +105,8 @@ export default function ConversationInfo({
     const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
     const [isMediaOpen, setIsMediaOpen] = useState(true)
-    const [showAllMedia, setShowAllMedia] = useState(false)
+    const [storageTab, setStorageTab] = useState<StorageTab | null>(null)
     const [isFilesOpen, setIsFilesOpen] = useState(false)
-    const [showAllFiles, setShowAllFiles] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false)
     const [lightboxIndex, setLightboxIndex] = useState(0)
     const mediaList = getMediaFromMessages(messages)
@@ -125,6 +126,7 @@ export default function ConversationInfo({
     const isOnline = Boolean(userOnlineMap[activeName.trim()])
     const palette = getAvatarPalette(activeName)
     const initial = (displayName || activeName).trim().charAt(0).toUpperCase() || 'U'
+    if (storageTab) return <StorageView messages={messages} tab={storageTab} onTabChange={setStorageTab} onBack={() => setStorageTab(null)} />
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin hội thoại">
             <div className="flex items-center justify-between [padding:1rem_1rem_0.875rem_1rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
@@ -245,7 +247,7 @@ export default function ConversationInfo({
                     </div>) : (
                             <>
                                 <div className="grid [grid-template-columns:repeat(3,_1fr)] gap-1.5">
-                                    {(showAllMedia ? mediaList : mediaList.slice(0, mediaList.length > 6 ? 5 : 6)).map((item, index) => (
+                                    {mediaList.slice(0, mediaList.length > 6 ? 5 : 6).map((item, index) => (
                                         <div key={index} onClick={() => handleOpenLightbox(index)} className="relative w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] overflow-hidden bg-slate-900 cursor-pointer group" title={item.type === 'video' ? 'Bấm để xem video' : 'Bấm để xem ảnh phóng to'}>
                                             {item.type === 'video' ? (
                                                 <>
@@ -258,14 +260,14 @@ export default function ConversationInfo({
                                                 </>) : (<img src={item.url} alt={`Ảnh ${index + 1}`} className="w-full h-full object-cover [transition:transform_0.15s] group-hover:scale-105" loading="lazy"/>)}
                                         </div>
                                     ))}
-                                    {!showAllMedia && mediaList.length > 6 && (
-                                        <div onClick={() => setShowAllMedia(true)} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 dark:hover:bg-blue-900/40 font-bold select-none" title="Xem thêm">
+                                    {mediaList.length > 6 && (
+                                        <div onClick={() => setStorageTab('media')} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 dark:hover:bg-blue-900/40 font-bold select-none" title="Xem thêm">
                                             <span>+{mediaList.length - 5}</span>
                                         </div>)}
                                 </div>
                                 {mediaList.length > 6 && (
-                                    <button type="button" onClick={() => setShowAllMedia(!showAllMedia)} className="text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 [transition:color_0.15s] hover:[text-decoration:underline] font-semibold mt-0.5">
-                                        {showAllMedia ? 'Thu gọn' : 'Xem tất cả >'}
+                                    <button type="button" onClick={() => setStorageTab('media')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
+                                        {'Xem tất cả >'}
                                     </button>
                                 )}
                             </>
@@ -287,7 +289,7 @@ export default function ConversationInfo({
                             </div>
                         ) : (
                             <div className="flex flex-col gap-1.5">
-                                {(showAllFiles ? fileList : fileList.slice(0, 5)).map((file, index) => {
+                                {fileList.slice(0, 3).map((file, index) => {
                                     const iconInfo = getFileIconInfo(file.name)
                                     const fileName = file.name || file.url.split('/').pop()?.split('?')[0] || 'Tệp đính kèm'
                                     return (
@@ -312,15 +314,16 @@ export default function ConversationInfo({
                                         </div>
                                     )
                                 })}
-                                {fileList.length > 5 && (
-                                    <button type="button" onClick={() => setShowAllFiles(!showAllFiles)} className="text-center text-xs text-blue-600 dark:text-blue-400 font-semibold cursor-pointer bg-transparent border-0 mt-1 hover:underline">
-                                        {showAllFiles ? 'Thu gọn' : `Xem tất cả (${fileList.length}) >`}
+                                {fileList.length > 3 && (
+                                    <button type="button" onClick={() => setStorageTab('files')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
+                                        {'Xem tất cả >'}
                                     </button>
                                 )}
                     </div>
                         )
                     )}
                 </div>
+                <SharedLinks messages={messages} onShowAll={() => setStorageTab('links')} />
                 <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5 pb-8">
                     <div className="[font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100 mb-1">Cài đặt cuộc trò chuyện</div>
                     {!isSelf && (

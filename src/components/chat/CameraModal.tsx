@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import ImageEditorModal from './ImageEditorModal'
+import useShortcuts from '@/hooks/useShortcuts'
 
 interface CameraModalProps {
     isOpen: boolean
@@ -13,6 +14,7 @@ export default function CameraModal({ isOpen, ...props }: CameraModalProps) {
 }
 
 function CameraDialog({ onClose, onSend }: Omit<CameraModalProps, 'isOpen'>) {
+    useShortcuts({ onEscape: onClose })
     const videoRef = useRef<HTMLVideoElement>(null)
     const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
     const [error, setError] = useState('')

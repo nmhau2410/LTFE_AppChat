@@ -1,3 +1,5 @@
+import useShortcuts from '@/hooks/useShortcuts'
+
 interface OwnerCannotLeaveModalProps {
     isOpen: boolean
     roomName: string
@@ -5,6 +7,7 @@ interface OwnerCannotLeaveModalProps {
 }
 
 export default function OwnerCannotLeaveModal({ isOpen, roomName, onClose }: OwnerCannotLeaveModalProps) {
+    useShortcuts({ onEscape: isOpen ? onClose : undefined })
     if (!isOpen) return null
 
     return (

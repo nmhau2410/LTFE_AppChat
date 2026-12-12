@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { useAppDispatch } from '@/store/hooks'
 import { setConversationBackground } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
+import useShortcuts from '@/hooks/useShortcuts'
 export interface ChatBackgroundPreset {
     id: string
     label: string
@@ -46,6 +47,7 @@ export default function BackgroundPickerModal({
     const dispatch = useAppDispatch()
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [isUploading, setIsUploading] = useState(false)
+    useShortcuts({ onEscape: isOpen && !isUploading ? onClose : undefined })
     if (!isOpen) return null
     const handleSelectPreset = (value: string) => {
         dispatch(setConversationBackground({ conversationKey, background: value }))

@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { addLabel, moveLabel, removeLabel, updateLabel } from '@/store/slices/uiSlice'
 import { LABEL_COLORS, LABEL_NAME_MAX, type ChatLabel } from '@/constants/labelConstants'
+import useShortcuts from '@/hooks/useShortcuts'
 interface LabelManagerModalProps { isOpen: boolean; onClose: () => void }
 export default function LabelManagerModal({ isOpen, onClose }: LabelManagerModalProps) {
     const dispatch = useAppDispatch()
@@ -14,9 +15,10 @@ export default function LabelManagerModal({ isOpen, onClose }: LabelManagerModal
     const [showColors, setShowColors] = useState(false)
     const [confirmDelete, setConfirmDelete] = useState(false)
     const [dragIndex, setDragIndex] = useState<number | null>(null)
-    if (!isOpen) return null
     const backToList = () => {setView('list'); setShowColors(false); setConfirmDelete(false)}
     const handleClose = () => {backToList(); onClose()}
+    useShortcuts({ onEscape: isOpen ? handleClose : undefined })
+    if (!isOpen) return null
     const openAdd = () => {setName(''); setColor(LABEL_COLORS[0]); setView('add')}
     const openEdit = (label: ChatLabel) => {setEditId(label.id); setName(label.name); setColor(label.color); setView('edit')}
     const handleSave = () => {

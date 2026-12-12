@@ -4,6 +4,7 @@ import { getRoomChatMes } from '@/store/slices/chatSlice'
 import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import { computeChatStats, loadStatsCache, saveConversationStats, saveStatsCache } from '@/utils/chatStats'
 import type { ChatMessageItem } from '@/types/chat'
+import useShortcuts from '@/hooks/useShortcuts'
 interface GroupStatsModalProps {
     isOpen: boolean
     groupName: string
@@ -22,14 +23,7 @@ export default function GroupStatsModal({
     const messagesPage = useAppSelector((state) => state.chat.messagesPage)
     const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
     const messagesStatus = useAppSelector((state) => state.chat.messagesStatus)
-    useEffect(() => {
-        if (!isOpen) return
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [isOpen, onClose])
+    useShortcuts({ onEscape: isOpen ? onClose : undefined })
     const scopeKey = `group_${groupName.trim().toLowerCase()}`
     const liveStats = useMemo(() => computeChatStats(messages, { currentUser }), [messages, currentUser])
     const cached = useMemo(() => loadStatsCache(currentUser, scopeKey), [currentUser, scopeKey])

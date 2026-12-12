@@ -21,6 +21,7 @@ import {
 } from '@/store/slices/chatSlice'
 import ReconnectBanner from '@/components/common/ReconnectBanner'
 import CallModal from '@/components/chat/CallModal'
+import ShortcutHelpModal from '@/components/common/ShortcutHelpModal'
 
 const APP_TITLE = 'YumeChat'
 const INCOMING_MESSAGE_TOAST_ID = 'incoming-message-toast'
@@ -181,5 +182,6 @@ export default function App() {
     return (<> <RouterProvider router={router} />
         <ReconnectBanner />
         <CallModal />
+        {currentUser && <ShortcutHelpModal />}
         <Toaster position="top-right" reverseOrder={false} /></>)
 }

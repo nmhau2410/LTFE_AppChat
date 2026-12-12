@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Cropper, { type Area } from 'react-easy-crop'
 import 'react-easy-crop/react-easy-crop.css'
 import toast from 'react-hot-toast'
+import useShortcuts from '@/hooks/useShortcuts'
 interface ImageEditorModalProps {
     isOpen: boolean
     imageUrl: string | null
@@ -80,14 +81,7 @@ export default function ImageEditorModal({
             active = false
         }
     }, [workingSrc])
-    useEffect(() => {
-        if (!isOpen) return
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [isOpen, onClose])
+    useShortcuts({ onEscape: isOpen ? onClose : undefined })
     if (!isOpen || !imageUrl) return null
     const commitSnapshot = (nextSrc: string) => {
         setUndoStack((prev) => [...prev, workingSrc])

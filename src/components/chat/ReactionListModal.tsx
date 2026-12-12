@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { useAppSelector } from '@/store/hooks'
 import { getDisplayName } from '@/store/slices/uiSlice'
+import useShortcuts from '@/hooks/useShortcuts'
 export interface ReactionGroupItem {
     emoji: string
     unified?: string
@@ -51,14 +52,7 @@ export default function ReactionListModal({
             setActiveTab('all')
         }
     }, [isOpen, initialEmoji, groups])
-    useEffect(() => {
-        if (!isOpen) return
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [isOpen, onClose])
+    useShortcuts({ onEscape: isOpen ? onClose : undefined })
     if (!isOpen || groups.length === 0) return null
     const totalCount = groups.reduce((sum, g) => sum + g.count, 0)
     const activeGroup = activeTab === 'all' ? null : groups.find((g) => g.emoji === activeTab)

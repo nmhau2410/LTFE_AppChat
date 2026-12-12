@@ -1,3 +1,5 @@
+import useShortcuts from '@/hooks/useShortcuts'
+
 interface LeaveRoomModalProps {
     isOpen: boolean
     roomName: string
@@ -7,6 +9,7 @@ interface LeaveRoomModalProps {
 }
 
 export default function LeaveRoomModal({ isOpen, roomName, loading, onClose, onConfirm }: LeaveRoomModalProps) {
+    useShortcuts({ onEscape: isOpen && !loading ? onClose : undefined })
     if (!isOpen) return null
 
     return (

@@ -1,9 +1,12 @@
+import useShortcuts from '@/hooks/useShortcuts'
+
 interface DeleteConversationModalProps {
     isOpen: boolean
     onClose: () => void
     onConfirm: () => void
 }
 export default function DeleteConversationModal({ isOpen, onClose, onConfirm }: DeleteConversationModalProps) {
+    useShortcuts({ onEscape: isOpen ? onClose : undefined })
     if (!isOpen) return null
     return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div className="w-full max-w-sm bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 text-center">

@@ -1,7 +1,12 @@
 import toast from 'react-hot-toast'
 import useTheme from '@/hooks/useTheme'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { setEffectOn, setEmojiShortcutOn } from '@/store/slices/uiSlice'
 export default function AppearanceTab() {
     const { isDark, setTheme } = useTheme()
+    const dispatch = useAppDispatch()
+    const effectOn = useAppSelector((state) => state.ui.effectOn)
+    const emojiShortcutOn = useAppSelector((state) => state.ui.emojiShortcutOn)
 
     const handleSelectTheme = (dark: boolean) => {
         if (dark === isDark) return
@@ -155,6 +160,21 @@ export default function AppearanceTab() {
                             </div>
                         </div>
                     </div>
+                </div>
+            </div>
+            <div className="mt-6 w-full [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:1rem] [padding:1.5rem_1.75rem] [box-shadow:0_1px_3px_0_rgba(0,_0,_0,_0.05)] box-border flex flex-col gap-5 [transition:background-color_0.2s,_border-color_0.2s]">
+                <div className="flex items-center justify-between gap-6 pb-5 border-b border-slate-200 dark:border-slate-800">
+                    <div><h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Hiệu ứng tin nhắn</h3>
+                    </div>
+                    <button type="button" role="switch" aria-checked={effectOn} aria-label="Bật hiệu ứng tin nhắn" onClick={() => dispatch(setEffectOn(!effectOn))} className={`inline-flex items-center w-11 h-6 p-0.5 box-border shrink-0 rounded-full border-0 cursor-pointer transition-colors ${effectOn ? 'justify-end bg-blue-600' : 'justify-start bg-slate-300 dark:bg-slate-700'}`}>
+                        <span className="block w-5 h-5 shrink-0 rounded-full bg-white shadow" aria-hidden="true" />
+                    </button>
+                </div>
+                <div className="flex items-center justify-between gap-6">
+                    <div><h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Gõ tắt emoji</h3></div>
+                    <button type="button" role="switch" aria-checked={emojiShortcutOn} aria-label="Bật gõ tắt emoji" onClick={() => dispatch(setEmojiShortcutOn(!emojiShortcutOn))} className={`inline-flex items-center w-11 h-6 p-0.5 box-border shrink-0 rounded-full border-0 cursor-pointer transition-colors ${emojiShortcutOn ? 'justify-end bg-blue-600' : 'justify-start bg-slate-300 dark:bg-slate-700'}`}>
+                        <span className="block w-5 h-5 shrink-0 rounded-full bg-white shadow" aria-hidden="true" />
+                    </button>
                 </div>
             </div>
         </div>

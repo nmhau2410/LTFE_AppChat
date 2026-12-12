@@ -45,7 +45,7 @@ export default function CreateRoomModal({
         e.preventDefault()
         const trimmedName = roomName.trim()
         if (!trimmedName) {
-            setError('Room Exist or Error')
+            setError('Vui lòng nhập tên nhóm')
             return}
         setError('')
         setIsLoading(true)
@@ -114,12 +114,12 @@ export default function CreateRoomModal({
                             onChange={(e) =>{ setRoomName(e.target.value)
                             if (error) setError('')
                         }}
-                            placeholder="Nhập tên nhóm..."
+                            placeholder="Nhập tên nhóm..." maxLength={50}
                             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20" autoFocus />
-                        {error && (
-                            <p className="mt-1.5 text-xs text-red-500 font-medium">
-                                {error} </p>
-                        )}
+                        <div className="mt-1.5 flex items-start gap-2">
+                            {error && <p className="flex-1 m-0 text-xs text-red-500 font-medium">{error}</p>}
+                            <span className="ml-auto text-xs text-slate-400">{roomName.length}/50</span>
+                        </div>
                     </div>
                     <div className="flex items-center justify-end gap-2.5 pt-2">
                         <button type="button" onClick={handleClose} disabled={isLoading}

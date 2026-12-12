@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ImageEditorModal from './ImageEditorModal'
 
 interface CameraModalProps {
     isOpen: boolean
@@ -16,6 +17,7 @@ function CameraDialog({ onClose, onSend }: Omit<CameraModalProps, 'isOpen'>) {
     const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null)
     const [error, setError] = useState('')
     const [isReady, setIsReady] = useState(false)
+    const [editing, setEditing] = useState(false)
 
     useEffect(() => {
         let stream: MediaStream | null = null
@@ -63,7 +65,7 @@ function CameraDialog({ onClose, onSend }: Omit<CameraModalProps, 'isOpen'>) {
         }, 'image/jpeg', 0.9)
     }
 
-    return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
+    return (<><div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
             <div role="dialog" aria-modal="true" aria-labelledby="camera-modal-title" className="w-full max-w-lg flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-5" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between mb-4">
                     <h3 id="camera-modal-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">{photo ? 'Xem lại ảnh' : 'Chụp ảnh'}</h3>
@@ -82,6 +84,10 @@ function CameraDialog({ onClose, onSend }: Omit<CameraModalProps, 'isOpen'>) {
                             <i className="fa-solid fa-rotate-left" aria-hidden="true" />
                             Chụp lại
                         </button>
+                        <button type="button" onClick={() => setEditing(true)} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl border-0 cursor-pointer">
+                            <i className="fa-solid fa-pen-to-square" aria-hidden="true" />
+                            Chỉnh sửa
+                        </button>
                         <button type="button" onClick={() => { onSend(photo.file); onClose() }} className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl border-0 cursor-pointer">
                             <i className="fa-solid fa-paper-plane" aria-hidden="true" />
                             Gửi
@@ -94,5 +100,7 @@ function CameraDialog({ onClose, onSend }: Omit<CameraModalProps, 'isOpen'>) {
                     )}
                 </div>
             </div>
-        </div>)
+        </div>
+        <ImageEditorModal isOpen={editing && Boolean(photo)} imageUrl={photo?.url ?? null} fileName={photo?.file.name ?? 'anh-chup.jpg'} mimeType="image/jpeg" onSave={(file) => { setPhoto({ file, url: URL.createObjectURL(file) }); setEditing(false) }} onClose={() => setEditing(false)} />
+        </>)
 }

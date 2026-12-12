@@ -6,8 +6,10 @@ interface LabelDropdownProps {
     onChange: (ids: string[]) => void
     status: string[]
     onStatusChange: (status: string[]) => void
+    canReset?: boolean
+    onReset?: () => void
 }
-export default function LabelDropdown({ value, onChange, status, onStatusChange }: LabelDropdownProps) {
+export default function LabelDropdown({ value, onChange, status, onStatusChange, canReset, onReset }: LabelDropdownProps) {
     const labels = useAppSelector((state) => state.ui.labels)
     const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null)
     const [showManager, setShowManager] = useState(false)
@@ -15,7 +17,7 @@ export default function LabelDropdown({ value, onChange, status, onStatusChange 
     const toggleStatus = (key: string) => onStatusChange(status.includes(key) ? status.filter((s) => s !== key) : [...status, key])
     const total = value.length + status.length
     return (<>
-        <button type="button" onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setMenuPos(menuPos ? null : { top: rect.bottom + 6, left: rect.left }) }} className={`ml-auto shrink-0 whitespace-nowrap flex items-center gap-1 [padding:0.35rem_0.625rem] rounded-full text-xs font-medium border-0 cursor-pointer [transition:all_0.15s] ${total > 0 ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : 'bg-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
+        <button type="button" onClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setMenuPos(menuPos ? null : { top: rect.bottom + 6, left: rect.left }) }} className={`shrink-0 whitespace-nowrap flex items-center gap-1 [padding:0.35rem_0.625rem] rounded-full text-xs font-medium border-0 cursor-pointer [transition:all_0.15s] ${total > 0 ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : 'bg-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
             Lọc<i className="fa-solid fa-chevron-down text-[10px]" aria-hidden="true" />
         </button>
         {menuPos && (<>
@@ -36,6 +38,7 @@ export default function LabelDropdown({ value, onChange, status, onStatusChange 
                     <span className="flex-1 truncate">{label.name}</span>
                 </label>))}
                 <div className="my-1.5 border-t border-slate-200 dark:border-slate-700" />
+                {canReset && <button type="button" onClick={() => { onReset?.(); setMenuPos(null) }} className="w-full px-4 py-2 bg-transparent border-0 text-center text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer">Xóa bộ lọc</button>}
                 <button type="button" onClick={() => { setMenuPos(null); setShowManager(true) }} className="w-full px-4 py-2 bg-transparent border-0 text-center text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">Quản lý thẻ phân loại</button>
             </div>
         </>)}

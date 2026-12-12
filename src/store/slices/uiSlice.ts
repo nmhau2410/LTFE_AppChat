@@ -1,5 +1,6 @@
+import { DEFAULT_EFFECTS, type EffectItem } from '@/utils/chatEffect'
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
+import { backupRestored, login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { DEFAULT_LABELS, type ChatLabel } from '@/constants/labelConstants'
 import { DEFAULT_QUICK_REPLIES, type QuickReply } from '@/constants/chatConstants'
 import { DEFAULT_NOTIFICATION_SOUND, isNotificationSoundId, type NotificationSoundId } from '@/utils/notificationSound'
@@ -33,6 +34,7 @@ export interface UiState {
     soundOn: boolean
     effectOn: boolean
     emojiShortcutOn: boolean
+    effects: EffectItem[]
     nicknames: Record<string, string>
     backgrounds: Record<string, string>
     secretChats: string[]
@@ -205,21 +207,28 @@ const saveSoundSettings = (state: UiState) => {
     }
 }
 const getEffectKey = (owner: string) => `yumechat_effect_${owner}`
-const loadEffectSettings = (owner: string): Pick<UiState, 'effectOn' | 'emojiShortcutOn'> => {
+const isEffectItem = (e: unknown): e is EffectItem => Boolean(e && typeof e === 'object' && typeof (e as EffectItem).id === 'string' && typeof (e as EffectItem).icon === 'string' && Array.isArray((e as EffectItem).keywords))
+const mergeEffects = (saved: unknown): EffectItem[] => {
+    const list = Array.isArray(saved) ? saved.filter(isEffectItem).map((e) => ({ ...e, on: e.on !== false, keywords: e.keywords.filter((k) => typeof k === 'string') })) : []
+    const builtins = DEFAULT_EFFECTS.map((d) => { const s = list.find((e) => e.id === d.id); return s ? { ...d, keywords: s.keywords, on: s.on } : { ...d } })
+    return [...builtins, ...list.filter((e) => !DEFAULT_EFFECTS.some((d) => d.id === e.id)).map((e) => ({ ...e, builtin: false }))]
+}
+const loadEffectSettings = (owner: string): Pick<UiState, 'effectOn' | 'emojiShortcutOn' | 'effects'> => {
     try {
-        const parsed = JSON.parse(localStorage.getItem(getEffectKey(owner)) ?? 'null') as Partial<Pick<UiState, 'effectOn' | 'emojiShortcutOn'>> | null
+        const parsed = JSON.parse(localStorage.getItem(getEffectKey(owner)) ?? 'null') as (Partial<Pick<UiState, 'effectOn' | 'emojiShortcutOn'>> & { effects?: unknown }) | null
         return {
             effectOn: typeof parsed?.effectOn === 'boolean' ? parsed.effectOn : true,
             emojiShortcutOn: typeof parsed?.emojiShortcutOn === 'boolean' ? parsed.emojiShortcutOn : true,
+            effects: mergeEffects(parsed?.effects),
         }
     } catch {
-        return { effectOn: true, emojiShortcutOn: true }
+        return { effectOn: true, emojiShortcutOn: true, effects: mergeEffects(null) }
     }
 }
 const saveEffectSettings = (state: UiState) => {
     if (!state.owner) return
     try {
-        localStorage.setItem(getEffectKey(state.owner), JSON.stringify({ effectOn: state.effectOn, emojiShortcutOn: state.emojiShortcutOn }))
+        localStorage.setItem(getEffectKey(state.owner), JSON.stringify({ effectOn: state.effectOn, emojiShortcutOn: state.emojiShortcutOn, effects: state.effects }))
     } catch {}
 }
 const DEFAULT_DND: DndSettings = { on: false, mode: 'schedule', from: '22:00', to: '07:00' }
@@ -339,6 +348,7 @@ const initialState: UiState = {
     soundOn: true,
     effectOn: true,
     emojiShortcutOn: true,
+    effects: mergeEffects(null),
     nicknames: {},
     backgrounds: {},
     secretChats: [],
@@ -366,6 +376,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     const effectSettings = loadEffectSettings(owner)
     state.effectOn = effectSettings.effectOn
     state.emojiShortcutOn = effectSettings.emojiShortcutOn
+    state.effects = effectSettings.effects
     state.nicknames = loadNicknames(owner)
     state.backgrounds = loadBackgrounds(owner)
     const secretData = loadSecretChats(owner)
@@ -390,6 +401,7 @@ const resetPreferences = (state: UiState) => {
     state.soundOn = true
     state.effectOn = true
     state.emojiShortcutOn = true
+    state.effects = mergeEffects(null)
     state.nicknames = {}
     state.backgrounds = {}
     state.secretChats = []
@@ -506,6 +518,28 @@ const uiSlice = createSlice({
             state.emojiShortcutOn = action.payload
             saveEffectSettings(state)
         },
+        addEffect: (state, action: PayloadAction<Omit<EffectItem, 'id' | 'builtin'>>) => {
+            if (!state.owner) return
+            state.effects.push({ ...action.payload, id: `custom_${Date.now().toString(36)}`, builtin: false })
+            saveEffectSettings(state)
+        },
+        updateEffect: (state, action: PayloadAction<{ id: string; changes: Partial<Omit<EffectItem, 'id' | 'builtin'>> }>) => {
+            const item = state.effects.find((e) => e.id === action.payload.id)
+            if (!state.owner || !item) return
+            const changes = item.builtin ? { keywords: action.payload.changes.keywords ?? item.keywords, on: action.payload.changes.on ?? item.on } : action.payload.changes
+            Object.assign(item, changes)
+            saveEffectSettings(state)
+        },
+        removeEffect: (state, action: PayloadAction<string>) => {
+            if (!state.owner) return
+            state.effects = state.effects.filter((e) => e.builtin || e.id !== action.payload)
+            saveEffectSettings(state)
+        },
+        resetEffects: (state) => {
+            if (!state.owner) return
+            state.effects = [...mergeEffects(null), ...state.effects.filter((e) => !e.builtin)]
+            saveEffectSettings(state)
+        },
         setDnd: (state, action: PayloadAction<Partial<DndSettings>>) => {
             if (!state.owner) return
             const { on, mode, from, to } = action.payload
@@ -597,11 +631,12 @@ const uiSlice = createSlice({
     extraReducers: (b) => {
         b.addCase(login.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
             .addCase(restoreSession.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
+            .addCase(backupRestored, (s, a) => loadOwnerPreferences(s, a.payload.user))
             .addCase(logoutUser.fulfilled, resetPreferences)
             .addCase(logoutUser.rejected, resetPreferences)
             .addCase(sessionExpired, resetPreferences)
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, setDnd } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, addEffect, updateEffect, removeEffect, resetEffects, setDnd } = uiSlice.actions
 export default uiSlice.reducer

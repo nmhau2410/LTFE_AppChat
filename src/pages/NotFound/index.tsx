@@ -18,9 +18,7 @@ export default function NotFound() {
 
             <div className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl sm:p-10 dark:border-slate-800 dark:bg-slate-900">
                 <Link to="/" className="mb-6 inline-flex items-center gap-2 no-underline">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400">
-                        <i className="fa-regular fa-comment text-base" aria-hidden="true" />
-                    </span>
+                    <img src="/logo.svg" alt="" className="h-8 w-8" />
                     <span className="text-lg font-bold tracking-tight text-slate-800 dark:text-white">YumeChat</span>
                 </Link>
 

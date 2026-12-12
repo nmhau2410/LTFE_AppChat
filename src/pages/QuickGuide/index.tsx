@@ -41,7 +41,7 @@ const shortcuts = [
 export default function QuickGuide() {
     useEffect(() => {window.scrollTo(0, 0)}, [])
     return (<div className="flex min-h-screen flex-col bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100">
-            <div className="border-b border-slate-200/80 dark:border-slate-800/80 shadow-2xs"><HomeNavbar /></div>
+            <HomeNavbar />
             <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8 sm:px-8 sm:py-12">
                 <div className="border-b border-slate-200 dark:border-slate-800 pb-8">
                     <Link to="/" className="inline-flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 transition hover:text-blue-700 dark:hover:text-blue-300">

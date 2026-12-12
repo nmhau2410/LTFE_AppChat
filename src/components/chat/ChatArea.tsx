@@ -29,7 +29,7 @@ import { EMOJI_SHORTCUTS, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, MAX_PINNED_MESSA
 import { findEffect, playEffect } from '@/utils/chatEffect'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
-import { getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, updateHiddenIds } from '@/store/slices/uiSlice'
+import { addCustomSticker, getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, toStickerUrl, updateHiddenIds } from '@/store/slices/uiSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallKey, getCallStartTime, markChatCallsSeen, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, highlightMentions, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
@@ -1884,6 +1884,16 @@ export default function ChatArea({
                                                 <button type="button" role="menuitem" onClick={() => void handleCopyMessage(copyText)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
                                                     <i className="fa-regular fa-copy w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     Sao chép nội dung
+                                                </button>
+                                                )}
+                                                {hasImages && imageAttachments[0]?.url && (
+                                                <button type="button" role="menuitem" onClick={() => {
+                                                        closeMessageMenu()
+                                                        dispatch(addCustomSticker(toStickerUrl(imageAttachments[0].url)))
+                                                        toast.success('Đã thêm vào nhãn dán của tôi')
+                                                    }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                    <i className="fa-regular fa-note-sticky w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                                                    Thêm vào nhãn dán
                                                 </button>
                                                 )}
                                                 <button type="button" role="menuitem" onClick={() => handleReplyMessage(msg)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">

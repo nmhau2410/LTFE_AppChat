@@ -30,6 +30,7 @@ export interface UiState {
     backgrounds: Record<string, string>
     secretChats: string[]
     secretPinHash: string | null
+    customStickers: string[]
 }
 
 interface StoredUiPreferences {
@@ -108,6 +109,31 @@ export const hashSecretPin = async (pin: string): Promise<string> => {
     const data = new TextEncoder().encode(pin)
     const digest = await crypto.subtle.digest('SHA-256', data)
     return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+export const toStickerUrl = (url: string): string => {
+    const trimmed = url.trim()
+    if (!trimmed) return ''
+    if (trimmed.includes('/image/upload/') && !trimmed.includes('/image/upload/c_fit,w_256')) {
+        return trimmed.replace('/image/upload/', '/image/upload/c_fit,w_256/')
+    }
+    return trimmed
+}
+const getStickersKey = (owner: string) => `yumechat_stickers_${owner}`
+const loadCustomStickers = (owner: string): string[] => {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(getStickersKey(owner)) ?? '[]')
+        if (!Array.isArray(parsed)) return []
+        return Array.from(new Set(parsed.filter((u): u is string => typeof u === 'string' && u.trim().length > 0)))
+    } catch {
+        return []
+    }
+}
+const saveCustomStickers = (state: UiState) => {
+    if (!state.owner) return
+    try {
+        localStorage.setItem(getStickersKey(state.owner), JSON.stringify(state.customStickers))
+    } catch {
+    }
 }
 export const getDisplayName = (nicknames: Record<string, string> | undefined, name?: string | null): string => {
     const trimmed = name?.trim() ?? ''
@@ -268,6 +294,7 @@ const initialState: UiState = {
     backgrounds: {},
     secretChats: [],
     secretPinHash: null,
+    customStickers: [],
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -294,6 +321,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     const secretData = loadSecretChats(owner)
     state.secretChats = secretData.secretChats
     state.secretPinHash = secretData.secretPinHash
+    state.customStickers = loadCustomStickers(owner)
 }
 
 const resetPreferences = (state: UiState) => {
@@ -315,6 +343,7 @@ const resetPreferences = (state: UiState) => {
     state.backgrounds = {}
     state.secretChats = []
     state.secretPinHash = null
+    state.customStickers = []
 }
 
 const uiSlice = createSlice({
@@ -491,6 +520,18 @@ const uiSlice = createSlice({
             state.secretChats = state.secretChats.filter((key) => key !== action.payload)
             saveSecretChats(state)
         },
+        addCustomSticker: (state, action: PayloadAction<string>) => {
+            if (!state.owner) return
+            const url = toStickerUrl(action.payload)
+            if (!url || state.customStickers.includes(url)) return
+            state.customStickers.unshift(url)
+            saveCustomStickers(state)
+        },
+        removeCustomSticker: (state, action: PayloadAction<string>) => {
+            if (!state.owner) return
+            state.customStickers = state.customStickers.filter((url) => url !== action.payload)
+            saveCustomStickers(state)
+        },
     },
     extraReducers: (b) => {
         b.addCase(login.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
@@ -501,5 +542,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn } = uiSlice.actions
 export default uiSlice.reducer

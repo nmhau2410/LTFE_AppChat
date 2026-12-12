@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, toggleBlock, toggleMute, togglePin } from '@/store/slices/uiSlice'
@@ -9,6 +8,7 @@ import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIcon
 import ImageModal from '@/components/common/ImageModal'
 import GroupInfo from './GroupInfo'
 import DeleteConversationModal from './DeleteConversationModal'
+import InviteMemberModal from './InviteMemberModal'
 export { default as GroupInfo } from './GroupInfo'
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -36,8 +36,6 @@ export default function ConversationInfo({
     name = 'Project Team',
 }: ConversationInfoProps) {
     const dispatch = useAppDispatch()
-    const navigate = useNavigate()
-    const openComingSoon = (feature: string) => navigate(`/coming-soon?feature=${encodeURIComponent(feature)}`)
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const allMessages = useAppSelector((state) => state.chat.messages)
@@ -52,6 +50,7 @@ export default function ConversationInfo({
     const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt[pinKey])
     const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !blockedUsers.includes(normalizeBlockedName(m.name)) && !isClearedFromHistory(historyClearedAt, m.createAt))
     const [showDeleteConversation, setShowDeleteConversation] = useState(false)
+    const [showCreateGroup, setShowCreateGroup] = useState(false)
     const handleDeleteConversation = () => {
         dispatch(clearConversationHistory({ conversationKey: pinKey, clearedAt: getHistoryClearMark(allMessages) }))
         dispatch(conversationPreviewReplaced({ conversation: { name: activeName, type: isGroupChat ? 1 : 0 } }))
@@ -150,7 +149,7 @@ export default function ConversationInfo({
                             </div>
                             <span className="[font-size:0.6875rem] text-slate-500 dark:text-slate-400">{isPinned ? 'Bỏ ghim' : 'Ghim hội thoại'}</span>
                         </button>
-                        <button type="button" onClick={() => openComingSoon('Tạo nhóm')} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
+                        <button type="button" onClick={() => setShowCreateGroup(true)} className="conversation-action-item flex flex-col items-center gap-1.5 bg-transparent border-0 cursor-pointer">
                             <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-sm [transition:all_0.15s] [.conversation-action-item:hover_&]:bg-slate-200 dark:[.conversation-action-item:hover_&]:bg-slate-700 [.conversation-action-item:hover_&]:text-slate-900 dark:[.conversation-action-item:hover_&]:text-slate-100">
                                 <i className="fa-solid fa-user-plus" aria-hidden="true" />
                             </div>
@@ -273,6 +272,7 @@ export default function ConversationInfo({
                     )}
                 </div>
             </div>
+            <InviteMemberModal isOpen={showCreateGroup} partner={isBlocked ? undefined : activeName} onClose={() => setShowCreateGroup(false)} />
             <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
             <ImageModal
                 isOpen={lightboxOpen}

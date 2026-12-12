@@ -254,6 +254,7 @@ class WebSocketInstance {
                 offAuth = this.subscribe('AUTH' as WsEventName, (res) => {
                     if (res.status === 'error') {
                         settle(() => reject(new WsServerError(res.mes ?? 'Phiên đăng nhập hết hạn')))
+                        if (this.isAuthenticated()) this.dropConnection()
                     }
                 })
             }

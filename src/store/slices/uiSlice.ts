@@ -24,6 +24,8 @@ export interface UiState {
     quickReplies: QuickReply[]
     sound: NotificationSoundId
     soundOn: boolean
+    effectOn: boolean
+    emojiShortcutOn: boolean
     nicknames: Record<string, string>
     backgrounds: Record<string, string>
     secretChats: string[]
@@ -168,6 +170,24 @@ const saveSoundSettings = (state: UiState) => {
         console.error('Không thể lưu cài đặt âm thanh:', error)
     }
 }
+const getEffectKey = (owner: string) => `yumechat_effect_${owner}`
+const loadEffectSettings = (owner: string): Pick<UiState, 'effectOn' | 'emojiShortcutOn'> => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(getEffectKey(owner)) ?? 'null') as Partial<Pick<UiState, 'effectOn' | 'emojiShortcutOn'>> | null
+        return {
+            effectOn: typeof parsed?.effectOn === 'boolean' ? parsed.effectOn : true,
+            emojiShortcutOn: typeof parsed?.emojiShortcutOn === 'boolean' ? parsed.emojiShortcutOn : true,
+        }
+    } catch {
+        return { effectOn: true, emojiShortcutOn: true }
+    }
+}
+const saveEffectSettings = (state: UiState) => {
+    if (!state.owner) return
+    try {
+        localStorage.setItem(getEffectKey(state.owner), JSON.stringify({ effectOn: state.effectOn, emojiShortcutOn: state.emojiShortcutOn }))
+    } catch {}
+}
 const getHistoryClearedKey = (owner: string) => `yumechat_history_cleared_${owner}`
 const loadHistoryClearedAt = (owner: string): Record<string, number> => {
     try {
@@ -242,6 +262,8 @@ const initialState: UiState = {
     quickReplies: [],
     sound: DEFAULT_NOTIFICATION_SOUND,
     soundOn: true,
+    effectOn: true,
+    emojiShortcutOn: true,
     nicknames: {},
     backgrounds: {},
     secretChats: [],
@@ -264,6 +286,9 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     const soundSettings = loadSoundSettings(owner)
     state.sound = soundSettings.sound
     state.soundOn = soundSettings.soundOn
+    const effectSettings = loadEffectSettings(owner)
+    state.effectOn = effectSettings.effectOn
+    state.emojiShortcutOn = effectSettings.emojiShortcutOn
     state.nicknames = loadNicknames(owner)
     state.backgrounds = loadBackgrounds(owner)
     const secretData = loadSecretChats(owner)
@@ -284,6 +309,8 @@ const resetPreferences = (state: UiState) => {
     state.quickReplies = []
     state.sound = DEFAULT_NOTIFICATION_SOUND
     state.soundOn = true
+    state.effectOn = true
+    state.emojiShortcutOn = true
     state.nicknames = {}
     state.backgrounds = {}
     state.secretChats = []
@@ -388,6 +415,16 @@ const uiSlice = createSlice({
             state.sound = action.payload
             saveSoundSettings(state)
         },
+        setEffectOn: (state, action: PayloadAction<boolean>) => {
+            if (!state.owner) return
+            state.effectOn = action.payload
+            saveEffectSettings(state)
+        },
+        setEmojiShortcutOn: (state, action: PayloadAction<boolean>) => {
+            if (!state.owner) return
+            state.emojiShortcutOn = action.payload
+            saveEffectSettings(state)
+        },
         toggleBlock: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
             const target = normalizeBlockedName(action.payload)
@@ -464,5 +501,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn } = uiSlice.actions
 export default uiSlice.reducer

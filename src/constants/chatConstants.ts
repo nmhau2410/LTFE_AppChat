@@ -26,3 +26,28 @@ export const LIKE_ICON = {
     unified: LIKE_EMOJI_UNIFIED,
     label: LIKE_EMOJI_LABEL,
 } as const
+export const emojiFromUnified = (unified: string): string => String.fromCodePoint(...unified.split('-').map((code) => parseInt(code, 16)))
+export const EMOJI_SHORTCUTS: Record<string, string> = {
+    ':)': emojiFromUnified('1f642'),
+    ':-)': emojiFromUnified('1f642'),
+    ':D': emojiFromUnified('1f604'),
+    ':-D': emojiFromUnified('1f604'),
+    ':(': emojiFromUnified('1f622'),
+    ':-(': emojiFromUnified('1f622'),
+    ":'(": emojiFromUnified('1f62d'),
+    ':P': emojiFromUnified('1f61b'),
+    ':p': emojiFromUnified('1f61b'),
+    ';)': emojiFromUnified('1f609'),
+    ';-)': emojiFromUnified('1f609'),
+    ':O': emojiFromUnified('1f62e'),
+    ':o': emojiFromUnified('1f62e'),
+    ':*': emojiFromUnified('1f618'),
+    '<3': emojiFromUnified('2764-fe0f'),
+    '</3': emojiFromUnified('1f494'),
+    ':v': emojiFromUnified('1f606'),
+    '^^': emojiFromUnified('1f60a'),
+    '-_-': emojiFromUnified('1f611'),
+    'o_O': emojiFromUnified('1f928'),
+    '(y)': emojiFromUnified('1f44d'),
+    '(n)': emojiFromUnified('1f44e'),
+}

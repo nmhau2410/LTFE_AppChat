@@ -5,14 +5,21 @@
 ## Chức năng chính
 
 - Đăng ký, đăng nhập, tự đăng nhập lại khi tải lại trang
-- Nhắn tin cá nhân và nhóm
-- Gửi ảnh, video, tệp, sticker, emoji
-- Định dạng tin nhắn, trả lời, thả cảm xúc, sao chép, ẩn tin
+- Nhắn tin cá nhân và nhóm, gắn thẻ @ thành viên
+- Gửi ảnh, video, tệp, sticker, emoji, tin nhắn thoại, vị trí, danh thiếp
+- Chụp ảnh và chỉnh sửa ảnh trước khi gửi, nói thành chữ
+- Định dạng tin nhắn, trả lời, chuyển tiếp, thả cảm xúc, ghim, ẩn tin
+- Tạo bình chọn, hiệu ứng tin nhắn theo từ khóa, gõ tắt emoji
 - Tìm kiếm tin nhắn trong cuộc trò chuyện
-- Tạo nhóm, tham gia nhóm bằng tên hoặc link mời, rời nhóm
-- Gọi thoại và gọi video
-- Ghim, tắt chuông hội thoại, đếm tin chưa đọc, thông báo tin mới
-- Danh bạ, hồ sơ cá nhân, giao diện sáng/tối
+- Tạo nhóm, tham gia bằng tên, link mời hoặc mã QR, rời nhóm
+- Gọi thoại, gọi video và lịch sử cuộc gọi
+- Ghim, lưu, tắt chuông, phân loại và lọc hội thoại, trò chuyện ẩn có mã PIN
+- Biệt danh, hình nền cuộc trò chuyện, chặn người dùng
+- Đếm tin chưa đọc, thông báo tin mới, âm báo, giờ không làm phiền
+- Thống kê nhóm và thống kê cá nhân
+- Danh bạ, hồ sơ cá nhân, nhãn dán của tôi, câu trả lời nhanh
+- Giao diện sáng/tối, cỡ chữ, hướng dẫn cho người mới
+- Sao lưu và khôi phục cài đặt bằng file
 
 ## Công nghệ
 

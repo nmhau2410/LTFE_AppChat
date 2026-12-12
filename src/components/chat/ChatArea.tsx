@@ -7,6 +7,7 @@ import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
+import useSpeechInput, { canSpeech } from '@/hooks/useSpeechInput'
 import toast from 'react-hot-toast'
 import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, createCallPayload, createMessagePayload, formatCallDuration, toMineText, isValidLink, normalizeLink, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
@@ -392,6 +393,24 @@ export default function ChatArea({
         }
         document.execCommand('insertText', false, emoji)
         updateDraft()
+    }
+    const speechRef = useRef<{ node: Text; prefix: string } | null>(null)
+    const speech = useSpeechInput((text) => {
+        const cur = speechRef.current
+        if (!cur || !editorRef.current?.contains(cur.node)) return false
+        cur.node.textContent = cur.prefix + text
+        updateDraft()
+    })
+    const toggleSpeech = () => {
+        if (speech.listening) return speech.stop()
+        const editor = editorRef.current
+        if (!editor) return
+        const last = editor.textContent ?? ''
+        if (!last.trim()) editor.innerHTML = ''
+        const node = document.createTextNode('')
+        editor.appendChild(node)
+        speechRef.current = { node, prefix: last.trim() && !/\s$/.test(last) ? ' ' : '' }
+        speech.start()
     }
 
     const notifySendFailed = (err: unknown, fallbackMessage: string) => {
@@ -1118,6 +1137,7 @@ export default function ChatArea({
     }
 
     const handleSendMessage = () => {
+        speech.stop()
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
         if (!hasContent) return
@@ -2083,8 +2103,9 @@ export default function ChatArea({
                                 <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Nội dung tin nhắn" spellCheck={false}
                                     onInput={handleEditorInput} onClick={detectSuggestionTrigger} onBlur={closeSuggestions} onFocus={closeSearch} onKeyDown={handleKeyDown} onKeyUp={refreshToolbar} onPaste={handlePaste} onDrop={(e) => e.preventDefault()}
                                     data-empty={!inputValue} data-placeholder={previewUrls.length > 0 || selectedDocFiles.length > 0 ? "Thêm chú thích..." : "Nhập tin nhắn..."}
-                                    className="w-full min-w-0 min-h-[2.5rem] max-h-32 overflow-y-auto select-text whitespace-pre-wrap break-words bg-slate-100 dark:bg-slate-800 border border-transparent rounded-2xl py-2 px-4 text-[0.84375rem] text-slate-800 dark:text-slate-100 outline-none transition-all duration-150 focus:bg-white dark:focus:bg-slate-900 focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] data-[empty=true]:before:content-[attr(data-placeholder)] before:text-slate-400 before:pointer-events-none before:float-left before:w-0 before:whitespace-nowrap [&_h3]:text-lg [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:font-mono [&_code]:bg-slate-200 dark:[&_code]:bg-slate-700 [&_code]:rounded [&_code]:px-1 [&_pre]:font-mono [&_pre]:bg-slate-200 dark:[&_pre]:bg-slate-700 [&_pre]:rounded [&_pre]:p-2 [&_a]:text-blue-600 dark:[&_a]:text-blue-400 [&_a]:underline"
+                                    className={`w-full min-w-0 min-h-[2.5rem] max-h-32 overflow-y-auto select-text whitespace-pre-wrap break-words bg-slate-100 dark:bg-slate-800 border border-transparent rounded-2xl py-2 pl-4 ${canSpeech ? 'pr-10' : 'pr-4'} text-[0.84375rem] text-slate-800 dark:text-slate-100 outline-none transition-all duration-150 focus:bg-white dark:focus:bg-slate-900 focus:border-blue-300 focus:shadow-[0_0_0_3px_rgba(37,99,235,0.1)] data-[empty=true]:before:content-[attr(data-placeholder)] before:text-slate-400 before:pointer-events-none before:float-left before:w-0 before:whitespace-nowrap [&_h3]:text-lg [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-4 [&_blockquote]:border-blue-500 [&_blockquote]:pl-3 [&_blockquote]:italic [&_code]:font-mono [&_code]:bg-slate-200 dark:[&_code]:bg-slate-700 [&_code]:rounded [&_code]:px-1 [&_pre]:font-mono [&_pre]:bg-slate-200 dark:[&_pre]:bg-slate-700 [&_pre]:rounded [&_pre]:p-2 [&_a]:text-blue-600 dark:[&_a]:text-blue-400 [&_a]:underline`}
                                 />
+                                {canSpeech && <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={toggleSpeech} className={`absolute right-1.5 bottom-1 w-8 h-8 rounded-full border-0 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] ${speech.listening ? 'bg-red-500 text-white animate-pulse' : 'bg-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100'}`} title={speech.listening ? 'Dừng nhập bằng giọng nói' : 'Nói để nhập chữ'} aria-label={speech.listening ? 'Dừng nhập bằng giọng nói' : 'Nói để nhập chữ'} aria-pressed={speech.listening}><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3" /></svg></button>}
                             </div>
                             <input type="file" ref={fileInputRef} onChange={handleFileSelect} accept="image/*,video/*" multiple className="hidden"/>
                             <button type="button" onClick={() => fileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Gửi hình ảnh, video" aria-label="Gửi hình ảnh, video">

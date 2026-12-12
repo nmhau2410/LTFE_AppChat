@@ -8,13 +8,15 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
 import ForwardModal from './ForwardModal'
 import CreatePollModal, { type NewPoll } from './CreatePollModal'
 import CameraModal from './CameraModal'
+import ContactCard from './ContactCard'
+import SendContactCardModal from './SendContactCardModal'
 import ReactionListModal from './ReactionListModal'
 import { getChatBackgroundStyle } from './BackgroundPickerModal'
 import PollCard, { type PollVoter } from './PollCard'
@@ -667,6 +669,7 @@ export default function ChatArea({
         })
     }
     const [showCreatePoll, setShowCreatePoll] = useState(false)
+    const [showContactCard, setShowContactCard] = useState(false)
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number; up?: boolean } | null>(null)
     const [showHideModal, setShowHideModal] = useState(false)
     const [hideTarget, setHideTarget] = useState<ChatMessageItem | null>(null)
@@ -748,6 +751,10 @@ export default function ChatArea({
         const creator = currentUser || 'Người dùng'
         const payload = createPollPayload(creator, { pollId: `${Date.now()}-${creator}`, ...newPoll })
         dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Tạo bình chọn thất bại'))
+    }
+    const handleSendContactCard = (user: string) => {
+        setShowContactCard(false)
+        dispatch(sendChat(createContactCardPayload(user))).unwrap().catch((err) => notifySendFailed(err, 'Gửi danh thiếp thất bại'))
     }
     const handleEndPoll = (poll: PollData) => {
         const payload = createPollClosePayload(currentUser || 'Người dùng', poll)
@@ -1381,6 +1388,7 @@ export default function ChatArea({
                                     </div>
                                 </Fragment>)
                             }
+                            if (sysMsg.contactUser) return <Fragment key={msg.id}>{dateSeparator}<div data-message-id={msg.id} className={`flex items-start gap-3 my-1 ${isSelf ? 'self-end' : 'self-start'}`}>{!isSelf && <div className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold" style={{ backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})` }} title={msg.name}>{initial}</div>}<ContactCard user={sysMsg.contactUser} sender={getDisplayName(nicknames, msg.name)} isMine={isSelf} time={formatMessageTime(msg.createAt)} /></div></Fragment>
                             if (sysMsg.poll) {
                                 const poll = sysMsg.poll
                                 const voters = getPollVoters(poll)
@@ -1874,6 +1882,9 @@ export default function ChatArea({
                             <button type="button" onClick={() => docFileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
                                 <i className="fa-solid fa-paperclip" aria-hidden="true" />
                             </button>
+                            <button type="button" onClick={() => setShowContactCard(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gửi danh thiếp" aria-label="Gửi danh thiếp">
+                                <i className="fa-regular fa-address-card" aria-hidden="true" />
+                            </button>
                             {isGroupChat && (
                             <button type="button" onClick={() => setShowCreatePoll(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Bình chọn" aria-label="Bình chọn">
                                 <i className="fa-solid fa-square-poll-vertical" aria-hidden="true" />
@@ -1941,6 +1952,7 @@ export default function ChatArea({
             <HideMessageModal isOpen={showHideModal} onClose={() => setShowHideModal(false)} onConfirm={handleHideMessage} />
             <ForwardModal message={forwardMessage} onClose={() => setForwardMessage(null)} />
             <CameraModal isOpen={showCamera} onClose={() => setShowCamera(false)} onSend={(file) => { dispatch(sendChat({ text: '', images: [file] })).unwrap().catch((err) => notifySendFailed(err, 'Gửi ảnh thất bại')) }} />
+            <SendContactCardModal isOpen={showContactCard} partner={!isGroupChat && !isSelfChat ? activeName : undefined} onClose={() => setShowContactCard(false)} onSend={handleSendContactCard} />
             <CreatePollModal isOpen={showCreatePoll} onClose={() => setShowCreatePoll(false)} onCreate={handleCreatePoll} />
             <ReactionListModal isOpen={Boolean(reactionModalState)} groups={reactionModalState ? (reactionsByMessageId.get(reactionModalState.messageId)?.groups ?? []) : []} initialEmoji={reactionModalState?.initialEmoji} onClose={() => setReactionModalState(null)}/>
             <ImageModal

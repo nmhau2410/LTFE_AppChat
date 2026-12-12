@@ -174,7 +174,6 @@ export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
             const message = isOtherTab ? IN_OTHER_TAB_MESSAGE : error.message
             if (!isOtherAccount(latest?.user) && !isOtherTab) {
                 clearSession()
-                localStorage.removeItem('yumechat_cached_conversations')
             }
             ws.disconnect()
             dispatch(sessionExpired(message))

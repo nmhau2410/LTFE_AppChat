@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAppSelector } from '@/store/hooks'
 import LabelManagerModal from './LabelManagerModal'
+import useShortcuts from '@/hooks/useShortcuts'
 interface LabelDropdownProps {
     value: string[]
     onChange: (ids: string[]) => void
@@ -13,6 +14,7 @@ export default function LabelDropdown({ value, onChange, status, onStatusChange,
     const labels = useAppSelector((state) => state.ui.labels)
     const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null)
     const [showManager, setShowManager] = useState(false)
+    useShortcuts({ onEscape: menuPos ? () => setMenuPos(null) : undefined })
     const toggleLabel = (id: string) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])
     const toggleStatus = (key: string) => onStatusChange(status.includes(key) ? status.filter((s) => s !== key) : [...status, key])
     const total = value.length + status.length

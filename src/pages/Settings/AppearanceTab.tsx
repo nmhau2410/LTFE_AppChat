@@ -1,11 +1,18 @@
 import toast from 'react-hot-toast'
 import useTheme from '@/hooks/useTheme'
+import useFontSize, { FONT_SIZES, type FontSize } from '@/hooks/useFontSize'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setEmojiShortcutOn } from '@/store/slices/uiSlice'
 export default function AppearanceTab() {
     const { isDark, setTheme } = useTheme()
     const dispatch = useAppDispatch()
     const emojiShortcutOn = useAppSelector((state) => state.ui.emojiShortcutOn)
+    const { fontSize, setFontSize } = useFontSize()
+
+    const handleSelectFontSize = (size: FontSize) => {
+        if (size === fontSize) return
+        setFontSize(size)
+    }
 
     const handleSelectTheme = (dark: boolean) => {
         if (dark === isDark) return
@@ -162,7 +169,25 @@ export default function AppearanceTab() {
                 </div>
             </div>
             <div className="mt-6 w-full [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:1rem] [padding:1.5rem_1.75rem] [box-shadow:0_1px_3px_0_rgba(0,_0,_0,_0.05)] box-border flex flex-col gap-5 [transition:background-color_0.2s,_border-color_0.2s]">
-                <div className="flex items-center justify-between gap-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Cỡ chữ</h3>
+                        <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0]">Áp dụng cho toàn bộ ứng dụng</p>
+                    </div>
+                    <div role="radiogroup" aria-label="Cỡ chữ" className="inline-flex p-1 gap-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                        {FONT_SIZES.map((size) => {
+                            const isSelected = size.id === fontSize
+                            return (
+                                <button key={size.id} type="button" role="radio" aria-checked={isSelected} onClick={() => handleSelectFontSize(size.id)}
+                                    className={`px-4 py-1.5 rounded-lg border-0 cursor-pointer font-medium transition ${isSelected ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm' : 'bg-transparent text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100'}`}
+                                    style={{ fontSize: `${size.px - 2}px` }}>
+                                    {size.label}
+                                </button>
+                            )
+                        })}
+                    </div>
+                </div>
+                <div className="flex items-center justify-between gap-6 pt-5 border-t border-slate-200 dark:border-slate-800">
                     <div><h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Gõ tắt emoji</h3></div>
                     <button type="button" role="switch" aria-checked={emojiShortcutOn} aria-label="Bật gõ tắt emoji" onClick={() => dispatch(setEmojiShortcutOn(!emojiShortcutOn))} className={`inline-flex items-center w-11 h-6 p-0.5 box-border shrink-0 rounded-full border-0 cursor-pointer transition-colors ${emojiShortcutOn ? 'justify-end bg-blue-600' : 'justify-start bg-slate-300 dark:bg-slate-700'}`}>
                         <span className="block w-5 h-5 shrink-0 rounded-full bg-white shadow" aria-hidden="true" />

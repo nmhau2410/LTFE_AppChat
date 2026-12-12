@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useAppSelector } from '@/store/hooks'
 import { normalizeBlockedName } from '@/store/slices/uiSlice'
+import useShortcuts from '@/hooks/useShortcuts'
 
 interface SendContactCardModalProps { isOpen: boolean; partner?: string; onClose: () => void; onSend: (user: string) => void }
 
@@ -10,6 +11,7 @@ export default function SendContactCardModal({ isOpen, ...props }: SendContactCa
 }
 
 function ContactPicker({ partner, onClose, onSend }: Omit<SendContactCardModalProps, 'isOpen'>) {
+    useShortcuts({ onEscape: onClose })
     const conversations = useAppSelector((state) => state.chat.conversations)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)

@@ -1,6 +1,6 @@
 const RAW_PREFIXES = ['ui', 'hidden', 'history_cleared', 'labels', 'quick', 'sound', 'effect', 'dnd', 'nick', 'bg', 'secret', 'stickers', 'unread', 'profile']
 const LOWER_PREFIXES = ['calls', 'calls_seen', 'tour_done']
-const GLOBAL_KEYS = ['yumechat_theme', 'yumechat_group_avatars']
+const GLOBAL_KEYS = ['yumechat_theme', 'yumechat_font_size', 'yumechat_group_avatars']
 const MAX_SIZE = 5 * 1024 * 1024
 export interface Backup { app: 'yumechat'; version: 1; owner: string; time: string; data: Record<string, string> }
 const keyMap = (owner: string) => {

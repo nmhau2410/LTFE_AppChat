@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import useShortcuts from '@/hooks/useShortcuts'
 
 const MIN_POLL_OPTIONS = 2
 const MAX_POLL_OPTIONS = 10
@@ -32,6 +33,7 @@ function validatePoll(question: string, options: string[]): string | null {
 }
 
 function CreatePollDialog({ onClose, onCreate }: Omit<CreatePollModalProps, 'isOpen'>) {
+    useShortcuts({ onEscape: onClose })
     const [question, setQuestion] = useState('')
     const [options, setOptions] = useState<string[]>(['', ''])
     const [multi, setMulti] = useState(false)

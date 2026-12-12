@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { hashSecretPin, setSecretPinHash } from '@/store/slices/uiSlice'
+import useShortcuts from '@/hooks/useShortcuts'
 interface SecretPinModalProps {
     isOpen: boolean
     mode: 'setup' | 'verify'
@@ -50,14 +51,7 @@ export default function SecretPinModal({
         setError('')
         setIsSubmitting(false)
     }, [isOpen, mode])
-    useEffect(() => {
-        if (!isOpen) return
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [isOpen, onClose])
+    useShortcuts({ onEscape: isOpen ? onClose : undefined })
     if (!isOpen) return null
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()

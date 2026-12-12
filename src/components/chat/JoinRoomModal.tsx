@@ -4,6 +4,7 @@ import { useAppDispatch } from '@/store/hooks'
 import QrScanner from './QrScanner'
 import { isQrExpired } from '@/utils/messageUtil'
 import { joinRoom, getRoomChatMes } from '@/store/slices/chatSlice'
+import useShortcuts from '@/hooks/useShortcuts'
 
 interface JoinRoomModalProps {
     isOpen: boolean
@@ -33,13 +34,14 @@ export default function JoinRoomModal({
     const [isScanning, setIsScanning] = useState(false)
     const navigate = useNavigate()
 
-    if (!isOpen) return null
     const handleClose = () => {
         setRoomName('')
         setError('')
         setIsScanning(false)
         onClose()
     }
+    useShortcuts({ onEscape: isOpen && !isLoading ? handleClose : undefined })
+    if (!isOpen) return null
     const handleScan = (text: string) => {
         const name = text.includes('/join/') ? getRoomNameFromInput(text) : ''
         if (!name) {

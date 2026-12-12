@@ -3,6 +3,7 @@ import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setConversationLabel } from '@/store/slices/uiSlice'
 import LabelManagerModal from './LabelManagerModal'
+import useShortcuts from '@/hooks/useShortcuts'
 interface LabelMenuProps { conversationKey: string }
 export default function LabelMenu({ conversationKey }: LabelMenuProps) {
     const dispatch = useAppDispatch()
@@ -12,6 +13,7 @@ export default function LabelMenu({ conversationKey }: LabelMenuProps) {
     const [showManager, setShowManager] = useState(false)
     const current = labels.find((l) => l.id === labelId)
     const closeMenu = () => setMenuPos(null)
+    useShortcuts({ onEscape: menuPos ? closeMenu : undefined })
     const handleSelect = (id: string) => {
         const isRemove = id === labelId
         dispatch(setConversationLabel({ key: conversationKey, labelId: isRemove ? null : id }))

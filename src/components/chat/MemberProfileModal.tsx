@@ -1,3 +1,5 @@
+import useShortcuts from '@/hooks/useShortcuts'
+
 interface MemberProfileModalProps {
     member: { name: string; role: string; isYou?: boolean } | null
     isOnline: boolean
@@ -6,6 +8,7 @@ interface MemberProfileModalProps {
     onMessage: (name: string) => void
 }
 export default function MemberProfileModal({ member, isOnline, palette, onClose, onMessage }: MemberProfileModalProps) {
+    useShortcuts({ onEscape: member ? onClose : undefined })
     if (!member) return null
     return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
             <div className="w-full max-w-xs bg-white dark:bg-slate-900 rounded-2xl shadow-xl overflow-hidden text-center" onClick={(e) => e.stopPropagation()}>

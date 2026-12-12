@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
 import { QR_EXPIRE_MS } from '@/utils/messageUtil'
+import useShortcuts from '@/hooks/useShortcuts'
 
 interface GroupQrModalProps {
     isOpen: boolean
@@ -21,6 +22,7 @@ export default function GroupQrModal({ isOpen, ...props }: GroupQrModalProps) {
 }
 
 function QrDialog({ groupName, link, onClose }: Omit<GroupQrModalProps, 'isOpen'>) {
+    useShortcuts({ onEscape: onClose })
     const boxRef = useRef<HTMLDivElement>(null)
     const [createdAt, setCreatedAt] = useState(() => Date.now())
     const [now, setNow] = useState(() => Date.now())

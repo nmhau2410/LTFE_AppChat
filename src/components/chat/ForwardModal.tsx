@@ -5,6 +5,7 @@ import { getConversationKey, sendChat } from '@/store/slices/chatSlice'
 import { normalizeBlockedName } from '@/store/slices/uiSlice'
 import { getForwardMessage } from '@/utils/messageUtil'
 import type { ConversationItem } from '@/types/chat'
+import useShortcuts from '@/hooks/useShortcuts'
 
 interface ForwardModalProps {
     message: string | null
@@ -25,6 +26,7 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
     const [keyword, setKeyword] = useState('')
     const [selectedKeys, setSelectedKeys] = useState<string[]>([])
     const [isSending, setIsSending] = useState(false)
+    useShortcuts({ onEscape: isSending ? undefined : onClose })
 
     const isSelfConversation = (item: ConversationItem) => item.type === 0 && item.name.toLowerCase() === currentUser?.toLowerCase()
     const getDisplayName = (item: ConversationItem) => (isSelfConversation(item) ? 'Cloud của tôi' : item.name.trim())

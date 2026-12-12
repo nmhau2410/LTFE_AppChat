@@ -38,6 +38,7 @@ import type { ChatMessageItem } from '@/types/chat'
 import { addCustomSticker, getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, toStickerUrl, updateHiddenIds } from '@/store/slices/uiSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallKey, getCallStartTime, markChatCallsSeen, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, highlightMentions, toMessageText } from '@/utils/richText'
+import useShortcuts from '@/hooks/useShortcuts'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
@@ -1084,6 +1085,15 @@ export default function ChatArea({
         document.addEventListener('mousedown', handleClickOutside)
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [jumpOpen])
+    const hasOpenPopup = openMenuMessageId !== null || openReactionMessageId !== null || isPinListOpen || jumpOpen
+    useShortcuts({
+        onEscape: hasOpenPopup ? () => {
+            setMessageMenu(null)
+            setReactionPicker(null)
+            setPinListKey(null)
+            setJumpOpen(false)
+        } : undefined,
+    })
     const formatDay = (time: number) => new Date(time).toLocaleDateString('vi-VN')
     const handleJumpToDate = async () => {
         if (!jumpDate) return

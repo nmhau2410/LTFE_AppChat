@@ -3,6 +3,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { createRoom, setGroupAvatar, sendChat } from '@/store/slices/chatSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 import toast from 'react-hot-toast'
+import useShortcuts from '@/hooks/useShortcuts'
 
 interface CreateRoomModalProps {
     isOpen: boolean
@@ -22,7 +23,6 @@ export default function CreateRoomModal({
     const [error, setError] = useState('')
     const [isLoading, setIsLoading] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
-    if (!isOpen) return null
     const handleClose = () => {
         setRoomName('')
         setAvatarFile(null)
@@ -30,6 +30,8 @@ export default function CreateRoomModal({
         setError('')
         onClose()
     }
+    useShortcuts({ onEscape: isOpen && !isLoading ? handleClose : undefined })
+    if (!isOpen) return null
     const handleAvatarSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (!file) return

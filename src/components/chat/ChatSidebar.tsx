@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, refreshConversationList, getConversationKey } from '@/store/slices/chatSlice'
 import { getConversationPinKey, getDisplayName, isConversationCleared } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
+import useShortcuts from '@/hooks/useShortcuts'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
@@ -73,6 +74,8 @@ export default function ChatSidebar({
     const [statusChecks, setStatusChecks] = useState<string[]>([])
     const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
     const [isJoinRoomOpen, setIsJoinRoomOpen] = useState(false)
+    const searchInputRef = useRef<HTMLInputElement>(null)
+    const conversationListRef = useRef<HTMLDivElement>(null)
 
     const directUsers = useMemo(
         () => conversations.filter((c) => c.type === 0 && (!currentUser || c.name.toLowerCase() !== currentUser.toLowerCase())).map((c) => c.name),
@@ -171,6 +174,40 @@ export default function ChatSidebar({
         }
         return list
     }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, savedKeys, isSavedView, activeLabelChecks, statusChecks, userOnlineMap, conversationLabels, nicknames, currentUser])
+    const closeSearch = () => {
+        setIsSearching(false)
+        setSearchQuery('')
+    }
+    const selectConversation = (item: ConversationItem) => {
+        dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
+        onSelectConversation?.(item)
+    }
+    const moveConversation = (step: 1 | -1) => {
+        if (isSearching || filteredConversations.length === 0) return
+        const currentIndex = currentChatTarget
+            ? filteredConversations.findIndex((item) => getConversationKey(item) === getConversationKey(currentChatTarget))
+            : -1
+        const nextIndex = currentIndex === -1
+            ? (step === 1 ? 0 : filteredConversations.length - 1)
+            : Math.min(Math.max(currentIndex + step, 0), filteredConversations.length - 1)
+        if (nextIndex === currentIndex) return
+        const nextItem = filteredConversations[nextIndex]
+        selectConversation(nextItem)
+        conversationListRef.current?.querySelector<HTMLElement>(`[data-conversation-key="${CSS.escape(getConversationKey(nextItem))}"]`)?.scrollIntoView({ block: 'nearest' })
+    }
+    useShortcuts({
+        onFocusSearch: () => {
+            setIsSearching(true)
+            searchInputRef.current?.focus()
+            searchInputRef.current?.select()
+        },
+        onPreviousConversation: () => moveConversation(-1),
+        onNextConversation: () => moveConversation(1),
+        onEscape: isSearching ? () => {
+            closeSearch()
+            searchInputRef.current?.blur()
+        } : undefined,
+    })
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
             <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
@@ -182,6 +219,7 @@ export default function ChatSidebar({
                     <div data-tour="search" className={`flex-1 flex items-center bg-slate-100 dark:bg-slate-800 rounded-full [padding:0.45rem_0.875rem] gap-2 transition-all ${isSearching ? 'ring-2 ring-blue-500/20 bg-white dark:bg-slate-900 border border-blue-400' : ''}`}>
                         <i className={`fa-solid fa-magnifying-glass [font-size:0.85rem] ${isSearching ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`} aria-hidden="true" />
                         <input
+                            ref={searchInputRef}
                             type="text"
                             value={searchQuery}
                             onFocus={() => setIsSearching(true)}
@@ -203,10 +241,7 @@ export default function ChatSidebar({
                     {isSearching ? (
                         <button
                             type="button"
-                            onClick={() => {
-                                setIsSearching(false)
-                                setSearchQuery('')
-                            }}
+                            onClick={closeSearch}
                             className="px-2.5 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition border-0 bg-transparent cursor-pointer"
                         >
                             Đóng
@@ -254,7 +289,7 @@ export default function ChatSidebar({
                 />
             ) : (
                 <>
-                    <div data-tour="chat-list" className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+                    <div ref={conversationListRef} data-tour="chat-list" className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                         {(status === 'loading' || status === 'idle') && conversations.length === 0 ? (
                             <div className="flex items-center justify-center p-8 text-sm text-slate-400 gap-2">
                                 <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
@@ -289,10 +324,8 @@ export default function ChatSidebar({
                                         key={`${item.type}-${item.name}`}
                                         type="button"
                                         data-tour={idx === 0 ? 'chat-item' : undefined}
-                                        onClick={() => {
-                                            dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
-                                            onSelectConversation?.(item)
-                                        }}
+                                        data-conversation-key={getConversationKey(item)}
+                                        onClick={() => selectConversation(item)}
                                         className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 dark:hover:bg-slate-950 [&.active]:[background-color:var(--palette-edf3fe)] dark:[&.active]:bg-blue-950/40 ${
                                             isActive ? 'active bg-[#edf3fe] dark:bg-blue-950/40' : ''
                                         }`}

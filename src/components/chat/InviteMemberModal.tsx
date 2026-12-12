@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { createRoom, sendChat } from '@/store/slices/chatSlice'
 import { normalizeBlockedName } from '@/store/slices/uiSlice'
 import { createGroupInvitePayload } from '@/utils/messageUtil'
+import useShortcuts from '@/hooks/useShortcuts'
 
 interface InviteMemberModalProps {
     isOpen: boolean
@@ -29,6 +30,7 @@ function InviteDialog({ groupName, memberNames = [], partner, onClose }: Omit<In
     const [keyword, setKeyword] = useState('')
     const [selected, setSelected] = useState<string[]>(partner ? [partner] : [])
     const [isSending, setIsSending] = useState(false)
+    useShortcuts({ onEscape: isSending ? undefined : onClose })
 
     const people = useMemo(() => {
         const skip = new Set([...memberNames, currentUser ?? ''].map((name) => name.trim().toLowerCase()))

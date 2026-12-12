@@ -3,13 +3,16 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { checkUserExist, checkMultipleUsersOnline } from '@/store/slices/userSlice'
 import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import type { ConversationItem } from '@/types/chat'
-import LabelFilter from './LabelFilter'
 import SecretPinModal from './SecretPinModal'
 
 interface SearchPanelProps {
     searchQuery: string
     onSelectConversation: (item: ConversationItem) => void
     conversations: ConversationItem[]
+    currentFilter: 'all' | 'group' | 'direct'
+    labelChecks: string[]
+    statusChecks: string[]
+    isSavedView: boolean
     getAvatarPalette: (name: string) => { bg: string; color: string }
     getInitial: (name: string) => string
     formatActionTime: (time?: string) => string
@@ -19,6 +22,10 @@ export default function SearchPanel({
     searchQuery,
     onSelectConversation,
     conversations,
+    currentFilter,
+    labelChecks,
+    statusChecks,
+    isSavedView,
     getAvatarPalette,
     getInitial,
     formatActionTime,
@@ -27,15 +34,14 @@ export default function SearchPanel({
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
-    const labels = useAppSelector((state) => state.ui.labels)
     const conversationLabels = useAppSelector((state) => state.ui.conversationLabels)
+    const savedKeys = useAppSelector((state) => state.ui.saved)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
     const secretChats = useAppSelector((state) => state.ui.secretChats)
     const [pendingSecretItem, setPendingSecretItem] = useState<ConversationItem | null>(null)
-    const [labelFilter, setLabelFilter] = useState('')
-    const activeLabelFilter = labelFilter && labels.some((l) => l.id === labelFilter) ? labelFilter : ''
     const [isCheckingUser, setIsCheckingUser] = useState(false)
     const [userCheckResult, setUserCheckResult] = useState<{ user: string; exists: boolean } | null>(null)
+    const hasFilter = labelChecks.length > 0 || statusChecks.length > 0 || currentFilter !== 'all' || isSavedView
 
     const trimmedQuery = searchQuery.trim().toLowerCase()
 
@@ -82,8 +88,10 @@ export default function SearchPanel({
         }
         onSelectConversation(item)
     }
-    const isCloudMatch = Boolean(!activeLabelFilter && currentUser && ('cloud của tôi'.includes(trimmedQuery) || 'cloud'.includes(trimmedQuery) || trimmedQuery.includes('cloud') || currentUser.toLowerCase().includes(trimmedQuery)))
+    const cloudKey = currentUser ? getConversationPinKey(currentUser, 0) : ''
+    const isCloudMatch = Boolean(currentFilter !== 'group' && currentUser && (!isSavedView || savedKeys.includes(cloudKey)) && statusChecks.length === 0 && (labelChecks.length === 0 || labelChecks.includes(conversationLabels[cloudKey])) && ('cloud của tôi'.includes(trimmedQuery) || 'cloud'.includes(trimmedQuery) || trimmedQuery.includes('cloud') || currentUser.toLowerCase().includes(trimmedQuery)),)
     const allDirect: ConversationItem[] = useMemo(() => {
+        if (currentFilter === 'group') return []
         const matchingDirect = conversations.filter((c) => {
             if (c.type !== 0) return false
             if (currentUser && c.name.toLowerCase() === currentUser.toLowerCase()) return false
@@ -94,14 +102,16 @@ export default function SearchPanel({
             } else if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery) && !nick.includes(trimmedQuery)) {
                 return false
             }
-            if (activeLabelFilter) {
-                if (conversationLabels[key] !== activeLabelFilter) return false
-            }
+            if (isSavedView && !savedKeys.includes(key)) return false
+            if (labelChecks.length > 0 && !labelChecks.includes(conversationLabels[key])) return false
+            if (statusChecks.length > 0 && !statusChecks.includes(userOnlineMap[c.name.trim()] ? 'online' : 'offline')) return false
             return true
         })
         const result = [...matchingDirect]
         if (
-            !activeLabelFilter &&
+            !isSavedView &&
+            labelChecks.length === 0 &&
+            statusChecks.length === 0 &&
             userCheckResult?.exists &&
             (!currentUser || userCheckResult.user.toLowerCase() !== currentUser.toLowerCase()) &&
             !result.some((c) => c.name.toLowerCase() === userCheckResult.user.toLowerCase())
@@ -122,7 +132,7 @@ export default function SearchPanel({
             })
         }
         return result
-    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, activeLabelFilter, conversationLabels, nicknames, secretChats])
+    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, currentFilter, isSavedView, savedKeys, labelChecks, statusChecks, userOnlineMap, conversationLabels, nicknames, secretChats])
 
     useEffect(() => {
         const directUsers = allDirect.map((c) => c.name.trim()).filter((name) => Boolean(name) && (!currentUser || name.toLowerCase() !== currentUser.toLowerCase()))
@@ -131,7 +141,7 @@ export default function SearchPanel({
         }
     }, [allDirect, dispatch, currentUser])
 
-    const matchingGroups = conversations.filter((c) => {
+    const matchingGroups = currentFilter === 'direct' || statusChecks.length > 0 ? [] : conversations.filter((c) => {
         if (c.type !== 1) return false
         const key = getConversationPinKey(c.name, 1)
         if (secretChats.includes(key)) {
@@ -139,9 +149,8 @@ export default function SearchPanel({
         } else if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery)) {
             return false
         }
-        if (activeLabelFilter) {
-            if (conversationLabels[key] !== activeLabelFilter) return false
-        }
+        if (isSavedView && !savedKeys.includes(key)) return false
+        if (labelChecks.length > 0 && !labelChecks.includes(conversationLabels[key])) return false
         return true
     })
 
@@ -149,8 +158,7 @@ export default function SearchPanel({
 
     return (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-slate-900">
-            <LabelFilter value={activeLabelFilter} onChange={setLabelFilter} className="shrink-0 px-3 py-2.5 border-b border-slate-100 dark:border-slate-800"/>
-            {!trimmedQuery && !activeLabelFilter ? (
+            {!trimmedQuery && !hasFilter ? (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none">
                     <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 mb-4 shadow-sm">
                         <i className="fa-solid fa-magnifying-glass text-3xl" />
@@ -169,7 +177,7 @@ export default function SearchPanel({
                     </p>
                 </div>
             ) : !hasAnyResults ? (
-                activeLabelFilter ? (<div className="text-center p-8 text-sm text-slate-400">Không có cuộc trò chuyện nào thuộc thẻ này</div>) : (
+                !trimmedQuery ? (<div className="text-center p-8 text-sm text-slate-400">Không có cuộc trò chuyện nào</div>) : (
                 <div className="flex-1 flex flex-col items-center justify-center p-6 text-center select-none">
                     <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 mb-4 shadow-sm">
                         <i className="fa-solid fa-user-xmark text-3xl text-slate-300 dark:text-slate-600" />

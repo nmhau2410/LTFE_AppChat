@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, refreshConversationList, getConversationKey } from '@/store/slices/chatSlice'
@@ -91,6 +91,30 @@ export default function ChatSidebar({
     const activeLabelChecks = useMemo(() => labelChecks.filter((id) => labels.some((l) => l.id === id)), [labelChecks, labels])
     const [searchParams] = useSearchParams()
     const isSavedView = searchParams.get('saved') === '1'
+    const hasActiveFilter = currentFilter !== 'all' || activeLabelChecks.length > 0 || statusChecks.length > 0
+    const resetFilters = () => {
+        setCurrentFilter('all')
+        setLabelChecks([])
+        setStatusChecks([])
+    }
+    const prevSavedViewRef = useRef(isSavedView)
+    useEffect(() => {
+        if (prevSavedViewRef.current !== isSavedView) {
+            prevSavedViewRef.current = isSavedView
+            resetFilters()
+            setIsSearching(false)
+            setSearchQuery('')
+        }
+    }, [isSavedView])
+    useEffect(() => {
+        const handleResetEvent = () => {
+            resetFilters()
+            setIsSearching(false)
+            setSearchQuery('')
+        }
+        window.addEventListener('yumechat:reset-sidebar-filters', handleResetEvent)
+        return () => window.removeEventListener('yumechat:reset-sidebar-filters', handleResetEvent)
+    }, [])
     const isConversationSaved = (item: ConversationItem) => savedKeys.includes(getConversationPinKey(item.name, item.type))
     const isConversationPinned = (item: ConversationItem) => pinnedKeys.includes(getConversationPinKey(item.name, item.type))
     const isConversationMuted = (item: ConversationItem) => mutedKeys.includes(getConversationPinKey(item.name, item.type))
@@ -203,10 +227,26 @@ export default function ChatSidebar({
                     )}
                 </div>
             </div>
+            <div className="shrink-0 flex items-center gap-1.5 [padding:0_1rem_0.75rem_1rem]">
+                <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
+                <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
+                <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
+                {hasActiveFilter && (
+                    <button type="button" onClick={resetFilters} title="Xóa bộ lọc" aria-label="Xóa bộ lọc" className="shrink-0 whitespace-nowrap flex items-center gap-1 [padding:0.35rem_0.5rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 [transition:all_0.15s]">
+                        <i className="fa-solid fa-xmark text-[11px]" aria-hidden="true" />
+                        <span>Xóa</span>
+                    </button>
+                )}
+                <LabelDropdown value={activeLabelChecks} onChange={setLabelChecks} status={statusChecks} onStatusChange={setStatusChecks}/>
+            </div>
             {isSearching ? (
                 <SearchPanel
                     searchQuery={searchQuery}
                     conversations={conversations}
+                    currentFilter={currentFilter}
+                    labelChecks={activeLabelChecks}
+                    statusChecks={statusChecks}
+                    isSavedView={isSavedView}
                     onSelectConversation={(item) => {
                         dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
                         onSelectConversation?.(item)
@@ -218,12 +258,6 @@ export default function ChatSidebar({
                 />
             ) : (
                 <>
-                    <div className="shrink-0 flex items-center gap-2 [padding:0_1rem_0.75rem_1rem]">
-                        <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
-                        <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
-                        <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.875rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
-                        <LabelDropdown value={activeLabelChecks} onChange={setLabelChecks} status={statusChecks} onStatusChange={setStatusChecks}/>
-                    </div>
                     <div className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                         {(status === 'loading' || status === 'idle') && conversations.length === 0 ? (
                             <div className="flex items-center justify-center p-8 text-sm text-slate-400 gap-2">

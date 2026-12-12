@@ -8,15 +8,17 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, isPinAction, type PinData } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
 import ForwardModal from './ForwardModal'
+import CreatePollModal, { type NewPoll } from './CreatePollModal'
+import PollCard, { type PollVoter } from './PollCard'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
-import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
+import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, MAX_PINNED_MESSAGES } from '@/constants/chatConstants'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
 import { getConversationPinKey, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, updateHiddenIds } from '@/store/slices/uiSlice'
@@ -178,7 +180,7 @@ export default function ChatArea({
                 if (shownEndIds.has(sys.raw.roomId)) return false
                 shownEndIds.add(sys.raw.roomId)
             }
-            return !(sys.isSystem && sys.action === 'reaction')
+            return !(sys.isSystem && (sys.action === 'reaction' || sys.action === 'poll_vote'))
         })
     }, [roomMessages, hiddenMessages, blockedUsers, currentUser, historyClearedAt])
     useEffect(() => {if (hiddenMessages.some((h) => !isRealId(h.id))) dispatch(updateHiddenIds(roomMessages))}, [roomMessages, hiddenMessages, dispatch])
@@ -516,6 +518,39 @@ export default function ChatArea({
         return pinIds
     }, [pinnedMessages])
     const latestPin = pinnedMessages[0]
+    const groupOwnerName = isGroupChat ? roomUsers[0]?.name.trim().toLowerCase() : undefined
+    const currentUserLower = currentUser?.trim().toLowerCase()
+    const isGroupOwner = Boolean(currentUserLower && currentUserLower === groupOwnerName)
+    const { pollVotesById, closedPollIds } = useMemo(() => {
+        const votesByPoll = new Map<string, Map<string, PollVoter>>()
+        const creatorByPoll = new Map<string, string>()
+        const closedPolls = new Set<string>()
+        for (const msg of roomMessages) {
+            if (msg.sendFailed) continue
+            const sys = parseSystemMessage(msg.mes)
+            const senderLower = msg.name.trim().toLowerCase()
+            if (sys.poll) {
+                creatorByPoll.set(sys.poll.pollId, senderLower)
+            } else if (sys.closedPollId && creatorByPoll.has(sys.closedPollId) && (creatorByPoll.get(sys.closedPollId) === senderLower || senderLower === groupOwnerName)) {
+                closedPolls.add(sys.closedPollId)
+            } else if (sys.vote && !closedPolls.has(sys.vote.pollId)) {
+                const voterName = msg.name.trim() || 'Người dùng'
+                const pollVotes = votesByPoll.get(sys.vote.pollId) ?? new Map<string, PollVoter>()
+                pollVotes.set(voterName.toLowerCase(), { displayName: voterName, choices: sys.vote.choices })
+                votesByPoll.set(sys.vote.pollId, pollVotes)
+            }
+        }
+        return { pollVotesById: votesByPoll, closedPollIds: closedPolls }
+    }, [roomMessages, groupOwnerName])
+    const getPollVoters = (poll: PollData): PollVoter[] => {
+        const pollVotes = pollVotesById.get(poll.pollId)
+        if (!pollVotes) return []
+        return Array.from(pollVotes.values()).map((voter) => {
+            const validChoices = voter.choices.filter((choice) => choice < poll.options.length)
+            return { ...voter, choices: poll.multi ? validChoices : validChoices.slice(0, 1) }
+        })
+    }
+    const [showCreatePoll, setShowCreatePoll] = useState(false)
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number; up?: boolean } | null>(null)
     const [showHideModal, setShowHideModal] = useState(false)
     const [hideTarget, setHideTarget] = useState<ChatMessageItem | null>(null)
@@ -575,6 +610,10 @@ export default function ChatArea({
     }
     const handlePinMessage = (targetMsg: ChatMessageItem) => {
         closeMessageMenu()
+        if (pinnedMessages.length >= MAX_PINNED_MESSAGES) {
+            toast.error(`Chỉ được ghim tối đa ${MAX_PINNED_MESSAGES} tin nhắn. Hãy bỏ ghim bớt để ghim tin mới.`)
+            return
+        }
         const payload = createPinPayload(currentUser || 'Người dùng', {
             pinId: crypto.randomUUID(),
             name: targetMsg.name,
@@ -587,6 +626,20 @@ export default function ChatArea({
         closeMessageMenu()
         const payload = createUnpinPayload(currentUser || 'Người dùng', pinId)
         dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Bỏ ghim tin nhắn thất bại'))
+    }
+    const handleCreatePoll = (newPoll: NewPoll) => {
+        setShowCreatePoll(false)
+        const creator = currentUser || 'Người dùng'
+        const payload = createPollPayload(creator, { pollId: `${Date.now()}-${creator}`, ...newPoll })
+        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Tạo bình chọn thất bại'))
+    }
+    const handleEndPoll = (poll: PollData) => {
+        const payload = createPollClosePayload(currentUser || 'Người dùng', poll)
+        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Kết thúc bình chọn thất bại'))
+    }
+    const handleVotePoll = (pollId: string, choices: number[]) => {
+        const payload = createPollVotePayload(currentUser || 'Người dùng', { pollId, choices })
+        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Bình chọn thất bại'))
     }
     const [pinListKey, setPinListKey] = useState<string | null>(null)
     const isPinListOpen = pinListKey === conversationKey && pinnedMessages.length > 0
@@ -1164,6 +1217,18 @@ export default function ChatArea({
                                     </div>
                                 </Fragment>)
                             }
+                            if (sysMsg.poll) {
+                                const poll = sysMsg.poll
+                                const voters = getPollVoters(poll)
+                                const myChoices = voters.find((voter) => voter.displayName.toLowerCase() === currentUser?.trim().toLowerCase())?.choices ?? []
+                                const isPollCreator = Boolean(currentUserLower && msg.name.trim().toLowerCase() === currentUserLower)
+                                return (
+                                    <Fragment key={msg.id}>
+                                        {dateSeparator}
+                                        <PollCard poll={poll} creator={msg.name} createdTime={formatMessageTime(msg.createAt)} voters={voters} myChoices={myChoices} isClosed={closedPollIds.has(poll.pollId)} canEnd={(isPollCreator || isGroupOwner) && !isPendingMessage(msg)} onVote={(choices) => handleVotePoll(poll.pollId, choices)} onEnd={() => handleEndPoll(poll)} />
+                                    </Fragment>
+                                )
+                            }
                             if (sysMsg.isSystem) {
                                 return (
                                     <Fragment key={msg.id}>
@@ -1638,6 +1703,11 @@ export default function ChatArea({
                             <button type="button" onClick={() => docFileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
                                 <i className="fa-solid fa-paperclip" aria-hidden="true" />
                             </button>
+                            {isGroupChat && (
+                            <button type="button" onClick={() => setShowCreatePoll(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Bình chọn" aria-label="Bình chọn">
+                                <i className="fa-solid fa-square-poll-vertical" aria-hidden="true" />
+                            </button>
+                            )}
                             <button
                                 ref={stickerButtonRef}
                                 type="button"
@@ -1693,6 +1763,7 @@ export default function ChatArea({
             </footer>
             <HideMessageModal isOpen={showHideModal} onClose={() => setShowHideModal(false)} onConfirm={handleHideMessage} />
             <ForwardModal message={forwardMessage} onClose={() => setForwardMessage(null)} />
+            <CreatePollModal isOpen={showCreatePoll} onClose={() => setShowCreatePoll(false)} onCreate={handleCreatePoll} />
             <ImageModal
                 isOpen={lightboxOpen}
                 images={lightboxImages}

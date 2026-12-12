@@ -1131,7 +1131,7 @@ export const chatSlice = createSlice({
             const isCloud = incoming.type === 0 && Boolean(currentLoggedInUser && targetConversationName.toLowerCase() === currentLoggedInUser.toLowerCase())
             const isBlockedSender = isUserBlockedForOwner(currentLoggedInUser, incoming.name)
             const incomingSystem = parseSystemMessage(incoming.mes)
-            const countsAsUnread = !incomingSystem.isSystem || isPinAction(incomingSystem.action)
+            const countsAsUnread = !incomingSystem.isSystem || isPinAction(incomingSystem.action) || incomingSystem.action === 'poll'
             if (!isSelf && !isCloud && !isBlockedSender && countsAsUnread && !(state.isChatOpen && isTargetConversation)) {
                 const unreadKey = getConversationKey({ name: targetConversationName, type: incoming.type })
                 state.unread[unreadKey] = (state.unread[unreadKey] ?? 0) + 1
@@ -1465,7 +1465,7 @@ export const getIncomingMessageNotice = (
         const sys = parseSystemMessage(message.mes)
         const isReactionNotice = sys.isSystem && sys.action === 'reaction'
         if (sys.isSystem) {
-            if (sys.action !== 'call' && !isPinAction(sys.action) && (!isReactionNotice || !sys.emoji)) return null
+            if (sys.action !== 'call' && sys.action !== 'poll' && !isPinAction(sys.action) && (!isReactionNotice || !sys.emoji)) return null
             if (isReactionNotice && (!sys.target?.name || sys.target.name.trim().toLowerCase() !== user.currentUser.trim().toLowerCase())) {
                 return null
             }

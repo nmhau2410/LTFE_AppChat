@@ -25,6 +25,17 @@ export interface PinData extends ReactionTarget {
     pinId: string
 }
 export const isPinAction = (action?: string) => action === 'pin_message' || action === 'unpin_message'
+export interface PollData {
+    pollId: string
+    question: string
+    options: string[]
+    multi: boolean
+    anonymous: boolean
+}
+export interface PollVoteData {
+    pollId: string
+    choices: number[]
+}
 export interface SystemMessageData {
     isSystem: boolean
     action?: SystemActionType
@@ -33,6 +44,9 @@ export interface SystemMessageData {
     emoji?: string
     target?: ReactionTarget
     pin?: PinData
+    poll?: PollData
+    vote?: PollVoteData
+    closedPollId?: string
     raw?: Record<string, unknown>
 }
 export function parseSystemMessage(mes?: string): SystemMessageData {
@@ -78,6 +92,35 @@ export function parseSystemMessage(mes?: string): SystemMessageData {
                         createAt: typeof parsed.createAt === 'string' ? parsed.createAt : '',
                         preview: typeof parsed.preview === 'string' ? parsed.preview : '',
                     },
+                    raw: parsed,
+                }
+            }
+            if (systemAction === 'poll' && typeof parsed.pollId === 'string' && typeof parsed.question === 'string' && Array.isArray(parsed.options)) {
+                const options = parsed.options.filter((option: unknown): option is string => typeof option === 'string')
+                return {
+                    isSystem: true,
+                    action: 'poll',
+                    text: text || 'Đã tạo bình chọn',
+                    poll: { pollId: parsed.pollId, question: parsed.question, options, multi: parsed.multi === true, anonymous: parsed.anonymous === true },
+                    raw: parsed,
+                }
+            }
+            if (systemAction === 'poll_vote' && typeof parsed.pollId === 'string' && Array.isArray(parsed.choices)) {
+                const choices = parsed.choices.filter((choice: unknown): choice is number => Number.isInteger(choice) && (choice as number) >= 0)
+                return {
+                    isSystem: true,
+                    action: 'poll_vote',
+                    text: text || 'Đã bình chọn',
+                    vote: { pollId: parsed.pollId, choices },
+                    raw: parsed,
+                }
+            }
+            if (systemAction === 'poll_close' && typeof parsed.pollId === 'string') {
+                return {
+                    isSystem: true,
+                    action: 'poll_close',
+                    text: text || 'Đã kết thúc bình chọn',
+                    closedPollId: parsed.pollId,
                     raw: parsed,
                 }
             }
@@ -160,6 +203,20 @@ export function createPinPayload(senderName: string, pin: PinData): string {
 export function createUnpinPayload(senderName: string, pinId: string): string {
     const actor = senderName.trim() || 'Người dùng'
     return JSON.stringify({ systemAction: 'unpin_message', pinId, text: `${actor} đã bỏ ghim một tin nhắn` })
+}
+
+export function createPollPayload(senderName: string, poll: PollData): string {
+    const actor = senderName.trim() || 'Người dùng'
+    return JSON.stringify({ systemAction: 'poll', ...poll, text: `${actor} đã tạo bình chọn` })
+}
+export function createPollVotePayload(senderName: string, vote: PollVoteData): string {
+    const actor = senderName.trim() || 'Người dùng'
+    const text = vote.choices.length > 0 ? `${actor} đã bình chọn` : `${actor} đã rút lại phiếu bình chọn`
+    return JSON.stringify({ systemAction: 'poll_vote', ...vote, text })
+}
+export function createPollClosePayload(senderName: string, poll: Pick<PollData, 'pollId' | 'question'>): string {
+    const actor = senderName.trim() || 'Người dùng'
+    return JSON.stringify({ systemAction: 'poll_close', pollId: poll.pollId, text: `${actor} đã kết thúc bình chọn: ${poll.question}` })
 }
 
 export function createStickerPayload(stickerUrl: string, stickerName?: string, replyTo?: ReplyToData): string {
@@ -503,6 +560,9 @@ export function getMessageSearchText(mes?: string): string {
 export function formatPreviewMessage(mes?: string): string {
     if (!mes) return ''
     const sys = parseSystemMessage(mes)
+    if (sys.poll) {
+        return `[Bình chọn] ${sys.poll.question}`
+    }
     if (sys.isSystem) {
         return sys.text || 'Thông báo'
     }

@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAppDispatch } from '@/store/hooks'
+import QrScanner from './QrScanner'
 import { joinRoom, getRoomChatMes } from '@/store/slices/chatSlice'
 
 interface JoinRoomModalProps {
@@ -27,12 +29,25 @@ export default function JoinRoomModal({
     const [roomName, setRoomName] = useState('')
     const [error, setError] = useState('')
     const [isLoading, setIsLoading] = useState(false)
+    const [isScanning, setIsScanning] = useState(false)
+    const navigate = useNavigate()
 
     if (!isOpen) return null
     const handleClose = () => {
         setRoomName('')
         setError('')
+        setIsScanning(false)
         onClose()
+    }
+    const handleScan = (text: string) => {
+        const name = text.includes('/join/') ? getRoomNameFromInput(text) : ''
+        if (!name) {
+            setIsScanning(false)
+            setError('Mã QR này không phải link mời vào nhóm')
+            return
+        }
+        handleClose()
+        navigate(`/join/${encodeURIComponent(name)}`)
     }
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -59,7 +74,7 @@ export default function JoinRoomModal({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={handleClose}>
             <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl p-6 border border-slate-200 dark:border-slate-800" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 mb-4">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">Tham gia phòng chat</h3>
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{isScanning ? 'Quét mã QR' : 'Tham gia phòng chat'}</h3>
                     <button
                         type="button"
                         onClick={handleClose}
@@ -70,6 +85,7 @@ export default function JoinRoomModal({
                         <i className="fa-solid fa-xmark text-base" aria-hidden="true" />
                     </button>
                 </div>
+                {isScanning ? <QrScanner onResult={handleScan} onCancel={() => setIsScanning(false)} /> : (
                 <form onSubmit={handleSubmit}>
                     <div className="mb-4">
                         <label className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
@@ -90,6 +106,10 @@ export default function JoinRoomModal({
                             </p>
                         )}
                     </div>
+                    <button type="button" onClick={() => { setError(''); setIsScanning(true) }} disabled={isLoading} className="w-full mb-4 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-900/40 rounded-xl border-0 cursor-pointer disabled:opacity-50">
+                        <i className="fa-solid fa-qrcode" aria-hidden="true" />
+                        Quét mã QR
+                    </button>
                     <div className="flex items-center justify-end gap-2.5 pt-2">
                         <button
                             type="button"
@@ -105,7 +125,7 @@ export default function JoinRoomModal({
                             {isLoading ? 'Đang tham gia...' : 'Tham gia'}
                         </button>
                     </div>
-                </form>
+                </form>)}
             </div>
         </div>
     )

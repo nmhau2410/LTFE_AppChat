@@ -32,6 +32,7 @@ import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { EMOJI_SHORTCUTS, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, MAX_PINNED_MESSAGES } from '@/constants/chatConstants'
 import { findEffect, playEffect } from '@/utils/chatEffect'
+import { computeChatStats, saveConversationStats } from '@/utils/chatStats'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
 import { addCustomSticker, getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, toStickerUrl, updateHiddenIds } from '@/store/slices/uiSlice'
@@ -548,6 +549,15 @@ export default function ChatArea({
             dispatch(setChatOpen(false))
         }
     }, [dispatch])
+    useEffect(() => {
+        if (!currentUser || !currentChatTarget || roomMessages.length === 0) return
+        const convKey = getConversationPinKey(currentChatTarget.name, currentChatTarget.type)
+        saveConversationStats(currentUser, convKey, {
+            name: currentChatTarget.name,
+            type: currentChatTarget.type,
+            stats: computeChatStats(roomMessages, { currentUser }),
+        })
+    }, [currentUser, currentChatTarget, roomMessages])
     useEffect(() => {
         const trimmed = activeName?.trim()
         if (trimmed) {

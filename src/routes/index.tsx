@@ -4,6 +4,7 @@ import Login from '@/pages/Login'
 import Register from '@/pages/Register'
 import Chat from '@/pages/Chat'
 import Contacts from '@/pages/Contacts'
+import Calls from '@/pages/Calls'
 import Settings from '@/pages/Settings/settings.tsx'
 import NotFound from '@/pages/NotFound'
 import ComingSoon from '@/pages/ComingSoon'
@@ -27,6 +28,7 @@ export const router = createBrowserRouter(
         children: [
         { path: '/chat', element: <Chat /> },
         { path: '/contacts', element: <Contacts /> },
+        { path: '/calls', element: <Calls /> },
         { path: '/settings', element: <Settings /> },
         { path: '/join/:roomName', element: <JoinRoomByLink /> },
         ],

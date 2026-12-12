@@ -9,7 +9,7 @@ import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
 import LabelDropdown from './LabelDropdown'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
-import { formatPreviewMessage, formatUnreadCount, parseSystemMessage } from '@/utils/messageUtil'
+import { formatPreviewMessage, formatUnreadCount, parseSystemMessage, toMineText } from '@/utils/messageUtil'
 export type { ConversationItem, ChatTarget }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -245,14 +245,14 @@ export default function ChatSidebar({
                                 const isActive = Boolean(selectedTarget && selectedTarget === item.name)
                                 const displayName = isCloudItem ? 'Cloud của tôi' : item.type === 1 ? (item.name?.trim() || '(Phòng chưa đặt tên)') : (getDisplayName(nicknames, item.name) || '(Phòng chưa đặt tên)')
                                 const unreadCount = isCloudItem ? 0 : unreadCounts[getConversationKey(item)] ?? 0
-                                const palette = getAvatarPalette(displayName)
+                                const palette = getAvatarPalette(item.name)
                                 const initial = getInitial(displayName)
                                 const isOnline = item.type === 0 && !isCloudItem ? Boolean(userOnlineMap[item.name.trim()]) : false
                                 const isGroup = item.type === 1
                                 const groupAvatar = isGroup ? groupAvatars[item.name] : undefined
                                 const convLabelId = conversationLabels[getConversationPinKey(item.name, item.type)]
                                 const convLabel = convLabelId ? labels.find((l) => l.id === convLabelId) : undefined
-                                const preview = formatPreviewMessage(item.lastMessage)
+                                const preview = parseSystemMessage(item.lastMessage).isSystem ? toMineText(formatPreviewMessage(item.lastMessage), item.lastSender, currentUser) : formatPreviewMessage(item.lastMessage)
                                 const sender = preview && item.lastSender && !isCloudItem && !parseSystemMessage(item.lastMessage).isSystem ? (item.lastSender.toLowerCase() === currentUser?.toLowerCase() ? 'Bạn' : item.type === 1 ? getDisplayName(nicknames, item.lastSender) : '') : ''
                                 return (
                                     <button

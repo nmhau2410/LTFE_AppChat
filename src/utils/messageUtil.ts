@@ -1,16 +1,18 @@
 import { LIKE_EMOJI_CHAR, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL } from '@/constants/chatConstants'
 
 export interface MessageAttachment {
-    type: 'image' | 'video' | 'file' | 'sticker'
+    type: 'image' | 'video' | 'file' | 'sticker' | 'audio'
     url: string
     name?: string
     size?: number
+    duration?: number
 }
 export interface MediaItem {
     type: 'image' | 'video'
     url: string
     name?: string
 }
+export const formatVoiceTime = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
 export function isVideoUrl(url?: string): boolean {
     if (!url || typeof url !== 'string') return false
     return /\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/i.test(url) || url.includes('/video/upload/')
@@ -332,14 +334,15 @@ export function extractMessageContent(rawMessage?: string): ExtractedMessage {
                             return { type: isVideoUrl(url) ? 'video' : 'image', url }
                         }
                         if (item && typeof item === 'object' && 'url' in item) {
-                            const obj = item as { type?: string; url: string; name?: string; size?: number }
+                            const obj = item as { type?: string; url: string; name?: string; size?: number; duration?: number }
                             const url = String(obj.url)
-                            const type: 'image' | 'video' | 'file' | 'sticker' = obj.type === 'sticker' ? 'sticker' : obj.type === 'video' ? 'video' : obj.type === 'file' ? 'file' : isVideoUrl(url) ? 'video' : 'image'
+                            const type: MessageAttachment['type'] = obj.type === 'audio' ? 'audio' : obj.type === 'sticker' ? 'sticker' : obj.type === 'video' ? 'video' : obj.type === 'file' ? 'file' : isVideoUrl(url) ? 'video' : 'image'
                             return {
                                 type,
                                 url,
                                 name: obj.name ? String(obj.name) : undefined,
                                 size: typeof obj.size === 'number' ? obj.size : undefined,
+                                duration: typeof obj.duration === 'number' ? obj.duration : undefined,
                             }
                         }
                         return null
@@ -631,6 +634,7 @@ export function formatPreviewMessage(mes?: string): string {
         .replace(/\s+/g, ' ')
         .trim()
     if (extracted.isStickerMessage) return '[Nhãn dán]'
+    if (extracted.attachments.some((a) => a.type === 'audio')) return '[Tin nhắn thoại]'
     if (extracted.isVideoMessage) {
         return cleanText ? `[Video] ${cleanText}` : '[Video]'
     }

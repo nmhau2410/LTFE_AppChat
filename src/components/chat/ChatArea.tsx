@@ -8,7 +8,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, createCallPayload, formatCallDuration, toMineText, isValidLink, normalizeLink, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, createCallPayload, createMessagePayload, formatCallDuration, toMineText, isValidLink, normalizeLink, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
@@ -17,6 +17,9 @@ import CreatePollModal, { type NewPoll } from './CreatePollModal'
 import CameraModal from './CameraModal'
 import ImageEditorModal from './ImageEditorModal'
 import ContactCard from './ContactCard'
+import VoiceRecorder from './VoiceRecorder'
+import VoicePlayer from './VoicePlayer'
+import { uploadVideoToCloudinary } from '@/services/upload/uploadService'
 import SendContactCardModal from './SendContactCardModal'
 import ReactionListModal from './ReactionListModal'
 import { getChatBackgroundStyle } from './BackgroundPickerModal'
@@ -406,6 +409,15 @@ export default function ChatArea({
         setReplyTarget(null)
         const payload = createStickerPayload(sticker.url, sticker.name, replyTo)
         dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Gửi nhãn dán thất bại'))
+    }
+    const [recordKey, setRecordKey] = useState('')
+    const handleSendVoice = (file: File, duration: number) => {
+        setRecordKey('')
+        const target = currentChatTarget ?? undefined
+        const replyTo = activeReply ? { name: activeReply.name, preview: activeReply.preview } : undefined
+        setReplyTarget(null)
+        const id = toast.loading('Đang gửi tin nhắn thoại…')
+        uploadVideoToCloudinary(file).then((url) => dispatch(sendChat({ text: createMessagePayload('', [{ type: 'audio', url, duration }], replyTo), target })).unwrap()).then(() => toast.dismiss(id)).catch((err) => { toast.dismiss(id); notifySendFailed(err, 'Gửi tin nhắn thoại thất bại') })
     }
 
     const previewUrlsRef = useRef<string[]>([])
@@ -1600,9 +1612,10 @@ export default function ChatArea({
                             const videoAttachments = extracted.attachments.filter((a) => a.type === 'video')
                             const fileAttachments = extracted.attachments.filter((a) => a.type === 'file')
                             const stickerAttachments = extracted.attachments.filter((a) => a.type === 'sticker')
+                            const audioAttachments = extracted.attachments.filter((a) => a.type === 'audio')
                             const hasImages = imageAttachments.length > 0
                             const hasVideos = videoAttachments.length > 0
-                            const hasFiles = fileAttachments.length > 0
+                            const hasFiles = fileAttachments.length > 0 || audioAttachments.length > 0
                             const hasStickers = stickerAttachments.length > 0
                             const isStickerOnly = hasStickers && !extracted.text && !hasImages && !hasVideos && !hasFiles
                             const emojiInfo = !hasImages && !hasVideos && !hasStickers && !hasFiles ? isOnlyEmojiMessage(extracted.text) : { isOnlyEmoji: false, count: 0 }
@@ -1718,6 +1731,7 @@ export default function ChatArea({
                                                         ))}
                                                     </div>
                                                 )}
+                                                {audioAttachments.map((au, auIdx) => <div key={auIdx} className={extracted.text || hasImages || hasVideos || fileAttachments.length > 0 ? 'mb-2' : ''}><VoicePlayer url={au.url} duration={au.duration} mine={isSelf} /></div>)}
                                                 {hasVideos && (
                                                     <div className={`flex flex-col gap-2 ${extracted.text || hasImages || hasFiles ? 'mb-2' : ''}`}>
                                                         {videoAttachments.map((vid, vidIdx) => (
@@ -1735,7 +1749,7 @@ export default function ChatArea({
                                                     ))}
                                                 </div>
                                                 )}
-                                                {hasFiles && (
+                                                {fileAttachments.length > 0 && (
                                                     <div className={`flex flex-col gap-2 ${extracted.text ? 'mb-2' : ''}`}>
                                                         {fileAttachments.map((file, fileIdx) => {
                                                             const iconInfo = getFileIconInfo(file.name)
@@ -2064,6 +2078,7 @@ export default function ChatArea({
                             {isSuggestionOpen && (
                                 <SuggestionPopup title={suggestionTrigger?.kind === 'mention' ? 'Nhắc đến thành viên' : 'Câu trả lời nhanh'} items={suggestionItems} activeIndex={Math.min(activeSuggestionIndex, suggestionItems.length - 1)} onActiveIndexChange={setActiveSuggestionIndex} onSelect={handleSelectSuggestion} />
                             )}
+                            {recordKey === conversationKey && <VoiceRecorder onClose={() => setRecordKey('')} onSend={handleSendVoice} />}
                             <div className="flex-1 relative flex items-center min-w-0">
                                 <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Nội dung tin nhắn" spellCheck={false}
                                     onInput={handleEditorInput} onClick={detectSuggestionTrigger} onBlur={closeSuggestions} onFocus={closeSearch} onKeyDown={handleKeyDown} onKeyUp={refreshToolbar} onPaste={handlePaste} onDrop={(e) => e.preventDefault()}
@@ -2081,6 +2096,9 @@ export default function ChatArea({
                             <input type="file" ref={docFileInputRef} onChange={handleDocFileSelect} multiple className="hidden"/>
                             <button type="button" onClick={() => docFileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
                                 <i className="fa-solid fa-paperclip" aria-hidden="true" />
+                            </button>
+                            <button type="button" onClick={() => setRecordKey(conversationKey)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Ghi âm tin nhắn thoại" aria-label="Ghi âm tin nhắn thoại">
+                                <i className="fa-solid fa-microphone" aria-hidden="true" />
                             </button>
                             <button type="button" onClick={() => setShowContactCard(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gửi danh thiếp" aria-label="Gửi danh thiếp">
                                 <i className="fa-regular fa-address-card" aria-hidden="true" />

@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { DEFAULT_LABELS, type ChatLabel } from '@/constants/labelConstants'
+import { DEFAULT_QUICK_REPLIES, type QuickReply } from '@/constants/chatConstants'
 
 export interface HiddenMessage {
     id: number
@@ -19,6 +20,7 @@ export interface UiState {
     historyClearedAt: Record<string, number>
     labels: ChatLabel[]
     conversationLabels: Record<string, string>
+    quickReplies: QuickReply[]
 }
 
 interface StoredUiPreferences {
@@ -43,6 +45,26 @@ const loadLabels = (owner: string): { labels: ChatLabel[]; conversationLabels: R
     } catch {return { labels: DEFAULT_LABELS, conversationLabels: {} }}
 }
 const saveLabels = (state: UiState) => {try {if (state.owner) localStorage.setItem(getLabelKey(state.owner), JSON.stringify({ labels: state.labels, conversationLabels: state.conversationLabels }))} catch {}}
+const getQuickRepliesKey = (owner: string) => `yumechat_quick_${owner}`
+const isQuickReply = (item: unknown): item is QuickReply =>
+    Boolean(item) && typeof (item as QuickReply).id === 'string' && typeof (item as QuickReply).text === 'string'
+const loadQuickReplies = (owner: string): QuickReply[] => {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(getQuickRepliesKey(owner)) ?? 'null')
+        return Array.isArray(parsed) ? parsed.filter(isQuickReply) : DEFAULT_QUICK_REPLIES
+    } catch (error) {
+        console.error('Không thể đọc câu trả lời nhanh:', error)
+        return DEFAULT_QUICK_REPLIES
+    }
+}
+const saveQuickReplies = (state: UiState) => {
+    if (!state.owner) return
+    try {
+        localStorage.setItem(getQuickRepliesKey(state.owner), JSON.stringify(state.quickReplies))
+    } catch (error) {
+        console.error('Không thể lưu câu trả lời nhanh:', error)
+    }
+}
 const getHistoryClearedKey = (owner: string) => `yumechat_history_cleared_${owner}`
 const loadHistoryClearedAt = (owner: string): Record<string, number> => {
     try {
@@ -114,6 +136,7 @@ const initialState: UiState = {
     historyClearedAt: {},
     labels: [],
     conversationLabels: {},
+    quickReplies: [],
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -128,6 +151,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     const labelData = loadLabels(owner)
     state.labels = labelData.labels
     state.conversationLabels = labelData.conversationLabels
+    state.quickReplies = loadQuickReplies(owner)
 }
 
 const resetPreferences = (state: UiState) => {
@@ -140,6 +164,7 @@ const resetPreferences = (state: UiState) => {
     state.historyClearedAt = {}
     state.labels = []
     state.conversationLabels = {}
+    state.quickReplies = []
 }
 
 const uiSlice = createSlice({
@@ -212,6 +237,24 @@ const uiSlice = createSlice({
             state.labels.splice(to, 0, label)
             saveLabels(state)
         },
+        addQuickReply: (state, action: PayloadAction<string>) => {
+            const text = action.payload.trim()
+            if (!state.owner || !text) return
+            state.quickReplies.push({ id: `quick_${Date.now()}`, text })
+            saveQuickReplies(state)
+        },
+        updateQuickReply: (state, action: PayloadAction<QuickReply>) => {
+            const quickReply = state.quickReplies.find((item) => item.id === action.payload.id)
+            const text = action.payload.text.trim()
+            if (!state.owner || !quickReply || !text) return
+            quickReply.text = text
+            saveQuickReplies(state)
+        },
+        removeQuickReply: (state, action: PayloadAction<string>) => {
+            if (!state.owner) return
+            state.quickReplies = state.quickReplies.filter((item) => item.id !== action.payload)
+            saveQuickReplies(state)
+        },
         toggleBlock: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
             const target = normalizeBlockedName(action.payload)
@@ -249,5 +292,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply } = uiSlice.actions
 export default uiSlice.reducer

@@ -13,6 +13,7 @@ export default function SettingsSidebar({ activeTab, setActiveTab }: SettingsSid
         { id: 'profile', label: 'Hồ sơ cá nhân', icon: 'fa-regular fa-user' },
         { id: 'appearance', label: 'Giao diện', icon: 'fa-solid fa-palette' },
         { id: 'privacy', label: 'Quyền riêng tư', icon: 'fa-solid fa-lock' },
+        { id: 'quickReplies', label: 'Câu trả lời nhanh', icon: 'fa-solid fa-bolt' },
         { id: 'contact', label: 'Liên hệ & Trợ giúp', icon: 'fa-regular fa-circle-question' },
     ]
 

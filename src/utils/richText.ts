@@ -232,3 +232,27 @@ export const applyFormat = (editor: HTMLElement, key: string) => {
         toggleLink(editor)
     }
 }
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const buildMentionPattern = (names: string[]) => {
+    const alternatives = [...names].sort((a, b) => b.length - a.length).map(escapeRegExp).join('|')
+    return new RegExp(`(^|[\\s(>])@(${alternatives})(?=$|[\\s.,!?;:)<*_~])`, 'giu')
+}
+
+const CODE_SEGMENT_PATTERN = /(```[\s\S]*?```|`[^`\n]*`)/
+
+export const isUserMentioned = (text: string, userName: string) => {
+    const name = userName.trim()
+    return Boolean(name) && text.includes('@') && buildMentionPattern([name]).test(text)
+}
+
+export const highlightMentions = (markdown: string, memberNames: string[]) => {
+    const names = memberNames.map((name) => name.trim()).filter(Boolean)
+    if (names.length === 0 || !markdown.includes('@')) return markdown
+    const pattern = buildMentionPattern(names)
+    return markdown
+        .split(CODE_SEGMENT_PATTERN)
+        .map((segment, index) => (index % 2 === 1 ? segment : segment.replace(pattern, (_, before: string, name: string) => `${before}<span data-mention="true">@${name}</span>`)))
+        .join('')
+}

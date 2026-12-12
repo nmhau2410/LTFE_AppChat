@@ -6,6 +6,7 @@ import ws from '@/services/websocket/WebSocketInstance'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { connectionLost, reconnectSocket, retryReconnectNow, startConnectionWatchdog } from '@/store/slices/socketSlice'
 import { normalizeBlockedName } from '@/store/slices/uiSlice'
+import { playNotificationSound } from '@/utils/notificationSound'
 import {
     getIncomingMessageNotice,
     initChatWebSocketListener,
@@ -74,6 +75,12 @@ export default function App() {
     useEffect(() => {
         blockedUsersRef.current = blockedUsers
     }, [blockedUsers])
+    const soundOn = useAppSelector((s) => s.ui.soundOn)
+    const notificationSound = useAppSelector((s) => s.ui.sound)
+    const soundSettingsRef = useRef({ soundOn, notificationSound })
+    useEffect(() => {
+        soundSettingsRef.current = { soundOn, notificationSound }
+    }, [soundOn, notificationSound])
 
     useEffect(() => {
         document.title = totalUnread > 0 ? `(${totalUnread}) ${APP_TITLE}` : APP_TITLE
@@ -112,6 +119,9 @@ export default function App() {
             }
             const notice = dispatch(getIncomingMessageNotice(message))
             if (notice) {
+                if (soundSettingsRef.current.soundOn) {
+                    playNotificationSound(soundSettingsRef.current.notificationSound).catch(() => {})
+                }
                 showIncomingMessageToast(notice, () => {
                     dispatch(setCurrentChatTarget(notice.target))
                     void router.navigate('/chat')

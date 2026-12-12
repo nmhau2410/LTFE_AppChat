@@ -14,6 +14,7 @@ export default function SettingsSidebar({ activeTab, setActiveTab }: SettingsSid
         { id: 'appearance', label: 'Giao diện', icon: 'fa-solid fa-palette' },
         { id: 'privacy', label: 'Quyền riêng tư', icon: 'fa-solid fa-lock' },
         { id: 'quickReplies', label: 'Câu trả lời nhanh', icon: 'fa-solid fa-bolt' },
+        { id: 'notifications', label: 'Thông báo', icon: 'fa-regular fa-bell' },
         { id: 'contact', label: 'Liên hệ & Trợ giúp', icon: 'fa-regular fa-circle-question' },
     ]
 

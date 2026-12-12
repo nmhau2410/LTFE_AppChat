@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAppDispatch } from '@/store/hooks'
 import QrScanner from './QrScanner'
+import { isQrExpired } from '@/utils/messageUtil'
 import { joinRoom, getRoomChatMes } from '@/store/slices/chatSlice'
 
 interface JoinRoomModalProps {
@@ -44,6 +45,11 @@ export default function JoinRoomModal({
         if (!name) {
             setIsScanning(false)
             setError('Mã QR này không phải link mời vào nhóm')
+            return
+        }
+        if (isQrExpired(text)) {
+            setIsScanning(false)
+            setError('Mã QR đã hết hạn')
             return
         }
         handleClose()

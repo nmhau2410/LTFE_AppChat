@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { isQrExpired } from '@/utils/messageUtil'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes, joinRoom, setCurrentChatTarget } from '@/store/slices/chatSlice'
 
 export default function JoinRoomByLink() {
     const { roomName = '' } = useParams()
     const navigate = useNavigate()
+    const { search } = useLocation()
     const dispatch = useAppDispatch()
     const conversations = useAppSelector((state) => state.chat.conversations)
     const [error, setError] = useState('')
     const startedRef = useRef(false)
     const name = roomName.trim()
 
-    const shownError = name ? error : 'Link tham gia nhóm không hợp lệ'
+    const isMember = conversations.some((c) => c.type === 1 && c.name.toLowerCase() === name.toLowerCase())
+    const isExpired = !isMember && isQrExpired(search)
+    const shownError = !name ? 'Link tham gia nhóm không hợp lệ' : isExpired ? 'Mã QR đã hết hạn' : error
 
     useEffect(() => {
-        if (startedRef.current || !name) return
+        if (startedRef.current || !name || isExpired) return
         startedRef.current = true
 
         const openRoom = (room: string) => {
@@ -44,7 +48,7 @@ export default function JoinRoomByLink() {
             }
         }
         void join()
-    }, [conversations, dispatch, name, navigate])
+    }, [conversations, dispatch, name, navigate, isExpired])
 
     return (
         <main className="flex min-h-screen w-full items-center justify-center bg-slate-100 p-4 dark:bg-slate-950">

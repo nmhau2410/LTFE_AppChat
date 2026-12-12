@@ -14,6 +14,7 @@ import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
 import ForwardModal from './ForwardModal'
 import CreatePollModal, { type NewPoll } from './CreatePollModal'
+import CameraModal from './CameraModal'
 import PollCard, { type PollVoter } from './PollCard'
 import SuggestionPopup, { type SuggestionItem } from './SuggestionPopup'
 import EmojiPickerPopover from './EmojiPickerPopover'
@@ -229,6 +230,7 @@ export default function ChatArea({
     const [alignMode, setAlignMode] = useState<'left' | 'center' | 'right'>('left')
     const [activeFormats, setActiveFormats] = useState<{ [key: string]: boolean }>({})
     const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+    const [showCamera, setShowCamera] = useState(false)
     const [previewUrls, setPreviewUrls] = useState<string[]>([])
     const [selectedDocFiles, setSelectedDocFiles] = useState<File[]>([])
     const [lightboxOpen, setLightboxOpen] = useState(false)
@@ -1847,6 +1849,9 @@ export default function ChatArea({
                             <button type="button" onClick={() => fileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Gửi hình ảnh, video" aria-label="Gửi hình ảnh, video">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
                             </button>
+                            <button type="button" onClick={() => setShowCamera(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Chụp ảnh" aria-label="Chụp ảnh">
+                                <i className="fa-solid fa-camera" aria-hidden="true" />
+                            </button>
                             <input type="file" ref={docFileInputRef} onChange={handleDocFileSelect} multiple className="hidden"/>
                             <button type="button" onClick={() => docFileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
                                 <i className="fa-solid fa-paperclip" aria-hidden="true" />
@@ -1867,7 +1872,13 @@ export default function ChatArea({
                                 title="Nhãn dán"
                                 aria-label="Nhãn dán"
                             >
-                                <i className="fa-regular fa-note-sticky" aria-hidden="true" />
+                                <svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M21 13V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h7l8-8z" />
+                                    <path d="M13 21v-5a3 3 0 0 1 3-3h5" />
+                                    <circle cx="9" cy="9.5" r="0.6" fill="currentColor" />
+                                    <circle cx="15" cy="9.5" r="0.6" fill="currentColor" />
+                                    <path d="M8.5 13.5c1 1.2 2.5 1.6 3.5 1.3" />
+                                </svg>
                             </button>
                             <button
                                 ref={emojiButtonRef}
@@ -1911,6 +1922,7 @@ export default function ChatArea({
             </footer>
             <HideMessageModal isOpen={showHideModal} onClose={() => setShowHideModal(false)} onConfirm={handleHideMessage} />
             <ForwardModal message={forwardMessage} onClose={() => setForwardMessage(null)} />
+            <CameraModal isOpen={showCamera} onClose={() => setShowCamera(false)} onSend={(file) => { dispatch(sendChat({ text: '', images: [file] })).unwrap().catch((err) => notifySendFailed(err, 'Gửi ảnh thất bại')) }} />
             <CreatePollModal isOpen={showCreatePoll} onClose={() => setShowCreatePoll(false)} onCreate={handleCreatePoll} />
             <ImageModal
                 isOpen={lightboxOpen}

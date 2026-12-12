@@ -791,15 +791,16 @@ export default function ChatArea({
     const isPinListOpen = pinListKey === conversationKey && pinnedMessages.length > 0
     const togglePinList = () => setPinListKey(isPinListOpen ? null : conversationKey)
     const [highlightedMessageId, setHighlightedMessageId] = useState<number | null>(null)
-    const jumpToPinnedMessage = (messageId?: number) => {
-        setPinListKey(null)
-        const element = messageId === undefined ? null : messagesContainerRef.current?.querySelector(`[data-message-id="${messageId}"]`)
-        if (!element || messageId === undefined) {
-            toast('Tin nhắn này nằm trong phần tin cũ chưa tải. Hãy tải thêm tin nhắn cũ để xem.')
-            return
-        }
+    const scrollToMessage = (messageId: number) => {
+        const element = messagesContainerRef.current?.querySelector(`[data-message-id="${messageId}"]`)
+        if (!element) return false
         element.scrollIntoView({ block: 'center', behavior: 'smooth' })
         setHighlightedMessageId(messageId)
+        return true
+    }
+    const jumpToPinnedMessage = (messageId?: number) => {
+        setPinListKey(null)
+        if (messageId === undefined || !scrollToMessage(messageId)) toast('Tin nhắn này nằm trong phần tin cũ chưa tải. Hãy tải thêm tin nhắn cũ để xem.')
     }
     useEffect(() => {
         if (highlightedMessageId === null) return
@@ -842,6 +843,10 @@ export default function ChatArea({
     const [searchKey, setSearchKey] = useState<string | null>(null)
     const [searchQuery, setSearchQuery] = useState('')
     const [selectedSearchId, setSelectedSearchId] = useState<number | null>(null)
+    const [searchSender, setSearchSender] = useState('')
+    const [searchRange, setSearchRange] = useState<'all' | 'today' | '7' | '30' | 'custom'>('all')
+    const [searchFrom, setSearchFrom] = useState('')
+    const [searchTo, setSearchTo] = useState('')
     const [searchLoadedCount, setSearchLoadedCount] = useState<number | null>(null)
     const [autoSearchKey, setAutoSearchKey] = useState<string | null>(null)
     const stopSearchLoadRef = useRef(false)
@@ -850,22 +855,39 @@ export default function ChatArea({
     const isSearchOpen = searchKey === conversationKey
     const normalizeSearch = (text: string) => text.normalize('NFC').toLowerCase()
     const searchKeyword = normalizeSearch(searchQuery.trim())
-    const searchResults = isSearchOpen && searchKeyword
-        ? visibleMessages.filter((m) => normalizeSearch(getMessageSearchText(m.mes)).includes(searchKeyword)).map((m) => m.id)
+    const hasSearchFilter = searchSender !== '' || searchRange !== 'all'
+    const todayStart = new Date(now).setHours(0, 0, 0, 0)
+    const rangeStart = searchRange === 'today' ? todayStart : searchRange === '7' ? todayStart - 6 * 86400000 : searchRange === '30' ? todayStart - 29 * 86400000 : searchRange === 'custom' && searchFrom ? new Date(`${searchFrom}T00:00`).getTime() : 0
+    const rangeEnd = searchRange === 'custom' && searchTo ? new Date(`${searchTo}T23:59:59.999`).getTime() : Infinity
+    const timeMatches = isSearchOpen
+        ? visibleMessages.filter((m) => {
+            const time = parseDateSafe(m.createAt)
+            if (time < rangeStart || time > rangeEnd) return false
+            return searchKeyword ? normalizeSearch(getMessageSearchText(m.mes)).includes(searchKeyword) : !parseSystemMessage(m.mes).isSystem
+        })
         : []
+    const searchSenders = [...new Set(timeMatches.map((m) => m.name))]
+    const searchResults = searchKeyword || hasSearchFilter ? timeMatches.filter((m) => !searchSender || m.name === searchSender).map((m) => m.id) : []
+    const clearSearchFilter = () => {
+        setSearchSender('')
+        setSearchRange('all')
+        setSearchFrom('')
+        setSearchTo('')
+        setSelectedSearchId(null)
+    }
     const activeSearchId = selectedSearchId !== null && searchResults.includes(selectedSearchId) ? selectedSearchId : searchResults[searchResults.length - 1] ?? null
     const activeSearchIndex = activeSearchId === null ? -1 : searchResults.indexOf(activeSearchId)
-    const searchRunKey = isSearchOpen && searchKeyword ? `${conversationKey}|${searchKeyword}` : null
+    const searchRunKey = isSearchOpen && (searchKeyword || hasSearchFilter) ? `${conversationKey}|${searchKeyword}|${searchSender}|${searchRange}|${searchFrom}|${searchTo}` : null
     const openSearch = () => {
         setSearchKey(conversationKey)
         setSearchQuery('')
-        setSelectedSearchId(null)
+        clearSearchFilter()
     }
     const closeSearch = () => {
         stopSearchLoadRef.current = true
         setSearchKey(null)
         setSearchQuery('')
-        setSelectedSearchId(null)
+        clearSearchFilter()
     }
     const stopSearchLoad = () => {
         stopSearchLoadRef.current = true
@@ -892,9 +914,9 @@ export default function ChatArea({
         if (activeSearchId === null) return
         messagesContainerRef.current?.querySelector(`[data-message-id="${activeSearchId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }, [activeSearchId])
-    const handleSearchLoadAll = async () => {
+    const loadOlderPages = async (isDone: (list: ChatMessageItem[]) => boolean) => {
         const trimmed = activeName?.trim()
-        if (searchLoadedCount !== null || loadingMore || !hasMoreMessages || !trimmed) return
+        if (searchLoadedCount !== null || loadingMore || !hasMoreMessages || !trimmed || isDone(roomMessages)) return
         const startKey = conversationKey
         let page = messagesPage
         let loaded = 0
@@ -914,7 +936,7 @@ export default function ChatArea({
                 page = result.page
                 loaded += result.chatMess.length
                 setSearchLoadedCount(loaded)
-                if (result.chatMess.length < 50) break
+                if (result.chatMess.length < 50 || isDone(result.chatMess)) break
             }
         } catch (err) {
             olderMessagesAnchorRef.current = null
@@ -923,6 +945,32 @@ export default function ChatArea({
             setSearchLoadedCount(null)
         }
     }
+    const handleSearchLoadAll = () => loadOlderPages(() => false)
+    const [jumpOpen, setJumpOpen] = useState(false)
+    const [jumpDate, setJumpDate] = useState('')
+    const visibleRef = useRef(visibleMessages)
+    useEffect(() => {visibleRef.current = visibleMessages})
+    useEffect(() => {
+        if (!jumpOpen) return
+        const handleClickOutside = (e: MouseEvent) => {if (!(e.target as HTMLElement).closest('[data-jump-date]')) setJumpOpen(false)}
+        document.addEventListener('mousedown', handleClickOutside)
+        return () => document.removeEventListener('mousedown', handleClickOutside)
+    }, [jumpOpen])
+    const formatDay = (time: number) => new Date(time).toLocaleDateString('vi-VN')
+    const handleJumpToDate = async () => {
+        if (!jumpDate) return
+        setJumpOpen(false)
+        const dayStart = new Date(`${jumpDate}T00:00`).getTime()
+        toast.loading('Đang tải tin nhắn cũ…', { id: 'jump-date' })
+        await loadOlderPages((list) => list.some((m) => parseDateSafe(m.createAt) > 0 && parseDateSafe(m.createAt) < dayStart))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        toast.dismiss('jump-date')
+        const target = visibleRef.current.filter((m) => parseDateSafe(m.createAt) >= dayStart).find((m) => scrollToMessage(m.id))
+        if (!target) return toast('Không có tin nhắn nào từ ngày này trở đi')
+        const targetTime = parseDateSafe(target.createAt)
+        if (new Date(targetTime).toDateString() !== new Date(dayStart).toDateString()) toast(`Ngày ${formatDay(dayStart)} không có tin nhắn, đã chuyển tới ngày ${formatDay(targetTime)}`)
+    }
+    const todayValue = new Date(now - new Date(now).getTimezoneOffset() * 60000).toISOString().slice(0, 10)
     const searchLoadRef = useRef(handleSearchLoadAll)
     useEffect(() => {
         searchLoadRef.current = handleSearchLoadAll
@@ -1173,6 +1221,13 @@ export default function ChatArea({
                     )}
                     <button type="button" onClick={() => (isSearchOpen ? closeSearch() : openSearch())} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 ${isSearchOpen ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`} title="Tìm kiếm" aria-label="Tìm kiếm">                        <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
                     </button>
+                    <div className="relative" data-jump-date>
+                        <button type="button" onClick={() => setJumpOpen((v) => !v)} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 ${jumpOpen ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`} title="Nhảy tới ngày" aria-label="Nhảy tới ngày"><i className="fa-regular fa-calendar" aria-hidden="true" /></button>
+                        {jumpOpen && <div className="absolute right-0 top-10 z-20 w-64 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg">
+                            <p className="m-0 mb-2 text-xs font-semibold text-slate-700 dark:text-slate-200">Nhảy tới ngày</p>
+                            <div className="flex gap-2"><input type="date" value={jumpDate} max={todayValue} onChange={(e) => setJumpDate(e.target.value)} onKeyDown={(e) => {if (e.key === 'Enter') void handleJumpToDate()}} className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100 outline-none focus:ring-1 focus:ring-blue-500" aria-label="Chọn ngày" /><button type="button" onClick={() => void handleJumpToDate()} disabled={!jumpDate} className="px-3 rounded-lg border-0 bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed">Đi tới</button></div>
+                        </div>}
+                    </div>
                     <button type="button" onClick={onToggleSidebar} className={`w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer text-sm [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 toggle-sidebar-btn ${isSidebarOpen ? '' : 'inactive'}`} title={isSidebarOpen ? 'Đóng thông tin hội thoại' : 'Mở thông tin hội thoại'} aria-label="Thu gọn/mở rộng thanh thông tin">                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <rect width="18" height="18" x="3" y="3" rx="2" />
                         <path d="M15 3v18" />
@@ -1193,7 +1248,7 @@ export default function ChatArea({
                             <button type="button" onClick={stopSearchLoad} className="px-2 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border-0 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">Dừng</button>
                         </span>
                     )}
-                    {searchQuery.trim() && (
+                    {(searchQuery.trim() || hasSearchFilter) && (
                         <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{searchResults.length > 0 ? `${activeSearchIndex + 1}/${searchResults.length}` : 'Không tìm thấy'}</span>
                     )}
                     <button type="button" onClick={() => moveSearch(-1)} disabled={activeSearchIndex <= 0} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-default" title="Kết quả cũ hơn" aria-label="Kết quả cũ hơn">
@@ -1205,6 +1260,23 @@ export default function ChatArea({
                     <button type="button" onClick={closeSearch} className="w-8 h-8 rounded-full bg-transparent border-0 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800" title="Đóng tìm kiếm" aria-label="Đóng tìm kiếm">
                         <i className="fa-solid fa-xmark" aria-hidden="true" />
                     </button>
+                </div>
+            )}
+            {isSearchOpen && (
+                <div className="flex flex-wrap items-center gap-2 [padding:0.375rem_1.25rem] bg-white dark:bg-slate-900 [border-bottom:1px_solid_var(--palette-e2e8f0)] dark:[border-bottom-color:var(--color-slate-800)] shrink-0 text-xs">
+                    <select value={searchSender} onChange={(e) => {setSearchSender(e.target.value); setSelectedSearchId(null)}} aria-label="Lọc theo người gửi" className={`h-7 px-2 rounded-full border text-xs outline-none cursor-pointer ${searchSender ? 'border-slate-300 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400' : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}>
+                        <option value="" className="font-normal">Mọi người gửi</option>
+                        {[...new Set([searchSender, ...searchSenders].filter(Boolean))].map((name) => <option key={name} value={name} className="font-normal">{name === currentUser ? 'Bạn' : getDisplayName(nicknames, name)}</option>)}
+                    </select>
+                    <select value={searchRange} onChange={(e) => {setSearchRange(e.target.value as typeof searchRange); setSelectedSearchId(null)}} aria-label="Lọc theo thời gian" className={`h-7 px-2 rounded-full border text-xs outline-none cursor-pointer ${searchRange !== 'all' ? 'border-slate-300 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400' : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}>
+                        <option value="all" className="font-normal">Mọi lúc</option>
+                        <option value="today" className="font-normal">Hôm nay</option>
+                        <option value="7" className="font-normal">7 ngày qua</option>
+                        <option value="30" className="font-normal">30 ngày qua</option>
+                        <option value="custom" className="font-normal">Tự chọn…</option>
+                    </select>
+                    {searchRange === 'custom' && <span className="flex items-center gap-1 text-slate-500 dark:text-slate-400">Từ<input type="date" value={searchFrom} max={searchTo || todayValue} onChange={(e) => {setSearchFrom(e.target.value); setSelectedSearchId(null)}} className="h-7 px-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 outline-none" aria-label="Từ ngày" />đến<input type="date" value={searchTo} min={searchFrom} max={todayValue} onChange={(e) => {setSearchTo(e.target.value); setSelectedSearchId(null)}} className="h-7 px-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 outline-none" aria-label="Đến ngày" /></span>}
+                    {hasSearchFilter && <button type="button" onClick={clearSearchFilter} className="h-7 px-2.5 rounded-full border-0 bg-transparent text-xs font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"><i className="fa-solid fa-xmark mr-1" aria-hidden="true" />Xóa lọc</button>}
                 </div>
             )}
             {latestPin && (

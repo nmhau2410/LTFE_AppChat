@@ -51,6 +51,7 @@ export interface SystemMessageData {
     closedPollId?: string
     inviteRoom?: string
     contactUser?: string
+    location?: { lat: number; lng: number }
     raw?: Record<string, unknown>
 }
 export function parseSystemMessage(mes?: string): SystemMessageData {
@@ -132,6 +133,7 @@ export function parseSystemMessage(mes?: string): SystemMessageData {
                 return { isSystem: true, action: 'group_invite', text: text || `Lời mời vào nhóm ${parsed.room}`, inviteRoom: parsed.room.trim(), raw: parsed }
             }
             if (systemAction === 'contact_card' && typeof parsed.user === 'string' && parsed.user.trim()) return { isSystem: true, action: 'contact_card', text: text || `Danh thiếp: ${parsed.user.trim()}`, contactUser: parsed.user.trim(), raw: parsed }
+            if (systemAction === 'location' && Number.isFinite(parsed.lat) && Number.isFinite(parsed.lng)) return { isSystem: true, action: 'location', text: text || 'Đã chia sẻ vị trí', location: { lat: parsed.lat, lng: parsed.lng }, raw: parsed }
             if (systemAction) {
                 return {
                     isSystem: true,
@@ -246,6 +248,7 @@ export const isCallSignal = (mes?: string) => {
     const sys = parseSystemMessage(mes)
     return sys.isSystem && (sys.action === 'call_join' || sys.action === 'call_leave')
 }
+export const createLocationPayload = (senderName: string, lat: number, lng: number) => JSON.stringify({ systemAction: 'location', lat, lng, text: `Vị trí của ${senderName.trim() || 'Người dùng'}` })
 export const createContactCardPayload = (user: string) => JSON.stringify({ systemAction: 'contact_card', user: user.trim(), text: `Danh thiếp: ${user.trim()}` })
 
 export function createStickerPayload(stickerUrl: string, stickerName?: string, replyTo?: ReplyToData): string {
@@ -612,6 +615,7 @@ export function formatPreviewMessage(mes?: string): string {
         return `[Bình chọn] ${sys.poll.question}`
     }
     if (sys.contactUser) return `[Danh thiếp] ${sys.contactUser}`
+    if (sys.location) return '[Vị trí]'
     if (sys.isSystem) {
         return sys.text || 'Thông báo'
     }

@@ -9,7 +9,7 @@ import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import useSpeechInput, { canSpeech } from '@/hooks/useSpeechInput'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, createCallPayload, createMessagePayload, formatCallDuration, toMineText, isValidLink, normalizeLink, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, createLocationPayload, createCallPayload, createMessagePayload, formatCallDuration, toMineText, isValidLink, normalizeLink, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
@@ -18,6 +18,7 @@ import CreatePollModal, { type NewPoll } from './CreatePollModal'
 import CameraModal from './CameraModal'
 import ImageEditorModal from './ImageEditorModal'
 import ContactCard from './ContactCard'
+import LocationCard from './LocationCard'
 import VoiceRecorder from './VoiceRecorder'
 import VoicePlayer from './VoicePlayer'
 import { uploadVideoToCloudinary } from '@/services/upload/uploadService'
@@ -878,6 +879,21 @@ export default function ChatArea({
         setShowContactCard(false)
         dispatch(sendChat(createContactCardPayload(user))).unwrap().catch((err) => notifySendFailed(err, 'Gửi danh thiếp thất bại'))
     }
+    const [locating, setLocating] = useState(false)
+    const handleSendLocation = () => {
+        if (!navigator.geolocation) return toast.error('Trình duyệt không hỗ trợ lấy vị trí')
+        if (locating) return
+        setLocating(true)
+        const target = currentChatTarget ?? undefined
+        navigator.geolocation.getCurrentPosition((pos) => {
+            setLocating(false)
+            const payload = createLocationPayload(currentUser || 'Người dùng', Number(pos.coords.latitude.toFixed(6)), Number(pos.coords.longitude.toFixed(6)))
+            dispatch(sendChat({ text: payload, target })).unwrap().catch((err) => notifySendFailed(err, 'Gửi vị trí thất bại'))
+        }, (err) => {
+            setLocating(false)
+            toast.error(err.code === err.PERMISSION_DENIED ? 'Bạn đã từ chối quyền vị trí. Hãy cho phép trong cài đặt trình duyệt.' : 'Không lấy được vị trí, thử lại sau')
+        }, { enableHighAccuracy: true, timeout: 15000 })
+    }
     const handleEndPoll = (poll: PollData) => {
         const payload = createPollClosePayload(currentUser || 'Người dùng', poll)
         dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Kết thúc bình chọn thất bại'))
@@ -1598,6 +1614,7 @@ export default function ChatArea({
                                         </div>)}
                                 </Fragment>)
                             }
+                            if (sysMsg.location) return <Fragment key={msg.id}>{dateSeparator}{sideRow(<LocationCard lat={sysMsg.location.lat} lng={sysMsg.location.lng} sender={getDisplayName(nicknames, msg.name)} isMine={isSelf} time={formatMessageTime(msg.createAt)} />)}</Fragment>
                             if (sysMsg.contactUser) return <Fragment key={msg.id}>{dateSeparator}{sideRow(<ContactCard user={sysMsg.contactUser} sender={getDisplayName(nicknames, msg.name)} isMine={isSelf} time={formatMessageTime(msg.createAt)} />)}</Fragment>
                             if (sysMsg.poll) {
                                 const poll = sysMsg.poll
@@ -2123,6 +2140,9 @@ export default function ChatArea({
                             </button>
                             <button type="button" onClick={() => setShowContactCard(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gửi danh thiếp" aria-label="Gửi danh thiếp">
                                 <i className="fa-regular fa-address-card" aria-hidden="true" />
+                            </button>
+                            <button type="button" onClick={handleSendLocation} disabled={locating} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50 disabled:cursor-wait" title="Gửi vị trí" aria-label="Gửi vị trí">
+                                <i className={`fa-solid ${locating ? 'fa-spinner fa-spin' : 'fa-location-dot'}`} aria-hidden="true" />
                             </button>
                             {isGroupChat && (
                             <button type="button" onClick={() => setShowCreatePoll(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Bình chọn" aria-label="Bình chọn">

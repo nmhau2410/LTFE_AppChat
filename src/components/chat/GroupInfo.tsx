@@ -13,6 +13,7 @@ import SharedLinks from './SharedLinks'
 import StorageView, { type StorageTab } from './StorageView'
 import BackgroundPickerModal from './BackgroundPickerModal'
 import SecretPinModal from './SecretPinModal'
+import GroupStatsModal from './GroupStatsModal'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { useHref, useNavigate } from 'react-router-dom'
@@ -64,6 +65,7 @@ export default function GroupInfo({
     const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt[historyKey])
     const currentBackground = useAppSelector((state) => state.ui.backgrounds[historyKey])
     const [showBackgroundPicker, setShowBackgroundPicker] = useState(false)
+    const [showStatsModal, setShowStatsModal] = useState(false)
     const [showSecretPinModal, setShowSecretPinModal] = useState<'setup' | 'verify' | null>(null)
     const isSecret = useAppSelector((state) => state.ui.secretChats.includes(historyKey))
     const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
@@ -514,6 +516,12 @@ export default function GroupInfo({
                         </div>
                         <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2">
                             <div className="[font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100 [margin-bottom:0.15rem]">Cài đặt cuộc trò chuyện</div>
+                            <button type="button" onClick={() => setShowStatsModal(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
+                                <span className="text-sm w-5 flex justify-center">
+                                    <i className="fa-solid fa-chart-simple" aria-hidden="true" />
+                                </span>
+                                <span>Thống kê</span>
+                            </button>
                             <button type="button" onClick={() => setShowBackgroundPicker(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
                                 <span className="text-sm w-5 flex justify-center">
                                     <i className="fa-regular fa-image" aria-hidden="true" />
@@ -549,6 +557,7 @@ export default function GroupInfo({
                 onClose={() => setLightboxOpen(false)}
             />
             <BackgroundPickerModal isOpen={showBackgroundPicker} conversationKey={historyKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
+            <GroupStatsModal isOpen={showStatsModal} groupName={groupName} messages={messages} onClose={() => setShowStatsModal(false)} />
             <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} targetName={groupName} onVerified={() => {
                     const mode = showSecretPinModal
                     setShowSecretPinModal(null)

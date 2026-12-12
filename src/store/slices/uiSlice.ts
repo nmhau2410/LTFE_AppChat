@@ -24,6 +24,7 @@ export interface UiState {
     quickReplies: QuickReply[]
     sound: NotificationSoundId
     soundOn: boolean
+    nicknames: Record<string, string>
 }
 
 interface StoredUiPreferences {
@@ -32,7 +33,33 @@ interface StoredUiPreferences {
     saved: string[]
     blocked: string[]
 }
-
+const getNicknameKey = (owner: string) => `yumechat_nick_${owner}`
+const loadNicknames = (owner: string): Record<string, string> => {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(getNicknameKey(owner)) ?? '{}')
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        const result: Record<string, string> = {}
+        for (const [k, v] of Object.entries(parsed)) {
+            const key = k.trim().toLowerCase()
+            const val = typeof v === 'string' ? v.trim() : ''
+            if (key && val) result[key] = val
+        }
+        return result
+    } catch {
+        return {}
+    }
+}
+const saveNicknames = (state: UiState) => {
+    if (!state.owner) return
+    try {
+        localStorage.setItem(getNicknameKey(state.owner), JSON.stringify(state.nicknames))
+    } catch {}
+}
+export const getDisplayName = (nicknames: Record<string, string> | undefined, name?: string | null): string => {
+    const trimmed = name?.trim() ?? ''
+    if (!trimmed) return ''
+    return nicknames?.[trimmed.toLowerCase()] || trimmed
+}
 const getStorageKey = (owner: string) => `yumechat_ui_${owner}`
 const getHiddenKey = (owner: string) => `yumechat_hidden_${owner}`
 const loadHidden = (owner: string): HiddenMessage[] => {
@@ -163,6 +190,7 @@ const initialState: UiState = {
     quickReplies: [],
     sound: DEFAULT_NOTIFICATION_SOUND,
     soundOn: true,
+    nicknames: {},
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -181,6 +209,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     const soundSettings = loadSoundSettings(owner)
     state.sound = soundSettings.sound
     state.soundOn = soundSettings.soundOn
+    state.nicknames = loadNicknames(owner)
 }
 
 const resetPreferences = (state: UiState) => {
@@ -196,6 +225,7 @@ const resetPreferences = (state: UiState) => {
     state.quickReplies = []
     state.sound = DEFAULT_NOTIFICATION_SOUND
     state.soundOn = true
+    state.nicknames = {}
 }
 
 const uiSlice = createSlice({
@@ -323,6 +353,18 @@ const uiSlice = createSlice({
             state.historyClearedAt[action.payload.conversationKey] = action.payload.clearedAt
             saveHistoryClearedAt(state.owner, state.historyClearedAt)
         },
+        setNickname: (state, action: PayloadAction<{ name: string; nickname: string }>) => {
+            if (!state.owner) return
+            const key = action.payload.name.trim().toLowerCase()
+            if (!key) return
+            const nick = action.payload.nickname.trim()
+            if (nick) {
+                state.nicknames[key] = nick
+            } else {
+                delete state.nicknames[key]
+            }
+            saveNicknames(state)
+        },
     },
     extraReducers: (b) => {
         b.addCase(login.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
@@ -333,5 +375,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound } = uiSlice.actions
 export default uiSlice.reducer

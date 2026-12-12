@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, toggleBlock, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { clearConversationHistory, getConversationPinKey, getDisplayName, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, setNickname, toggleBlock, toggleMute, togglePin } from '@/store/slices/uiSlice'
 import { conversationPreviewReplaced, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
@@ -41,8 +41,25 @@ export default function ConversationInfo({
     const allMessages = useAppSelector((state) => state.chat.messages)
     const hiddenMessages = useAppSelector((state) => state.ui.hidden)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const activeName = currentChatTarget?.name ?? name
+    const displayName = getDisplayName(nicknames, activeName)
+    const hasNickname = Boolean(displayName && displayName !== activeName.trim())
+    const [editingNickTarget, setEditingNickTarget] = useState<string | null>(null)
+    const [nickInput, setNickInput] = useState('')
+    const isEditingNick = editingNickTarget === activeName
+    const startEditingNick = () => {
+        setNickInput(nicknames?.[activeName.trim().toLowerCase()] ?? '')
+        setEditingNickTarget(activeName)
+    }
+    const handleSaveNickname = (e: React.FormEvent) => {
+        e.preventDefault()
+        const trimmed = nickInput.trim()
+        dispatch(setNickname({ name: activeName, nickname: trimmed }))
+        setEditingNickTarget(null)
+        toast.success(trimmed ? 'Đã đặt biệt danh' : 'Đã xóa biệt danh')
+    }
     const isGroupChat = currentChatTarget ? currentChatTarget.type === 1 : isGroup
     const isSelf = !isGroupChat && Boolean(currentUser && activeName.toLowerCase() === currentUser.toLowerCase())
     const isBlocked = !isGroupChat && !isSelf && Boolean(activeName && blockedUsers.includes(normalizeBlockedName(activeName)))
@@ -81,8 +98,8 @@ export default function ConversationInfo({
     }
 
     const isOnline = Boolean(userOnlineMap[activeName.trim()])
-    const palette = getAvatarPalette(activeName)
-    const initial = activeName.trim().charAt(0).toUpperCase() || 'U'
+    const palette = getAvatarPalette(displayName || activeName)
+    const initial = (displayName || activeName).trim().charAt(0).toUpperCase() || 'U'
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin hội thoại">
             <div className="flex items-center justify-between [padding:1rem_1rem_0.875rem_1rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
@@ -120,8 +137,38 @@ export default function ConversationInfo({
                             </>
                         )}
                     </div>
-                    <div className="flex flex-col items-center gap-1 mb-5">
-                        <span className="text-base font-bold text-slate-900 dark:text-slate-100">{isSelf ? 'Cloud của tôi' : activeName}</span>
+                    <div className="flex flex-col items-center gap-1 mb-5 w-full">
+                        {!isSelf && isEditingNick ? (
+                            <form onSubmit={handleSaveNickname} className="w-full flex flex-col gap-2 px-2">
+                                <input type="text" autoFocus maxLength={40} value={nickInput} onChange={(e) => setNickInput(e.target.value)} onKeyDown={(e) => {
+                                        if (e.key === 'Escape') setEditingNickTarget(null)
+                                    }} placeholder={`Biệt danh cho ${activeName}...`} className="w-full h-9 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"/>
+                                <div className="flex items-center justify-center gap-2">
+                                    <button type="button" onClick={() => setEditingNickTarget(null)} className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium border-0 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700">Hủy</button>
+                                    {hasNickname && (
+                                        <button type="button" onClick={() => {
+                                                dispatch(setNickname({ name: activeName, nickname: '' }))
+                                                setEditingNickTarget(null)
+                                                toast.success('Đã xóa biệt danh')
+                                            }} className="px-3 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-medium border-0 cursor-pointer hover:bg-red-100 dark:hover:bg-red-950/60">Xóa</button>
+                                    )}
+                                    <button type="submit" className="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold border-0 cursor-pointer">Lưu</button>
+                                </div>
+                            </form>
+                        ) : (
+                            <>
+                                <div className="flex items-center gap-1.5 max-w-full">
+                                    <span className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                                        {isSelf ? 'Cloud của tôi' : displayName}
+                                    </span>
+                                    {!isSelf && (
+                                        <button type="button" onClick={startEditingNick} className="w-6 h-6 rounded-full bg-transparent border-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer transition shrink-0" title="Đặt biệt danh" aria-label="Đặt biệt danh">
+                                            <i className="fa-solid fa-pen text-[11px]" aria-hidden="true" />
+                                        </button>
+                                    )}
+                                </div>
+                                {!isSelf && hasNickname && (<span className="text-xs text-slate-400">@{activeName}</span>)}
+                            </>)}
                         {isSelf ? (
                             <span className="text-xs text-slate-500 dark:text-slate-400 text-center">
                                 Lưu tin nhắn, ảnh và tệp của bạn
@@ -251,6 +298,14 @@ export default function ConversationInfo({
                 </div>
                 <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5 pb-8">
                     <div className="[font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100 mb-1">Cài đặt cuộc trò chuyện</div>
+                    {!isSelf && (
+                        <button type="button" onClick={startEditingNick} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
+                            <span className="text-sm w-5 flex justify-center">
+                                <i className="fa-solid fa-pen" aria-hidden="true" />
+                            </span>
+                            <span>Đặt biệt danh</span>
+                        </button>
+                    )}
                     <button type="button" onClick={() => setShowDeleteConversation(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400">
                         <span className="text-sm w-5 flex justify-center">
                             <i className="fa-regular fa-trash-can" aria-hidden="true" />

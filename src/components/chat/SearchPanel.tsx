@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { checkUserExist, checkMultipleUsersOnline } from '@/store/slices/userSlice'
-import { getConversationPinKey } from '@/store/slices/uiSlice'
+import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import type { ConversationItem } from '@/types/chat'
 import LabelFilter from './LabelFilter'
 
@@ -28,6 +28,7 @@ export default function SearchPanel({
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
     const labels = useAppSelector((state) => state.ui.labels)
     const conversationLabels = useAppSelector((state) => state.ui.conversationLabels)
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const [labelFilter, setLabelFilter] = useState('')
     const activeLabelFilter = labelFilter && labels.some((l) => l.id === labelFilter) ? labelFilter : ''
     const [isCheckingUser, setIsCheckingUser] = useState(false)
@@ -76,7 +77,8 @@ export default function SearchPanel({
         const matchingDirect = conversations.filter((c) => {
             if (c.type !== 0) return false
             if (currentUser && c.name.toLowerCase() === currentUser.toLowerCase()) return false
-            if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery)) return false
+            const nick = getDisplayName(nicknames, c.name).toLowerCase()
+            if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery) && !nick.includes(trimmedQuery)) return false
             if (activeLabelFilter) {
                 const key = getConversationPinKey(c.name, 0)
                 if (conversationLabels[key] !== activeLabelFilter) return false
@@ -106,7 +108,7 @@ export default function SearchPanel({
             })
         }
         return result
-    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, activeLabelFilter, conversationLabels])
+    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, activeLabelFilter, conversationLabels, nicknames])
 
     useEffect(() => {
         const directUsers = allDirect.map((c) => c.name.trim()).filter((name) => Boolean(name) && (!currentUser || name.toLowerCase() !== currentUser.toLowerCase()))
@@ -174,7 +176,7 @@ export default function SearchPanel({
                             <div className="space-y-1">
                                 {allDirect.map((item) => {
                                     const isCloudItem = Boolean(currentUser && item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
-                                    const displayName = isCloudItem ? 'Cloud của tôi' : item.name
+                                    const displayName = isCloudItem ? 'Cloud của tôi' : getDisplayName(nicknames, item.name)
                                     const palette = getAvatarPalette(displayName)
                                     const initial = getInitial(displayName)
                                     const isOnline = !isCloudItem && Boolean(userOnlineMap[item.name.trim()])

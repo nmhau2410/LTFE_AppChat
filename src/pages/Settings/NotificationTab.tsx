@@ -1,12 +1,27 @@
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { setNotificationSound, setSoundOn } from '@/store/slices/uiSlice'
+import { isValidTime, setDnd, type DndMode, setNotificationSound, setSoundOn } from '@/store/slices/uiSlice'
 import { NOTIFICATION_SOUNDS, playNotificationSound, type NotificationSoundId } from '@/utils/notificationSound'
 
 export default function NotificationTab() {
     const dispatch = useAppDispatch()
     const soundOn = useAppSelector((state) => state.ui.soundOn)
     const selectedSound = useAppSelector((state) => state.ui.sound)
+    const dnd = useAppSelector((state) => state.ui.dnd)
+
+    const dndModes: { id: DndMode; label: string; description: string }[] = [
+        { id: 'always', label: 'Luôn bật', description: 'Tắt thông báo và âm báo mọi lúc' },
+        { id: 'schedule', label: 'Tùy chỉnh', description: 'Chỉ tắt trong khung giờ bạn chọn' },
+    ]
+    const isScheduleEditable = dnd.on && dnd.mode === 'schedule'
+
+    const handleDndTimeChange = (field: 'from' | 'to', value: string) => {
+        if (!isValidTime(value)) {
+            toast.error('Giờ không hợp lệ. Vui lòng chọn theo định dạng HH:mm.', { id: 'dnd-time-invalid' })
+            return
+        }
+        dispatch(setDnd({ [field]: value }))
+    }
 
     const previewSound = (soundId: NotificationSoundId) => {
         playNotificationSound(soundId).catch((error) => {
@@ -57,6 +72,54 @@ export default function NotificationTab() {
                         )
                     })}
                 </ul>
+            </div>
+
+            <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between gap-6">
+                    <div>
+                        <h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">
+                            <i className="fa-solid fa-moon mr-2 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+                            Không làm phiền
+                        </h3>
+                        <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0]">Khi đang hiệu lực sẽ không hiện thông báo và không phát âm báo, chỉ tăng số tin chưa đọc.</p>
+                    </div>
+                    <button type="button" role="switch" aria-checked={dnd.on} aria-label="Bật Không làm phiền" onClick={() => dispatch(setDnd({ on: !dnd.on }))}
+                        className={`inline-flex items-center w-11 h-6 p-0.5 box-border shrink-0 rounded-full border-0 cursor-pointer transition-colors ${dnd.on ? 'justify-end bg-blue-600' : 'justify-start bg-slate-300 dark:bg-slate-700'}`}>
+                        <span className="block w-5 h-5 shrink-0 rounded-full bg-white shadow" aria-hidden="true" />
+                    </button>
+                </div>
+                <ul role="radiogroup" aria-label="Chế độ Không làm phiền" className={`mt-4 grid gap-2 min-[640px]:grid-cols-2 ${dnd.on ? '' : 'opacity-50'}`}>
+                    {dndModes.map((mode) => {
+                        const isSelected = dnd.mode === mode.id
+                        return (
+                            <li key={mode.id}>
+                                <button type="button" role="radio" aria-checked={isSelected} disabled={!dnd.on} onClick={() => dispatch(setDnd({ mode: mode.id }))}
+                                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left cursor-pointer transition disabled:cursor-not-allowed ${isSelected ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40' : 'border-slate-200 dark:border-slate-800 bg-transparent'}`}>
+                                    <i className={`${isSelected ? 'fa-solid fa-circle-dot text-blue-600 dark:text-blue-400' : 'fa-regular fa-circle text-slate-400'}`} aria-hidden="true" />
+                                    <span className="flex flex-col">
+                                        <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{mode.label}</span>
+                                        <span className="text-xs text-slate-500 dark:text-slate-400">{mode.description}</span>
+                                    </span>
+                                </button>
+                            </li>
+                        )
+                    })}
+                </ul>
+                <div className={`mt-4 flex flex-wrap items-center gap-4 ${isScheduleEditable ? '' : 'opacity-50'}`}>
+                    <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                        Từ
+                        <input type="time" required value={dnd.from} disabled={!isScheduleEditable} onChange={(e) => handleDndTimeChange('from', e.target.value)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-slate-100 disabled:cursor-not-allowed" />
+                    </label>
+                    <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                        Đến
+                        <input type="time" required value={dnd.to} disabled={!isScheduleEditable} onChange={(e) => handleDndTimeChange('to', e.target.value)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-slate-100 disabled:cursor-not-allowed" />
+                    </label>
+                    {dnd.mode === 'schedule' && dnd.from === dnd.to && (
+                        <span className="text-xs text-slate-500 dark:text-slate-400">Giờ bắt đầu trùng giờ kết thúc: Không làm phiền cả ngày.</span>
+                    )}
+                </div>
             </div>
         </div>
     )

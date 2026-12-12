@@ -11,6 +11,13 @@ export interface HiddenMessage {
     mes: string
     createAt: string
 }
+export type DndMode = 'always' | 'schedule'
+export interface DndSettings {
+    on: boolean
+    mode: DndMode
+    from: string
+    to: string
+}
 export interface UiState {
     owner: string | null
     pinned: string[]
@@ -31,6 +38,7 @@ export interface UiState {
     secretChats: string[]
     secretPinHash: string | null
     customStickers: string[]
+    dnd: DndSettings
 }
 
 interface StoredUiPreferences {
@@ -214,6 +222,47 @@ const saveEffectSettings = (state: UiState) => {
         localStorage.setItem(getEffectKey(state.owner), JSON.stringify({ effectOn: state.effectOn, emojiShortcutOn: state.emojiShortcutOn }))
     } catch {}
 }
+const DEFAULT_DND: DndSettings = { on: false, mode: 'schedule', from: '22:00', to: '07:00' }
+const isDndMode = (value: unknown): value is DndMode => value === 'always' || value === 'schedule'
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
+export const isValidTime = (value: unknown): value is string => typeof value === 'string' && TIME_PATTERN.test(value)
+const toMinutes = (time: string) => {
+    const [hours, minutes] = time.split(':').map(Number)
+    return hours * 60 + minutes
+}
+export const isQuietTime = (dnd: DndSettings, now: Date = new Date()) => {
+    if (!dnd.on) return false
+    if (dnd.mode === 'always') return true
+    const from = toMinutes(dnd.from)
+    const to = toMinutes(dnd.to)
+    const current = now.getHours() * 60 + now.getMinutes()
+    if (from === to) return true
+    if (from < to) return current >= from && current < to
+    return current >= from || current < to
+}
+const getDndKey = (owner: string) => `yumechat_dnd_${owner}`
+const loadDndSettings = (owner: string): DndSettings => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(getDndKey(owner)) ?? 'null') as Partial<DndSettings> | null
+        return {
+            on: typeof parsed?.on === 'boolean' ? parsed.on : DEFAULT_DND.on,
+            mode: isDndMode(parsed?.mode) ? parsed.mode : DEFAULT_DND.mode,
+            from: isValidTime(parsed?.from) ? parsed.from : DEFAULT_DND.from,
+            to: isValidTime(parsed?.to) ? parsed.to : DEFAULT_DND.to,
+        }
+    } catch (error) {
+        console.error('Không thể đọc cài đặt Không làm phiền:', error)
+        return { ...DEFAULT_DND }
+    }
+}
+const saveDndSettings = (state: UiState) => {
+    if (!state.owner) return
+    try {
+        localStorage.setItem(getDndKey(state.owner), JSON.stringify(state.dnd))
+    } catch (error) {
+        console.error('Không thể lưu cài đặt Không làm phiền:', error)
+    }
+}
 const getHistoryClearedKey = (owner: string) => `yumechat_history_cleared_${owner}`
 const loadHistoryClearedAt = (owner: string): Record<string, number> => {
     try {
@@ -295,6 +344,7 @@ const initialState: UiState = {
     secretChats: [],
     secretPinHash: null,
     customStickers: [],
+    dnd: { ...DEFAULT_DND },
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -322,6 +372,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.secretChats = secretData.secretChats
     state.secretPinHash = secretData.secretPinHash
     state.customStickers = loadCustomStickers(owner)
+    state.dnd = loadDndSettings(owner)
 }
 
 const resetPreferences = (state: UiState) => {
@@ -344,6 +395,7 @@ const resetPreferences = (state: UiState) => {
     state.secretChats = []
     state.secretPinHash = null
     state.customStickers = []
+    state.dnd = { ...DEFAULT_DND }
 }
 
 const uiSlice = createSlice({
@@ -454,6 +506,15 @@ const uiSlice = createSlice({
             state.emojiShortcutOn = action.payload
             saveEffectSettings(state)
         },
+        setDnd: (state, action: PayloadAction<Partial<DndSettings>>) => {
+            if (!state.owner) return
+            const { on, mode, from, to } = action.payload
+            if (typeof on === 'boolean') state.dnd.on = on
+            if (isDndMode(mode)) state.dnd.mode = mode
+            if (isValidTime(from)) state.dnd.from = from
+            if (isValidTime(to)) state.dnd.to = to
+            saveDndSettings(state)
+        },
         toggleBlock: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
             const target = normalizeBlockedName(action.payload)
@@ -542,5 +603,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, setDnd } = uiSlice.actions
 export default uiSlice.reducer

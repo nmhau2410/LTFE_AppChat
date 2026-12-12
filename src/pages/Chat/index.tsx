@@ -3,6 +3,7 @@ import MainSidebar from '@/components/layout/MainSidebar'
 import ChatSidebar from '@/components/chat/ChatSidebar'
 import ChatArea from '@/components/chat/ChatArea'
 import ConversationInfo from '@/components/chat/ConversationInfo'
+import Tour from '@/components/chat/Tour'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { refreshConversationList } from '@/store/slices/chatSlice'
 
@@ -34,6 +35,7 @@ export default function Chat() {
                     </p>
                 </main>
             )}
+            <Tour />
         </div>
     )
 }

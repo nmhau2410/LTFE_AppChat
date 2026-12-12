@@ -12,6 +12,7 @@ import { createStickerPayload, createEmojiPayload, createReactionPayload, extrac
 import ImageModal from '@/components/common/ImageModal.tsx'
 import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
+import ForwardModal from './ForwardModal'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
@@ -518,6 +519,7 @@ export default function ChatArea({
     const [messageMenu, setMessageMenu] = useState<{ key: string; id: number; up?: boolean } | null>(null)
     const [showHideModal, setShowHideModal] = useState(false)
     const [hideTarget, setHideTarget] = useState<ChatMessageItem | null>(null)
+    const [forwardMessage, setForwardMessage] = useState<string | null>(null)
     const handleHideMessage = () => {
         if (hideTarget) {
             const target = { id: hideTarget.id, name: hideTarget.name, to: hideTarget.to, mes: hideTarget.mes, createAt: hideTarget.createAt }
@@ -1476,6 +1478,12 @@ export default function ChatArea({
                                                     Trả lời
                                                 </button>
                                                 {!isPendingMessage(msg) && (
+                                                <button type="button" role="menuitem" onClick={() => { closeMessageMenu(); setForwardMessage(msg.mes) }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                                    <i className="fa-solid fa-share w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                                                    Chuyển tiếp
+                                                </button>
+                                                )}
+                                                {!isPendingMessage(msg) && (
                                                 <button type="button" role="menuitem" onClick={() => (pinnedId ? handleUnpinMessage(pinnedId) : handlePinMessage(msg))} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-sm text-slate-700 dark:text-slate-200 bg-transparent border-0 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
                                                     <i className="fa-solid fa-thumbtack w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                                                     {pinnedId ? 'Bỏ ghim tin nhắn' : 'Ghim tin nhắn'}
@@ -1684,6 +1692,7 @@ export default function ChatArea({
                 )}
             </footer>
             <HideMessageModal isOpen={showHideModal} onClose={() => setShowHideModal(false)} onConfirm={handleHideMessage} />
+            <ForwardModal message={forwardMessage} onClose={() => setForwardMessage(null)} />
             <ImageModal
                 isOpen={lightboxOpen}
                 images={lightboxImages}

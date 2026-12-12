@@ -465,6 +465,13 @@ export async function downloadFile(url: string, fileName?: string): Promise<void
 }
 export const formatUnreadCount = (count: number) => (count > 99 ? '99+' : String(count))
 
+export function getForwardMessage(mes: string): string {
+    if (!extractMessageContent(mes).replyTo) return mes
+    const content = JSON.parse(mes.trim())
+    delete content.replyTo
+    const isPlainText = Object.keys(content).length === 1 && typeof content.text === 'string'
+    return isPlainText ? content.text : JSON.stringify(content)
+}
 export function getMessageCopyText(mes?: string): string {
     if (!mes || parseSystemMessage(mes).isSystem) return ''
     const extracted = extractMessageContent(mes)

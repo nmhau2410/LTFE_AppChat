@@ -48,6 +48,7 @@ export interface SystemMessageData {
     vote?: PollVoteData
     closedPollId?: string
     inviteRoom?: string
+    contactUser?: string
     raw?: Record<string, unknown>
 }
 export function parseSystemMessage(mes?: string): SystemMessageData {
@@ -127,6 +128,10 @@ export function parseSystemMessage(mes?: string): SystemMessageData {
             }
             if (systemAction === 'group_invite' && typeof parsed.room === 'string' && parsed.room.trim()) {
                 return { isSystem: true, action: 'group_invite', text: text || `Lời mời vào nhóm ${parsed.room}`, inviteRoom: parsed.room.trim(), raw: parsed }
+            }
+            if (systemAction === 'contact_card' && typeof parsed.user === 'string' && parsed.user.trim()) {
+                const user = parsed.user.trim()
+                return { isSystem: true, action: 'contact_card', text: text || `Danh thiếp: ${user}`, contactUser: user, raw: parsed }
             }
             if (systemAction) {
                 return {
@@ -230,6 +235,10 @@ export const isQrExpired = (link: string) => {
 export function createGroupInvitePayload(senderName: string, room: string): string {
     const actor = senderName.trim() || 'Người dùng'
     return JSON.stringify({ systemAction: 'group_invite', room, text: `${actor} đã gửi lời mời vào nhóm ${room}` })
+}
+export function createContactCardPayload(user: string): string {
+    const name = user.trim()
+    return JSON.stringify({ systemAction: 'contact_card', user: name, text: `Danh thiếp: ${name}` })
 }
 
 export function createStickerPayload(stickerUrl: string, stickerName?: string, replyTo?: ReplyToData): string {
@@ -575,6 +584,9 @@ export function formatPreviewMessage(mes?: string): string {
     const sys = parseSystemMessage(mes)
     if (sys.poll) {
         return `[Bình chọn] ${sys.poll.question}`
+    }
+    if (sys.contactUser) {
+        return `[Danh thiếp] ${sys.contactUser}`
     }
     if (sys.isSystem) {
         return sys.text || 'Thông báo'

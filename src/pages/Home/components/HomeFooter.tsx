@@ -21,9 +21,7 @@ export default function HomeFooter() {
                 <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-5">
                     <div className="lg:col-span-2">
                         <Link to="/" className="inline-flex items-center gap-2.5">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-blue-600 text-blue-600 dark:text-blue-400">
-                                <i className="fa-regular fa-comment text-base"></i>
-                            </div>
+                            <img src="/logo.svg" alt="" className="h-8 w-8" />
                             <span className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">YumeChat</span>
                         </Link>
                         <p className="mt-4 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:text-sm">

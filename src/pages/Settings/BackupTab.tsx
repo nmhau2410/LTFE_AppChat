@@ -3,11 +3,12 @@ import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { backupRestored } from '@/store/slices/userSlice'
 import { applyStoredTheme } from '@/hooks/useTheme'
+import { applyStoredFontSize } from '@/hooks/useFontSize'
 import { applyBackup, exportBackup, parseBackupText, type Backup } from '@/utils/backup'
 
 const muted = '[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0]'
 const btn = 'w-full flex items-center gap-3 px-4 py-3 border-0 border-b last:border-b-0 border-solid border-slate-200 dark:border-slate-800 bg-transparent text-left cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/60'
-const ITEMS = ['Ghim, đã lưu, tắt thông báo, chặn', 'Tin đã ẩn, lịch sử đã xóa', 'Thẻ phân loại, biệt danh, hình nền', 'Trò chuyện ẩn và mã PIN', 'Câu trả lời nhanh, nhãn dán của tôi', 'Âm báo, hiệu ứng, không làm phiền', 'Hồ sơ, lịch sử cuộc gọi, thống kê', 'Giao diện sáng/tối']
+const ITEMS = ['Ghim, đã lưu, tắt thông báo, chặn', 'Tin đã ẩn, lịch sử đã xóa', 'Thẻ phân loại, biệt danh, hình nền', 'Trò chuyện ẩn và mã PIN', 'Câu trả lời nhanh, nhãn dán của tôi', 'Âm báo, hiệu ứng, không làm phiền', 'Hồ sơ, lịch sử cuộc gọi, thống kê', 'Giao diện sáng/tối, cỡ chữ']
 export default function BackupTab() {
     const dispatch = useAppDispatch()
     const currentUser = useAppSelector((state) => state.user.currentUser) ?? ''
@@ -38,6 +39,7 @@ export default function BackupTab() {
             applyBackup(pending, currentUser)
             dispatch(backupRestored({ user: currentUser }))
             applyStoredTheme()
+            applyStoredFontSize()
             toast.success('Đã khôi phục cài đặt')
         } catch {
             toast.error('Không thể khôi phục, bộ nhớ trình duyệt có thể đã đầy')

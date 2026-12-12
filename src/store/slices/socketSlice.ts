@@ -2,7 +2,7 @@ import toast from 'react-hot-toast'
 import { createAsyncThunk, createSlice, type PayloadAction, type ThunkAction, type UnknownAction } from '@reduxjs/toolkit'
 import ws, { WsServerError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
-import { SESSION_MAX_AGE_MS, clearSession, isSessionValid, loadSession, updateSessionCode } from '@/utils/session'
+import { SESSION_MAX_AGE_MS, clearSession, isSessionValid, loadSession, touchSession, updateSessionCode } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { getPeopleChatMes, getRoomChatMes, refreshConversationList } from './chatSlice'
 import type { RootState } from '@/store'
@@ -181,6 +181,7 @@ export const startConnectionWatchdog = (): ThunkAction<() => void, RootState, un
         const checkConnection = async () => {
             const { user, socket } = getState()
             if (isChecking || !user.currentUser || user.authStatus !== 'authenticated') return
+            if (socket.status === 'connected' && ws.isAuthenticated()) touchSession()
             if (socket.status !== 'connected' || document.visibilityState !== 'visible') return
             isChecking = true
             try {

@@ -1,9 +1,12 @@
+import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import useLogout from '@/hooks/useLogout'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { selectTotalUnread, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import { DEFAULT_AVATAR } from '@/store/slices/userSlice'
+import { isQuietTime } from '@/store/slices/uiSlice'
 import { formatUnreadCount } from '@/utils/messageUtil'
+const QUIET_TIME_CHECK_INTERVAL = 30_000
 export default function MainSidebar() {
     const { logout, isLoggingOut } = useLogout()
     const totalUnread = useAppSelector(selectTotalUnread)
@@ -19,6 +22,13 @@ export default function MainSidebar() {
     const navigate = useNavigate()
     const chatTarget = useAppSelector((state) => state.chat.currentChatTarget)
     const isCloudView = pathname === '/chat' && !isSavedView && Boolean(currentUser && chatTarget?.type === 0 && chatTarget.name.toLowerCase() === currentUser.toLowerCase())
+    const dnd = useAppSelector((state) => state.ui.dnd)
+    const [now, setNow] = useState(() => new Date())
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(new Date()), QUIET_TIME_CHECK_INTERVAL)
+        return () => window.clearInterval(timer)
+    }, [])
+    const isQuiet = isQuietTime(dnd, now)
     const resetSidebarFilters = () => window.dispatchEvent(new Event('yumechat:reset-sidebar-filters'))
     const openCloud = () => {
         resetSidebarFilters()
@@ -34,7 +44,7 @@ export default function MainSidebar() {
     return (
         <aside className="w-16 h-screen [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col items-center [padding:1rem_0] select-none shrink-0 justify-between [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Sidebar">
             <div className="flex flex-col items-center gap-4 w-full">
-                <div className="[padding:0.25rem_0]">
+                <div className="relative [padding:0.25rem_0]">
                     <NavLink to="/settings" title={displayName ? `Hồ sơ cá nhân (${displayName})` : 'Cài đặt hồ sơ'} aria-label="Đi tới cài đặt hồ sơ" className="block w-10 h-10 rounded-full overflow-hidden [box-shadow:0_1px_2px_0_rgba(0,_0,_0,_0.05)] [transition:opacity_0.15s] hover:[opacity:0.9] no-underline">
                         {customAvatarUrl ? (<img src={customAvatarUrl} alt={displayName || 'Avatar'} className="w-full h-full object-cover"/>) : (
                             <div className="w-full h-full bg-blue-600 text-white text-sm font-bold [letter-spacing:0.025em] flex items-center justify-center">
@@ -42,6 +52,11 @@ export default function MainSidebar() {
                             </div>
                         )}
                     </NavLink>
+                    {isQuiet && (
+                        <span className="absolute -bottom-0.5 -right-1 w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center ring-2 ring-white dark:ring-slate-900" title={dnd.mode === 'always' ? 'Không làm phiền (luôn bật)' : `Không làm phiền (${dnd.from}–${dnd.to})`} aria-label="Đang bật Không làm phiền">
+                            <i className="fa-solid fa-moon text-[10px]" aria-hidden="true"/>
+                        </span>
+                    )}
                 </div>
                 <div className="flex flex-col items-center gap-3 w-full [padding:0_0.5rem]">
                     <NavLink

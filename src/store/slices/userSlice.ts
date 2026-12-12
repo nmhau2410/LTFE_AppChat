@@ -2,7 +2,7 @@ import toast from 'react-hot-toast'
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import ws, { WsServerError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
-import { IN_OTHER_TAB_MESSAGE, clearSession, isSessionValid, isUsedInOtherTab, loadSession, saveSession, takeOverOtherTab, updateSessionCode } from '@/utils/session'
+import { IN_OTHER_TAB_MESSAGE, clearSession, getConversationCacheKey, isSessionValid, isUsedInOtherTab, loadSession, saveSession, takeOverOtherTab, updateSessionCode } from '@/utils/session'
 import { clearOutgoingMessages } from '@/utils/outboxStorage'
 
 type AuthStatus = 'checking' | 'restoring' | 'authenticated' | 'loggingOut' | 'unauthenticated'
@@ -247,7 +247,7 @@ export const logoutUser = createAsyncThunk<boolean, void, UserThunkConfig>(
         } catch {
         } finally {
             clearSession()
-            try { localStorage.removeItem('yumechat_cached_conversations') } catch {}
+            try { if (loggedOutUser) localStorage.removeItem(getConversationCacheKey(loggedOutUser)) } catch {}
             ws.disconnect()
         }
         if (loggedOutUser) {

@@ -4,7 +4,7 @@ import ws, { WsServerError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
 import { IN_OTHER_TAB_MESSAGE, SESSION_MAX_AGE_MS, clearSession, isOtherTabSession, isSessionValid, loadSession, touchSession, updateSessionCode } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
-import { getPeopleChatMes, getRoomChatMes, refreshConversationList } from './chatSlice'
+import { clearCachedConversations, getPeopleChatMes, getRoomChatMes, refreshConversationList } from './chatSlice'
 import type { RootState } from '@/store'
 
 export type SocketStatus = 'connected' | 'reconnecting' | 'disconnected'
@@ -174,7 +174,7 @@ export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
             const message = isOtherTab ? IN_OTHER_TAB_MESSAGE : error.message
             if (!isOtherAccount(latest?.user) && !isOtherTab) {
                 clearSession()
-                localStorage.removeItem('yumechat_cached_conversations')
+                clearCachedConversations(getState().user.currentUser)
             }
             ws.disconnect()
             dispatch(sessionExpired(message))

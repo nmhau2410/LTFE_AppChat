@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice, isAnyOf, type PayloadAction, type ThunkA
 import ws, { WsConnectionError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
-import { loadSession } from '@/utils/session'
+import { getConversationCacheKey, loadSession } from '@/utils/session'
 import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { isUserBlockedForOwner } from './uiSlice'
 import { isUserMentioned } from '@/utils/richText'
@@ -62,7 +62,7 @@ export function sortConversations(conversations: ConversationItem[]): Conversati
         return a.name.localeCompare(b.name)
     })
 }
-const CACHED_CONVERSATIONS_KEY = 'yumechat_cached_conversations'
+try { localStorage.removeItem('yumechat_cached_conversations') } catch {}
 const CACHED_GROUP_AVATARS_KEY = 'yumechat_group_avatars'
 export function loadCachedGroupAvatars(): Record<string, string> {
     try {
@@ -79,9 +79,10 @@ export function saveCachedGroupAvatars(avatars: Record<string, string>): void {
         localStorage.setItem(CACHED_GROUP_AVATARS_KEY, JSON.stringify(avatars))
     } catch {}
 }
-export function loadCachedConversations(): ConversationItem[] {
+export function loadCachedConversations(owner?: string | null): ConversationItem[] {
+    if (!owner?.trim()) return []
     try {
-        const raw = localStorage.getItem(CACHED_CONVERSATIONS_KEY)
+        const raw = localStorage.getItem(getConversationCacheKey(owner))
         if (raw) {
             const parsed = JSON.parse(raw)
             if (Array.isArray(parsed) && parsed.length > 0) return parsed
@@ -89,14 +90,16 @@ export function loadCachedConversations(): ConversationItem[] {
     } catch {}
     return []
 }
-export function saveCachedConversations(conversations: ConversationItem[]): void {
+export function saveCachedConversations(owner: string | null, conversations: ConversationItem[]): void {
+    if (!owner?.trim()) return
     try {
-        localStorage.setItem(CACHED_CONVERSATIONS_KEY, JSON.stringify(conversations))
+        localStorage.setItem(getConversationCacheKey(owner), JSON.stringify(conversations))
     } catch {}
 }
-export function clearCachedConversations(): void {
+export function clearCachedConversations(owner?: string | null): void {
+    if (!owner?.trim()) return
     try {
-        localStorage.removeItem(CACHED_CONVERSATIONS_KEY)
+        localStorage.removeItem(getConversationCacheKey(owner))
     } catch {}
 }
 const getUnreadStorageKey = (owner: string) => `yumechat_unread_${owner}`
@@ -947,7 +950,8 @@ const resetAccountData = (state: ChatState) => {
     state.messagesError = null
     state.isChatOpen = false
 }
-const cachedConversations = loadCachedConversations()
+const initialOwner = loadSession()?.user ?? null
+const cachedConversations = loadCachedConversations(initialOwner)
 const initialState: ChatState = {
     conversations: cachedConversations,
     currentChatTarget: null,
@@ -964,7 +968,7 @@ const initialState: ChatState = {
     sendingError: null,
     groupAvatars: loadCachedGroupAvatars(),
     unread: {},
-    unreadOwner: null,
+    unreadOwner: initialOwner,
     isChatOpen: false,
     uploadProgressMap: {},
 }
@@ -1004,7 +1008,7 @@ const applySentMessage = (state: ChatState, { message, tempId }: SentChatResult)
         }
     }
     state.conversations = updateConversationList(state.conversations, message.to, message.type, message.mes, message.createAt, message.name,)
-    saveCachedConversations(state.conversations)
+    saveCachedConversations(state.unreadOwner, state.conversations)
 }
 
 export const chatSlice = createSlice({
@@ -1091,7 +1095,7 @@ export const chatSlice = createSlice({
             existing.lastMessage = message.mes
             existing.lastMessageAt = message.createAt
             existing.lastSender = message.name
-            saveCachedConversations(state.conversations)
+            saveCachedConversations(state.unreadOwner, state.conversations)
         },
         conversationPreviewReplaced: (state, action: PayloadAction<{ conversation: ConversationItem; message?: ChatMessageItem }>) => {
             const { conversation, message } = action.payload
@@ -1100,7 +1104,7 @@ export const chatSlice = createSlice({
             existing.lastMessage = message?.mes ?? ''
             existing.lastSender = message?.name
             if (message) existing.lastMessageAt = message.createAt
-            saveCachedConversations(state.conversations)
+            saveCachedConversations(state.unreadOwner, state.conversations)
         },
         outboxRestored: (state, action: PayloadAction<ChatMessageItem[]>) => {
             state.outbox = action.payload
@@ -1136,7 +1140,7 @@ export const chatSlice = createSlice({
                 targetConversationName = isSelf ? incoming.to.trim() : incoming.name.trim()
             }
             state.conversations = updateConversationList(state.conversations, targetConversationName, incoming.type, incoming.mes, incoming.createAt, incoming.name,)
-            saveCachedConversations(state.conversations)
+            saveCachedConversations(state.unreadOwner, state.conversations)
             const target = state.currentChatTarget
             const isTargetConversation = target !== null && target.type === incoming.type && target.name.trim().toLowerCase() === targetConversationName.toLowerCase()
             const isCloud = incoming.type === 0 && Boolean(currentLoggedInUser && targetConversationName.toLowerCase() === currentLoggedInUser.toLowerCase())
@@ -1228,7 +1232,7 @@ export const chatSlice = createSlice({
                         conv.lastMessage = lastRemaining ? lastRemaining.mes : ''
                         conv.lastMessageAt = lastRemaining ? lastRemaining.createAt : ''
                         conv.lastSender = lastRemaining?.name
-                        saveCachedConversations(state.conversations)
+                        saveCachedConversations(state.unreadOwner, state.conversations)
                     }
                 }
             }
@@ -1240,11 +1244,16 @@ export const chatSlice = createSlice({
             .addCase(login.fulfilled, (state, action) => {
                 resetAccountData(state)
                 state.unreadOwner = action.payload.user
+                state.conversations = loadCachedConversations(action.payload.user)
                 state.unread = loadUnreadCounts(action.payload.user)
                 state.outbox = []
                 recentSentChats = []
             })
             .addCase(restoreSession.fulfilled, (state, action) => {
+                if (state.unreadOwner?.toLowerCase() !== action.payload.user.toLowerCase()) {
+                    resetAccountData(state)
+                    state.conversations = loadCachedConversations(action.payload.user)
+                }
                 state.unreadOwner = action.payload.user
                 state.unread = loadUnreadCounts(action.payload.user)
             })
@@ -1279,7 +1288,7 @@ export const chatSlice = createSlice({
                 })
                 const sortedList = sortConversations(mergedList)
                 state.conversations = sortedList
-                saveCachedConversations(sortedList)
+                saveCachedConversations(state.unreadOwner, sortedList)
                 incoming.forEach((item) => {
                     if (item.type === 1 && item.lastMessage) {
                         const sys = parseSystemMessage(item.lastMessage)
@@ -1429,7 +1438,7 @@ export const chatSlice = createSlice({
             .addCase(leaveRoom.fulfilled, (state, action) => {
                 const roomName = action.payload
                 state.conversations = state.conversations.filter((c) => !(c.type === 1 && c.name === roomName))
-                saveCachedConversations(state.conversations)
+                saveCachedConversations(state.unreadOwner, state.conversations)
                 if (state.currentChatTarget?.type === 1 && state.currentChatTarget.name === roomName) {
                     const first = state.conversations[0]
                     state.currentChatTarget = first ? { name: first.name, type: first.type } : null

@@ -71,3 +71,5 @@ export const loadSession = (): Session | null => {
 
 export const isSessionValid = (session: Session, now = Date.now()) =>
     session.createdAt <= now && now - session.createdAt < SESSION_MAX_AGE_MS
+
+export const getConversationCacheKey = (user: string) => `yumechat_cached_conversations_${user.trim().toLowerCase()}`

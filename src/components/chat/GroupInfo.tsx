@@ -10,11 +10,12 @@ import DeleteConversationModal from './DeleteConversationModal'
 import InviteMemberModal from './InviteMemberModal'
 import GroupQrModal from './GroupQrModal'
 import BackgroundPickerModal from './BackgroundPickerModal'
+import SecretPinModal from './SecretPinModal'
 import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { useHref, useNavigate } from 'react-router-dom'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget, conversationPreviewReplaced } from '@/store/slices/chatSlice'
-import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin } from '@/store/slices/uiSlice'
+import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, hideSecretChat, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
@@ -61,6 +62,27 @@ export default function GroupInfo({
     const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt[historyKey])
     const currentBackground = useAppSelector((state) => state.ui.backgrounds[historyKey])
     const [showBackgroundPicker, setShowBackgroundPicker] = useState(false)
+    const [showSecretPinModal, setShowSecretPinModal] = useState<'setup' | 'verify' | null>(null)
+    const isSecret = useAppSelector((state) => state.ui.secretChats.includes(historyKey))
+    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
+    const handleToggleSecret = () => {
+        if (isSecret) {
+            if (secretPinHash) {
+                setShowSecretPinModal('verify')
+                return
+            }
+            dispatch(unhideSecretChat(historyKey))
+            toast.success('Đã bỏ ẩn cuộc trò chuyện')
+            return
+        }
+        if (!secretPinHash) {
+            setShowSecretPinModal('setup')
+            return
+        }
+        dispatch(hideSecretChat(historyKey))
+        dispatch(setCurrentChatTarget(null))
+        toast.success('Đã ẩn cuộc trò chuyện')
+    }
     const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !isClearedFromHistory(historyClearedAt, m.createAt))
     const [showDeleteConversation, setShowDeleteConversation] = useState(false)
     const handleDeleteConversation = () => {
@@ -495,6 +517,12 @@ export default function GroupInfo({
                                 </span>
                                 <span>Đổi hình nền</span>
                             </button>
+                            <button type="button" onClick={handleToggleSecret} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
+                                <span className="text-sm w-5 flex justify-center">
+                                    <i className={`fa-regular ${isSecret ? 'fa-eye' : 'fa-eye-slash'}`} aria-hidden="true" />
+                                </span>
+                                <span>{isSecret ? 'Bỏ ẩn trò chuyện' : 'Ẩn trò chuyện'}</span>
+                            </button>
                             <button type="button" onClick={() => setShowDeleteConversation(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:font-medium [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400">
                                 <span className="text-sm w-5 flex justify-center">
                                     <i className="fa-regular fa-trash-can" aria-hidden="true" />
@@ -518,6 +546,18 @@ export default function GroupInfo({
                 onClose={() => setLightboxOpen(false)}
             />
             <BackgroundPickerModal isOpen={showBackgroundPicker} conversationKey={historyKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
+            <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} targetName={groupName} onVerified={() => {
+                    const mode = showSecretPinModal
+                    setShowSecretPinModal(null)
+                    if (mode === 'verify') {
+                        dispatch(unhideSecretChat(historyKey))
+                        toast.success('Đã bỏ ẩn cuộc trò chuyện')
+                        return
+                    }
+                    dispatch(hideSecretChat(historyKey))
+                    dispatch(setCurrentChatTarget(null))
+                    toast.success('Đã ẩn cuộc trò chuyện')
+                }} onClose={() => setShowSecretPinModal(null)}/>
             {currentAvatar && (
                 <ImageModal
                     isOpen={avatarLightboxOpen}

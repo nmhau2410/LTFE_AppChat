@@ -1,6 +1,11 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import toast from 'react-hot-toast'
 import { STICKER_PACKS, type StickerItem, getAllStickers } from '@/data/stickers'
-
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { addCustomSticker, removeCustomSticker, toStickerUrl } from '@/store/slices/uiSlice'
+import { uploadImageToCloudinary } from '@/services/upload/uploadService'
+const MY_STICKERS_PACK_ID = '__my_stickers__'
+const MAX_STICKER_FILE_SIZE = 10 * 1024 * 1024
 interface StickerPickerPopoverProps {
     isOpen: boolean
     onClose: () => void
@@ -22,16 +27,42 @@ export default function StickerPickerPopover({
     onStickerSelect,
     triggerRef,
 }: StickerPickerPopoverProps) {
+    const dispatch = useAppDispatch()
+    const customStickers = useAppSelector((state) => state.ui.customStickers)
     const popoverRef = useRef<HTMLDivElement>(null)
     const scrollContainerRef = useRef<HTMLDivElement>(null)
     const navContainerRef = useRef<HTMLDivElement>(null)
     const activePackButtonRef = useRef<HTMLButtonElement>(null)
+    const fileInputRef = useRef<HTMLInputElement>(null)
 
     const [activePackId, setActivePackId] = useState<string>(STICKER_PACKS[0]?.id || '')
     const [searchQuery, setSearchQuery] = useState('')
+    const [isUploading, setIsUploading] = useState(false)
     const [canScrollLeft, setCanScrollLeft] = useState(false)
     const [canScrollRight, setCanScrollRight] = useState(false)
-
+    const handleUploadSticker = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        e.target.value = ''
+        if (!file) return
+        if (!file.type.startsWith('image/')) {
+            toast.error('Vui lòng chọn tệp hình ảnh hợp lệ')
+            return
+        }
+        if (file.size > MAX_STICKER_FILE_SIZE) {
+            toast.error('Ảnh quá lớn, vui lòng chọn ảnh dưới 10MB')
+            return
+        }
+        setIsUploading(true)
+        try {
+            const url = await uploadImageToCloudinary(file)
+            dispatch(addCustomSticker(toStickerUrl(url)))
+            toast.success('Đã thêm nhãn dán')
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : 'Tải nhãn dán thất bại')
+        } finally {
+            setIsUploading(false)
+        }
+    }
     const handleClose = () => {
         setSearchQuery('')
         onClose()
@@ -176,7 +207,32 @@ export default function StickerPickerPopover({
                 ref={scrollContainerRef}
                 className="p-3 h-72 overflow-y-auto [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-200 dark:[&::-webkit-scrollbar-thumb]:bg-slate-700 [&::-webkit-scrollbar-thumb]:rounded-full"
             >
-                {displayedStickers.length === 0 ? (
+                {!searchQuery && activePackId === MY_STICKERS_PACK_ID ? (
+                    <div className="grid grid-cols-3 gap-3">
+                        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleUploadSticker} className="hidden"/>
+                        <button type="button" disabled={isUploading} onClick={() => fileInputRef.current?.click()} className="aspect-square rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-300 flex flex-col items-center justify-center gap-1 cursor-pointer transition disabled:opacity-50 disabled:cursor-wait" title="Tải ảnh lên làm nhãn dán" aria-label="Tải ảnh lên làm nhãn dán">
+                            <i className={`fa-solid ${isUploading ? 'fa-spinner fa-spin' : 'fa-plus'} text-lg`} aria-hidden="true" />
+                            <span className="text-[10px] font-medium">{isUploading ? 'Đang tải...' : 'Thêm ảnh'}</span>
+                        </button>
+                        {customStickers.map((url, idx) => (
+                            <div key={url} className="group relative aspect-square p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                <button type="button" onClick={() => {
+                                        onStickerSelect({ id: `custom-${idx}`, name: 'Nhãn dán của tôi', url })
+                                        onClose()
+                                    }} className="w-full h-full bg-transparent border-0 p-0 flex items-center justify-center cursor-pointer active:scale-95 transition" title="Gửi nhãn dán">
+                                    <img src={url} alt={`Nhãn dán của tôi ${idx + 1}`} loading="lazy" className="w-full h-full object-contain group-hover:scale-105 transition duration-150 rounded-lg"/>
+                                </button>
+                                <button type="button" onClick={(e) => {
+                                        e.stopPropagation()
+                                        dispatch(removeCustomSticker(url))
+                                        toast.success('Đã xóa nhãn dán')
+                                    }} className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-black/65 hover:bg-red-600 text-white border-0 flex items-center justify-center text-[10px] cursor-pointer opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition" title="Xóa nhãn dán" aria-label="Xóa nhãn dán">
+                                    <i className="fa-solid fa-xmark" aria-hidden="true" />
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                ) : displayedStickers.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center p-4 text-slate-400">
                         <i className="fa-regular fa-face-frown text-3xl mb-2 text-slate-300 dark:text-slate-600" />
                         <span className="text-xs">Không tìm thấy nhãn dán phù hợp</span>
@@ -231,6 +287,11 @@ export default function StickerPickerPopover({
                         }}
                         className="flex-1 flex items-center gap-1.5 overflow-x-auto px-2 py-0.5 scroll-smooth [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full"
                     >
+                        <button type="button" ref={activePackId === MY_STICKERS_PACK_ID ? activePackButtonRef : undefined} onClick={() => setActivePackId(MY_STICKERS_PACK_ID)} className={`w-9 h-9 p-1 rounded-xl flex items-center justify-center shrink-0 border-0 cursor-pointer transition ${
+                                activePackId === MY_STICKERS_PACK_ID ? 'bg-white dark:bg-slate-700 shadow-sm ring-2 ring-blue-500 scale-105 text-blue-600 dark:text-blue-400' : 'bg-transparent hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-slate-500 dark:text-slate-400 opacity-75 hover:opacity-100'
+                            }`} title="Của tôi" aria-label="Nhãn dán của tôi">
+                            <i className="fa-solid fa-star text-sm" aria-hidden="true" />
+                        </button>
                         {STICKER_PACKS.map((pack) => {
                             const isActive = pack.id === activePackId
                             return (

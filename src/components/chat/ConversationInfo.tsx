@@ -34,6 +34,7 @@ export interface ConversationInfoProps {
     isGroup?: boolean
     name?: string
 }
+const NICK_MAX = 25
 export default function ConversationInfo({
     onClose,
     isGroup = true,
@@ -59,7 +60,7 @@ export default function ConversationInfo({
     }
     const handleSaveNickname = (e: React.FormEvent) => {
         e.preventDefault()
-        const trimmed = nickInput.trim()
+        const trimmed = nickInput.replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().slice(0, NICK_MAX)
         dispatch(setNickname({ name: activeName, nickname: trimmed }))
         setEditingNickTarget(null)
         toast.success(trimmed ? 'Đã đặt biệt danh' : 'Đã xóa biệt danh')
@@ -126,6 +127,7 @@ export default function ConversationInfo({
     const isOnline = Boolean(userOnlineMap[activeName.trim()])
     const palette = getAvatarPalette(activeName)
     const initial = (displayName || activeName).trim().charAt(0).toUpperCase() || 'U'
+    if (showBackgroundPicker) return <BackgroundPickerModal isOpen conversationKey={pinKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
     if (storageTab) return <StorageView messages={messages} tab={storageTab} onTabChange={setStorageTab} onBack={() => setStorageTab(null)} />
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin hội thoại">
@@ -167,9 +169,10 @@ export default function ConversationInfo({
                     <div className="flex flex-col items-center gap-1 mb-5 w-full">
                         {!isSelf && isEditingNick ? (
                             <form onSubmit={handleSaveNickname} className="w-full flex flex-col gap-2 px-2">
-                                <input type="text" autoFocus maxLength={40} value={nickInput} onChange={(e) => setNickInput(e.target.value)} onKeyDown={(e) => {
+                                <input type="text" autoFocus maxLength={NICK_MAX} value={nickInput} onChange={(e) => setNickInput(e.target.value)} onKeyDown={(e) => {
                                         if (e.key === 'Escape') setEditingNickTarget(null)
                                     }} placeholder={`Biệt danh cho ${activeName}...`} className="w-full h-9 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 text-sm text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"/>
+                                <span className="-mt-1 text-right text-[11px] text-slate-400">{nickInput.length}/{NICK_MAX}</span>
                                 <div className="flex items-center justify-center gap-2">
                                     <button type="button" onClick={() => setEditingNickTarget(null)} className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-medium border-0 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700">Hủy</button>
                                     {hasNickname && (
@@ -188,13 +191,13 @@ export default function ConversationInfo({
                                     <span className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                                         {isSelf ? 'Cloud của tôi' : displayName}
                                     </span>
+                                    {!isSelf && hasNickname && <span className="min-w-0 truncate text-sm text-slate-400">@{activeName}</span>}
                                     {!isSelf && (
                                         <button type="button" onClick={startEditingNick} className="w-6 h-6 rounded-full bg-transparent border-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 flex items-center justify-center cursor-pointer transition shrink-0" title="Đặt biệt danh" aria-label="Đặt biệt danh">
                                             <i className="fa-solid fa-pen text-[11px]" aria-hidden="true" />
                                         </button>
                                     )}
                                 </div>
-                                {!isSelf && hasNickname && (<span className="text-xs text-slate-400">@{activeName}</span>)}
                             </>)}
                         {isSelf ? (
                             <span className="text-xs text-slate-500 dark:text-slate-400 text-center">
@@ -371,7 +374,6 @@ export default function ConversationInfo({
             </div>
             <InviteMemberModal isOpen={showCreateGroup} partner={isBlocked ? undefined : activeName} onClose={() => setShowCreateGroup(false)} />
             <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
-            <BackgroundPickerModal isOpen={showBackgroundPicker} conversationKey={pinKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
             <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} targetName={displayName} onVerified={() => {
                     const mode = showSecretPinModal
                     setShowSecretPinModal(null)

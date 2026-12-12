@@ -229,17 +229,11 @@ export default function ChatSidebar({
                     )}
                 </div>
             </div>
-            <div data-tour="filters" className="shrink-0 flex items-center gap-1.5 [padding:0_1rem_0.75rem_1rem]">
-                <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
-                <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
-                <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
-                {hasActiveFilter && (
-                    <button type="button" onClick={resetFilters} title="Xóa bộ lọc" aria-label="Xóa bộ lọc" className="shrink-0 whitespace-nowrap flex items-center gap-1 [padding:0.35rem_0.5rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 [transition:all_0.15s]">
-                        <i className="fa-solid fa-xmark text-[11px]" aria-hidden="true" />
-                        <span>Xóa</span>
-                    </button>
-                )}
-                <LabelDropdown value={activeLabelChecks} onChange={setLabelChecks} status={statusChecks} onStatusChange={setStatusChecks}/>
+            <div data-tour="filters" className="shrink-0 flex items-center justify-between gap-1.5 [padding:0_1rem_0.75rem_1rem]">
+                <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium whitespace-nowrap shrink-0 border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
+                <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium whitespace-nowrap shrink-0 border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
+                <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium whitespace-nowrap shrink-0 border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
+                <LabelDropdown value={activeLabelChecks} onChange={setLabelChecks} status={statusChecks} onStatusChange={setStatusChecks} canReset={hasActiveFilter} onReset={resetFilters}/>
             </div>
             {isSearching ? (
                 <SearchPanel

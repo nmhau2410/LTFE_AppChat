@@ -1,9 +1,10 @@
+import type { MessageEffect } from '@/utils/chatEffect'
 import { createAction, createAsyncThunk, createSlice, isAnyOf, type PayloadAction, type ThunkAction, type ThunkDispatch, type UnknownAction } from '@reduxjs/toolkit'
 import ws, { WsConnectionError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
-import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
+import { backupRestored, login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { isUserBlockedForOwner } from './uiSlice'
 import { isUserMentioned } from '@/utils/richText'
 import { isClearedFromHistory, isHiddenMessage, type HiddenMessage } from './uiSlice'
@@ -401,6 +402,7 @@ export interface OutgoingChatContent {
     files?: File[]
     replyTo?: ReplyToData
     target?: ChatTarget
+    effect?: MessageEffect
 }
 
 interface PendingAttachments {
@@ -767,7 +769,7 @@ export const sendChat = createAsyncThunk<
     SentChatResult,
     string | OutgoingChatContent,
     ChatThunkConfig>('chat/sendChat', async (content, { getState, dispatch, rejectWithValue }) => {
-    const { text, images = [], videos = [], files = [], replyTo, target: explicitTarget } = typeof content === 'string' ? { text: content } : content
+    const { text, images = [], videos = [], files = [], replyTo, effect, target: explicitTarget } = typeof content === 'string' ? { text: content } : content
     const trimmed = text.trim()
     const hasAttachments = images.length > 0 || videos.length > 0 || files.length > 0
     if (!trimmed && !hasAttachments) {
@@ -784,7 +786,7 @@ export const sendChat = createAsyncThunk<
     }
     const sendTo = target.name.trim()
     const tempId = nextTempId()
-    let mes = replyTo ? createMessagePayload(trimmed, undefined, replyTo) : trimmed
+    let mes = replyTo || effect ? createMessagePayload(trimmed, undefined, replyTo, effect) : trimmed
     if (hasAttachments) {
         const attachments = createPendingAttachments(trimmed, images, videos, files, replyTo)
         pendingAttachments.set(tempId, attachments)
@@ -992,11 +994,13 @@ export const chatSlice = createSlice({
     initialState,
     reducers: {
         setCurrentChatTarget: (state, action: PayloadAction<ChatTarget | null>) => {
+            const same = Boolean(action.payload && state.currentChatTarget && getConversationKey(action.payload) === getConversationKey(state.currentChatTarget))
             state.currentChatTarget = action.payload
             if (action.payload) {
                 delete state.unread[getConversationKey(action.payload)]
                 saveUnreadCounts(state.unreadOwner, state.unread)
             }
+            if (same) return
             state.messages = getVisibleOutbox(state)
             state.roomUsers = []
             state.messagesStatus = 'idle'
@@ -1210,6 +1214,10 @@ export const chatSlice = createSlice({
                 if (state.unreadOwner?.toLowerCase() !== action.payload.user.toLowerCase()) resetAccountData(state)
                 state.unreadOwner = action.payload.user
                 state.unread = loadUnreadCounts(action.payload.user)
+            })
+            .addCase(backupRestored, (state, action) => {
+                state.unread = loadUnreadCounts(action.payload.user)
+                state.groupAvatars = loadCachedGroupAvatars()
             })
             .addCase(sessionExpired, (state) => {
                 resetAccountData(state)

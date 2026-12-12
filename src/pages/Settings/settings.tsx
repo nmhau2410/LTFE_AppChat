@@ -8,6 +8,9 @@ import PrivacyTab from './PrivacyTab'
 import QuickRepliesTab from './QuickRepliesTab'
 import NotificationTab from './NotificationTab'
 import MyStatsTab from './MyStatsTab'
+import ContactTab from './ContactTab'
+import EffectsTab from './EffectsTab'
+import BackupTab from './BackupTab'
 export default function Settings() {
     const [activeTab, setActiveTab] = useState('profile')
 
@@ -17,7 +20,9 @@ export default function Settings() {
         privacy: 'Quyền riêng tư',
         quickReplies: 'Câu trả lời nhanh',
         notifications: 'Thông báo',
+        effects: 'Hiệu ứng tin nhắn',
         stats: 'Thống kê của tôi',
+        backup: 'Sao lưu & khôi phục',
         contact: 'Liên hệ & Trợ giúp',
     }
 
@@ -34,8 +39,10 @@ export default function Settings() {
                         {activeTab === 'privacy' && <PrivacyTab />}
                         {activeTab === 'quickReplies' && <QuickRepliesTab />}
                         {activeTab === 'notifications' && <NotificationTab />}
+                        {activeTab === 'effects' && <EffectsTab />}
                         {activeTab === 'stats' && <MyStatsTab />}
-                        {activeTab === 'contact' && <div>Liên hệ & Trợ giúp</div>}
+                        {activeTab === 'backup' && <BackupTab />}
+                        {activeTab === 'contact' && <ContactTab />}
                     </div>
                 </div>
             </div>

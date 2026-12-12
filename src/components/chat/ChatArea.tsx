@@ -8,7 +8,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, createCallPayload, formatCallDuration, toMineText, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, createCallPayload, formatCallDuration, toMineText, isValidLink, normalizeLink, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
@@ -1128,9 +1128,22 @@ export default function ChatArea({
         setActiveFormats(getActiveFormats(editor))
         setAlignMode(getAlignMode())
     }
+    const [linkBox, setLinkBox] = useState<{ text: string; url: string; error: string } | null>(null)
+    const handleSendLink = () => {
+        if (!linkBox) return
+        if (!isValidLink(linkBox.url)) return setLinkBox({ ...linkBox, error: 'Đường dẫn không hợp lệ' })
+        const url = normalizeLink(linkBox.url).replace(/\(/g, '%28').replace(/\)/g, '%29')
+        const label = linkBox.text.trim().replace(/[[\]]/g, '')
+        setLinkBox(null)
+        dispatch(sendChat(label ? `[${label}](${url})` : url)).unwrap().catch((err) => notifySendFailed(err, 'Gửi link thất bại'))
+    }
     const toggleFormat = (key: string) => {
         const editor = editorRef.current
         if (!editor) return
+        if (key === 'link' && !findParent(editor, 'A')) {
+            setLinkBox(linkBox ? null : { text: savedRangeRef.current?.toString() ?? '', url: '', error: '' })
+            return
+        }
         applyFormat(editor, key)
         updateDraft()
         refreshToolbar()
@@ -1909,6 +1922,16 @@ export default function ChatArea({
                                 <i className="fa-solid fa-list-ol" aria-hidden="true" />
                             </button>
                         </div>
+                        {linkBox && (
+                            <div className="flex flex-wrap items-center gap-2 [padding:0.5rem_1rem] border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+                                <i className="fa-solid fa-link text-slate-400 text-xs" aria-hidden="true" />
+                                <input type="text" value={linkBox.text} onChange={(e) => setLinkBox({ ...linkBox, text: e.target.value })} placeholder="Chữ hiển thị" aria-label="Chữ hiển thị" className="w-44 h-8 px-3 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-1 focus:ring-blue-500" />
+                                <input type="text" value={linkBox.url} autoFocus onChange={(e) => setLinkBox({ ...linkBox, url: e.target.value, error: '' })} onKeyDown={(e) => {if (e.key === 'Enter') {e.preventDefault(); handleSendLink()} else if (e.key === 'Escape') setLinkBox(null)}} placeholder="Dán đường dẫn, ví dụ: google.com" aria-label="Đường dẫn" className={`flex-1 min-w-40 h-8 px-3 rounded-full border bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-1 focus:ring-blue-500 ${linkBox.error ? 'border-red-400' : 'border-slate-200 dark:border-slate-700'}`} />
+                                {linkBox.error && <span className="text-xs text-red-500">{linkBox.error}</span>}
+                                <button type="button" onClick={() => setLinkBox(null)} className="h-8 px-3 rounded-full border-0 bg-transparent text-xs text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer">Hủy</button>
+                                <button type="button" onClick={handleSendLink} disabled={!linkBox.url.trim()} className="h-8 px-4 rounded-full border-0 bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed">Gửi</button>
+                            </div>
+                        )}
                         {(previewUrls.length > 0 || selectedDocFiles.length > 0) && (
                             <div className="flex items-center gap-2 p-2 px-4 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 overflow-x-auto select-none">
                                 {previewUrls.map((url, idx) => {

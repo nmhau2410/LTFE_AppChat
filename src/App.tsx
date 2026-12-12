@@ -5,7 +5,7 @@ import { router } from './routes'
 import ws from '@/services/websocket/WebSocketInstance'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { connectionLost, reconnectSocket, retryReconnectNow, startConnectionWatchdog } from '@/store/slices/socketSlice'
-import { getConversationPinKey, normalizeBlockedName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, isQuietTime, normalizeBlockedName } from '@/store/slices/uiSlice'
 import { sessionExpired } from '@/store/slices/userSlice'
 import { IN_OTHER_TAB_MESSAGE, SESSION_KEY, TAKEOVER_KEY, isOtherTabSession, loadSession } from '@/utils/session'
 import { playNotificationSound } from '@/utils/notificationSound'
@@ -88,6 +88,11 @@ export default function App() {
     useEffect(() => {
         soundSettingsRef.current = { soundOn, notificationSound }
     }, [soundOn, notificationSound])
+    const dnd = useAppSelector((s) => s.ui.dnd)
+    const dndRef = useRef(dnd)
+    useEffect(() => {
+        dndRef.current = dnd
+    }, [dnd])
 
     useEffect(() => {
         document.title = totalUnread > 0 ? `(${totalUnread}) ${APP_TITLE}` : APP_TITLE
@@ -151,7 +156,7 @@ export default function App() {
             const notice = dispatch(getIncomingMessageNotice(message))
             if (notice) {
                 const targetKey = getConversationPinKey(notice.target.name, notice.target.type)
-                if (secretChatsRef.current.includes(targetKey)) {
+                if (secretChatsRef.current.includes(targetKey) || isQuietTime(dndRef.current)) {
                     return
                 }
                 if (soundSettingsRef.current.soundOn) {

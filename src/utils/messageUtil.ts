@@ -222,6 +222,11 @@ export function createPollClosePayload(senderName: string, poll: Pick<PollData, 
     const actor = senderName.trim() || 'Người dùng'
     return JSON.stringify({ systemAction: 'poll_close', pollId: poll.pollId, text: `${actor} đã kết thúc bình chọn: ${poll.question}` })
 }
+export const QR_EXPIRE_MS = 10 * 60 * 1000
+export const isQrExpired = (link: string) => {
+    const time = Number(link.match(/[?&]t=(\d+)/)?.[1] ?? 0)
+    return time > 0 && Date.now() - time >= QR_EXPIRE_MS
+}
 export function createGroupInvitePayload(senderName: string, room: string): string {
     const actor = senderName.trim() || 'Người dùng'
     return JSON.stringify({ systemAction: 'group_invite', room, text: `${actor} đã gửi lời mời vào nhóm ${room}` })

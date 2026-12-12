@@ -24,7 +24,8 @@ import SuggestionPopup, { type SuggestionItem } from './SuggestionPopup'
 import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
-import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, MAX_PINNED_MESSAGES } from '@/constants/chatConstants'
+import { EMOJI_SHORTCUTS, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, MAX_PINNED_MESSAGES } from '@/constants/chatConstants'
+import { findEffect, playEffect } from '@/utils/chatEffect'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
 import { getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, updateHiddenIds } from '@/store/slices/uiSlice'
@@ -182,6 +183,8 @@ export default function ChatArea({
     const hiddenMessages = useAppSelector((state) => state.ui.hidden)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
+    const effectOn = useAppSelector((state) => state.ui.effectOn)
+    const emojiShortcutOn = useAppSelector((state) => state.ui.emojiShortcutOn)
     const quickReplies = useAppSelector((state) => state.ui.quickReplies)
     const historyClearedAt = useAppSelector((state) => currentChatTarget ? state.ui.historyClearedAt[getConversationPinKey(currentChatTarget.name, currentChatTarget.type)] : undefined)
     const customBackground = useAppSelector((state) => currentChatTarget ? state.ui.backgrounds[getConversationPinKey(currentChatTarget.name, currentChatTarget.type)] : undefined)
@@ -327,7 +330,31 @@ export default function ChatArea({
         if (kind !== suggestionTrigger?.kind || query !== suggestionTrigger.query) setActiveSuggestionIndex(0)
         setSuggestionTrigger({ kind, query })
     }
+    const applyEmojiShortcut = () => {
+        if (!emojiShortcutOn) return
+        const selection = window.getSelection()
+        if (!selection || !selection.isCollapsed) return
+        const caretNode = selection.anchorNode
+        const caretOffset = selection.anchorOffset
+        if (!caretNode || caretNode.nodeType !== Node.TEXT_NODE || caretOffset < 2) return
+        const textBefore = (caretNode.textContent ?? '').slice(0, caretOffset)
+        if (!textBefore.endsWith(' ') && !textBefore.endsWith('\u00A0')) return
+        const withoutSpace = textBefore.slice(0, -1)
+        const match = /(?:^|[\s\u00A0])(\S+)$/.exec(withoutSpace)
+        if (!match) return
+        const token = match[1]
+        const shortcutEmoji = EMOJI_SHORTCUTS[token]
+        if (!shortcutEmoji) return
+        const tokenStart = caretOffset - 1 - token.length
+        const replaceRange = document.createRange()
+        replaceRange.setStart(caretNode, tokenStart)
+        replaceRange.setEnd(caretNode, caretOffset)
+        selection.removeAllRanges()
+        selection.addRange(replaceRange)
+        document.execCommand('insertText', false, `${shortcutEmoji} `)
+    }
     const handleEditorInput = () => {
+        applyEmojiShortcut()
         updateDraft()
         detectSuggestionTrigger()
     }
@@ -487,6 +514,33 @@ export default function ChatArea({
     }, [dispatch, isGroupChat, activeName])
     useOnlineStatusPolling(isGroupChat || isSelfChat ? [] : [activeName])
     const conversationKey = `${isGroupChat ? 1 : 0}-${activeName?.trim().toLowerCase() ?? ''}`
+    const playedEffectIdsRef = useRef<Set<number>>(new Set())
+    const lastPlayedSigRef = useRef<{ sig: string; at: number } | null>(null)
+    useEffect(() => {
+        playedEffectIdsRef.current.clear()
+        lastPlayedSigRef.current = null
+    }, [conversationKey])
+    const lastVisibleMessage = visibleMessages[visibleMessages.length - 1]
+    useEffect(() => {
+        if (!effectOn || !lastVisibleMessage) return
+        if (playedEffectIdsRef.current.has(lastVisibleMessage.id)) return
+        const msgTime = parseDateSafe(lastVisibleMessage.createAt)
+        if (!msgTime || Date.now() - msgTime > 10_000) return
+        if (parseSystemMessage(lastVisibleMessage.mes).isSystem) return
+        const extracted = extractMessageContent(lastVisibleMessage.mes)
+        if (extracted.hasAttachments || !extracted.text.trim()) return
+        const effect = findEffect(extracted.text)
+        if (!effect) return
+        const sig = `${lastVisibleMessage.name}|${lastVisibleMessage.mes}`
+        const nowTs = Date.now()
+        if (lastPlayedSigRef.current && lastPlayedSigRef.current.sig === sig && nowTs - lastPlayedSigRef.current.at < 10_000) {
+            playedEffectIdsRef.current.add(lastVisibleMessage.id)
+            return
+        }
+        playedEffectIdsRef.current.add(lastVisibleMessage.id)
+        lastPlayedSigRef.current = { sig, at: nowTs }
+        playEffect(effect)
+    }, [lastVisibleMessage, effectOn])
     const latestComposerRef = useRef<Omit<ComposerDraft, 'html'>>({ text: '', files: [], previewUrls: [], docFiles: [] })
     useLayoutEffect(() => {
         latestComposerRef.current = { text: inputValue, files: selectedFiles, previewUrls, docFiles: selectedDocFiles }

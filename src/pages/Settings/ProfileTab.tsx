@@ -134,10 +134,6 @@ export default function ProfileTab() {
                     <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0] dark:text-slate-400">
                         Thông tin tài khoản hiển thị trên hệ thống YumeChat
                     </p>
-                    <div className="mt-3 flex items-center gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-2 dark:bg-amber-950/30 dark:border-amber-900/50 dark:text-amber-300">
-                        <i className="fa-solid fa-circle-info shrink-0" aria-hidden="true" />
-                        <span>Hồ sơ chỉ hiển thị trên thiết bị này</span>
-                    </div>
                 </div>
 
                 <div className="flex items-center gap-5 mb-6">

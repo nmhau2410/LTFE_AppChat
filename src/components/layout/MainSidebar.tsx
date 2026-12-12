@@ -58,6 +58,7 @@ export default function MainSidebar() {
                             </span>
                         )}
                     </NavLink>
+                    <div data-tour="contacts-calls" className="flex flex-col items-center gap-3 w-full">
                     <NavLink
                         to="/contacts"
                         className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`}
@@ -69,17 +70,19 @@ export default function MainSidebar() {
                     <NavLink to="/calls" className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`} title="Cuộc gọi" aria-label="Cuộc gọi">
                         <i className="fa-solid fa-phone text-lg"/>
                     </NavLink>
+                    </div>
                     <Link to="/chat?saved=1" onClick={resetSidebarFilters} className={`w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isSavedView ? 'active' : ''}`} title="Cuộc trò chuyện đã lưu" aria-label="Cuộc trò chuyện đã lưu" aria-current={isSavedView ? 'page' : undefined}>
                         <i className={`${isSavedView ? 'fa-solid' : 'fa-regular'} fa-bookmark text-lg`}/>
                     </Link>
                 </div>
             </div>
             <div className="flex flex-col items-center gap-3.5 w-full [padding:0_0.5rem_0.5rem_0.5rem]">
-                <button type="button" onClick={openCloud} className={`w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 ${isCloudView ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`} title="Cloud của tôi" aria-label="Cloud của tôi">
+                <button type="button" data-tour="cloud" onClick={openCloud} className={`w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 ${isCloudView ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`} title="Cloud của tôi" aria-label="Cloud của tôi">
                     <i className="fa-solid fa-cloud text-lg"/>
                 </button>
                 <NavLink
                     to="/settings"
+                    data-tour="settings"
                     className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`}
                     title="Cài đặt"
                     aria-label="Cài đặt"

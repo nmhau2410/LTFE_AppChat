@@ -1,5 +1,7 @@
 import useLogout from '@/hooks/useLogout'
 import { useNavigate } from 'react-router-dom'
+import { useAppSelector } from '@/store/hooks'
+import { clearTourDone } from '@/components/chat/Tour'
 
 export interface SettingsSidebarProps {
     activeTab: string
@@ -9,6 +11,7 @@ export interface SettingsSidebarProps {
 export default function SettingsSidebar({ activeTab, setActiveTab }: SettingsSidebarProps) {
     const { logout, isLoggingOut } = useLogout()
     const navigate = useNavigate()
+    const currentUser = useAppSelector((state) => state.user.currentUser)
     const navItems = [
         { id: 'profile', label: 'Hồ sơ cá nhân', icon: 'fa-regular fa-user' },
         { id: 'appearance', label: 'Giao diện', icon: 'fa-solid fa-palette' },
@@ -35,7 +38,14 @@ export default function SettingsSidebar({ activeTab, setActiveTab }: SettingsSid
                     </button>
                 )
             })}
-            <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800 flex flex-col gap-1">
+                <button type="button" onClick={() => {
+                        clearTourDone(currentUser)
+                        navigate('/chat')
+                    }} className="flex w-full items-center gap-3 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/30 border-0 bg-transparent cursor-pointer">
+                    <i className="fa-regular fa-compass w-5 text-center" aria-hidden="true" />
+                    <span>Xem lại hướng dẫn</span>
+                </button>
                 <button
                     type="button"
                     onClick={() => void logout()}

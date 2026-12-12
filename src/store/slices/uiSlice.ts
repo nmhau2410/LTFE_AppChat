@@ -25,6 +25,7 @@ export interface UiState {
     sound: NotificationSoundId
     soundOn: boolean
     nicknames: Record<string, string>
+    backgrounds: Record<string, string>
 }
 
 interface StoredUiPreferences {
@@ -54,6 +55,28 @@ const saveNicknames = (state: UiState) => {
     try {
         localStorage.setItem(getNicknameKey(state.owner), JSON.stringify(state.nicknames))
     } catch {}
+}
+const getBackgroundsKey = (owner: string) => `yumechat_bg_${owner}`
+const loadBackgrounds = (owner: string): Record<string, string> => {
+    try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(getBackgroundsKey(owner)) ?? '{}')
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        const result: Record<string, string> = {}
+        for (const [k, v] of Object.entries(parsed)) {
+            const val = typeof v === 'string' ? v.trim() : ''
+            if (k && val) result[k] = val
+        }
+        return result
+    } catch {
+        return {}
+    }
+}
+const saveBackgrounds = (state: UiState) => {
+    if (!state.owner) return
+    try {
+        localStorage.setItem(getBackgroundsKey(state.owner), JSON.stringify(state.backgrounds))
+    } catch {
+    }
 }
 export const getDisplayName = (nicknames: Record<string, string> | undefined, name?: string | null): string => {
     const trimmed = name?.trim() ?? ''
@@ -191,6 +214,7 @@ const initialState: UiState = {
     sound: DEFAULT_NOTIFICATION_SOUND,
     soundOn: true,
     nicknames: {},
+    backgrounds: {},
 }
 
 const loadOwnerPreferences = (state: UiState, owner: string) => {
@@ -210,6 +234,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.sound = soundSettings.sound
     state.soundOn = soundSettings.soundOn
     state.nicknames = loadNicknames(owner)
+    state.backgrounds = loadBackgrounds(owner)
 }
 
 const resetPreferences = (state: UiState) => {
@@ -226,6 +251,7 @@ const resetPreferences = (state: UiState) => {
     state.sound = DEFAULT_NOTIFICATION_SOUND
     state.soundOn = true
     state.nicknames = {}
+    state.backgrounds = {}
 }
 
 const uiSlice = createSlice({
@@ -365,6 +391,16 @@ const uiSlice = createSlice({
             }
             saveNicknames(state)
         },
+        setConversationBackground: (state, action: PayloadAction<{ conversationKey: string; background: string | null }>) => {
+            if (!state.owner || !action.payload.conversationKey) return
+            const value = action.payload.background?.trim()
+            if (value) {
+                state.backgrounds[action.payload.conversationKey] = value
+            } else {
+                delete state.backgrounds[action.payload.conversationKey]
+            }
+            saveBackgrounds(state)
+        },
     },
     extraReducers: (b) => {
         b.addCase(login.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
@@ -375,5 +411,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound } = uiSlice.actions
 export default uiSlice.reducer

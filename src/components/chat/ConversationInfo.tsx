@@ -9,6 +9,7 @@ import ImageModal from '@/components/common/ImageModal'
 import GroupInfo from './GroupInfo'
 import DeleteConversationModal from './DeleteConversationModal'
 import InviteMemberModal from './InviteMemberModal'
+import BackgroundPickerModal from './BackgroundPickerModal'
 export { default as GroupInfo } from './GroupInfo'
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -68,6 +69,8 @@ export default function ConversationInfo({
     const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !blockedUsers.includes(normalizeBlockedName(m.name)) && !isClearedFromHistory(historyClearedAt, m.createAt))
     const [showDeleteConversation, setShowDeleteConversation] = useState(false)
     const [showCreateGroup, setShowCreateGroup] = useState(false)
+    const [showBackgroundPicker, setShowBackgroundPicker] = useState(false)
+    const currentBackground = useAppSelector((state) => state.ui.backgrounds[pinKey])
     const handleDeleteConversation = () => {
         dispatch(clearConversationHistory({ conversationKey: pinKey, clearedAt: getHistoryClearMark(allMessages) }))
         dispatch(conversationPreviewReplaced({ conversation: { name: activeName, type: isGroupChat ? 1 : 0 } }))
@@ -306,6 +309,12 @@ export default function ConversationInfo({
                             <span>Đặt biệt danh</span>
                         </button>
                     )}
+                    <button type="button" onClick={() => setShowBackgroundPicker(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
+                        <span className="text-sm w-5 flex justify-center">
+                            <i className="fa-regular fa-image" aria-hidden="true" />
+                        </span>
+                        <span>Đổi hình nền</span>
+                    </button>
                     <button type="button" onClick={() => setShowDeleteConversation(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100 [&.danger]:text-red-600 dark:[&.danger]:text-red-400 [&.danger]:hover:text-red-700 dark:[&.danger]:hover:text-red-400">
                         <span className="text-sm w-5 flex justify-center">
                             <i className="fa-regular fa-trash-can" aria-hidden="true" />
@@ -329,6 +338,7 @@ export default function ConversationInfo({
             </div>
             <InviteMemberModal isOpen={showCreateGroup} partner={isBlocked ? undefined : activeName} onClose={() => setShowCreateGroup(false)} />
             <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
+            <BackgroundPickerModal isOpen={showBackgroundPicker} conversationKey={pinKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
             <ImageModal
                 isOpen={lightboxOpen}
                 images={mediaList}

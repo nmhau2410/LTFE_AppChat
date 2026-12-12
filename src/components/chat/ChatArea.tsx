@@ -15,6 +15,7 @@ import HideMessageModal from './HideMessageModal'
 import ForwardModal from './ForwardModal'
 import CreatePollModal, { type NewPoll } from './CreatePollModal'
 import CameraModal from './CameraModal'
+import { getChatBackgroundStyle } from './BackgroundPickerModal'
 import PollCard, { type PollVoter } from './PollCard'
 import SuggestionPopup, { type SuggestionItem } from './SuggestionPopup'
 import EmojiPickerPopover from './EmojiPickerPopover'
@@ -180,6 +181,9 @@ export default function ChatArea({
     const nicknames = useAppSelector((state) => state.ui.nicknames)
     const quickReplies = useAppSelector((state) => state.ui.quickReplies)
     const historyClearedAt = useAppSelector((state) => currentChatTarget ? state.ui.historyClearedAt[getConversationPinKey(currentChatTarget.name, currentChatTarget.type)] : undefined)
+    const customBackground = useAppSelector((state) => currentChatTarget ? state.ui.backgrounds[getConversationPinKey(currentChatTarget.name, currentChatTarget.type)] : undefined)
+    const customBackgroundStyle = getChatBackgroundStyle(customBackground)
+    const hasCustomBackground = Boolean(customBackgroundStyle)
     const visibleMessages = useMemo(() => {
         const shownEndIds = new Set<string>()
         const currentLower = currentUser?.trim().toLowerCase() ?? ''
@@ -1230,7 +1234,7 @@ export default function ChatArea({
                 </div>
             )}
 
-            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} className="isolate flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 dark:bg-slate-950 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} style={customBackgroundStyle} className="isolate flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 dark:bg-slate-950 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                 {isNotInRoom ? (
                     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center max-w-sm mx-auto my-auto select-none">
                         <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-2xl mb-4 shadow-sm border border-blue-100 dark:border-blue-900/50">
@@ -1278,20 +1282,24 @@ export default function ChatArea({
                         )}
 
                         { messagesStatus === 'loading' && visibleMessages.length === 0 && (
-                            <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
+                            <div className="flex-1 flex flex-col items-center justify-center p-8">
+                                <div className={`flex flex-col items-center gap-2 ${hasCustomBackground ? 'px-6 py-5 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs text-slate-700 dark:text-slate-200 shadow-sm border border-slate-200/60 dark:border-slate-800/60' : 'text-slate-400'}`}>
                                 <i className="fa-solid fa-spinner fa-spin text-2xl text-blue-600 dark:text-blue-400" aria-hidden="true" />
                                 <span className="text-sm">Đang tải lịch sử tin nhắn...</span>
+                                </div>
                             </div>
                         )}
 
                         {messagesStatus !== 'loading' && visibleMessages.length === 0 && !messagesError && (
-                            <div className="flex-1 flex flex-col items-center justify-center p-8 text-slate-400 gap-2">
-                                <i className={`text-3xl text-slate-300 dark:text-slate-600 ${isSelfChat ? 'fa-solid fa-cloud text-blue-400' : 'fa-regular fa-comments'}`} aria-hidden="true" />
+                            <div className="flex-1 flex flex-col items-center justify-center p-8">
+                                <div className={`flex flex-col items-center gap-2 ${hasCustomBackground ? 'px-6 py-5 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs text-slate-700 dark:text-slate-200 shadow-sm border border-slate-200/60 dark:border-slate-800/60' : 'text-slate-400'}`}>
+                                <i className={`text-3xl ${isSelfChat ? 'fa-solid fa-cloud text-blue-500' : hasCustomBackground ? 'fa-regular fa-comments text-slate-500 dark:text-slate-300' : 'fa-regular fa-comments text-slate-300 dark:text-slate-600'}`} aria-hidden="true" />
                                 <span className="text-sm">{isGroupChat
                                     ? 'Chưa có tin nhắn nào trong phòng này'
                                     : isSelfChat
                                     ? 'Gửi ghi chú, ảnh hoặc tệp để lưu lại'
                                     : 'Chưa có tin nhắn nào giữa hai bạn'}</span>
+                                </div>
                             </div>
                         )}
 
@@ -1443,9 +1451,9 @@ export default function ChatArea({
                                     )}
                                     <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
                                         {!isSelf && (
-                                            <div className="flex items-center gap-2 mb-1">
+                                            <div className={`flex items-center gap-2 mb-1 ${hasCustomBackground ? 'px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs shadow-xs' : ''}`}>
                                                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{getDisplayName(nicknames, msg.name)}</span>
-                                                <span className="[font-size:0.6875rem] text-slate-400">{formatMessageTime(msg.createAt)}</span>
+                                                <span className={`[font-size:0.6875rem] ${hasCustomBackground ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400'}`}>{formatMessageTime(msg.createAt)}</span>
                                             </div>
                                         )}
                                         {isStickerOnly ? (
@@ -1645,7 +1653,7 @@ export default function ChatArea({
                                             </div>
                                         )}
                                         {isSelf && (
-                                            <span className="[font-size:0.6875rem] text-slate-400 mt-1 [padding:0_0.25rem]">
+                                            <span className={`[font-size:0.6875rem] mt-1 ${hasCustomBackground ? 'px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs text-slate-700 dark:text-slate-200 shadow-xs' : 'text-slate-400 [padding:0_0.25rem]'}`}>
                                                 {msg.sendFailed ? (
                                                     <span className="text-red-500">
                                                         <i className="fa-solid fa-circle-exclamation mr-1" aria-hidden="true" />Không thể gửi ·{' '}
@@ -1666,7 +1674,7 @@ export default function ChatArea({
                                     </div>
                                     <div className={`flex items-center gap-0.5 self-center shrink-0 ${isSelf ? 'flex-row-reverse' : ''}`}>
                                         <div data-reaction-picker className="relative">
-                                            <button type="button" onClick={() => toggleReactionPicker(msg.id)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 ${openReactionMessageId === msg.id ? 'opacity-100 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thả cảm xúc" aria-label="Thả cảm xúc" aria-haspopup="menu" aria-expanded={openReactionMessageId === msg.id}>
+                                            <button type="button" onClick={() => toggleReactionPicker(msg.id)} className={`w-7 h-7 rounded-full border-0 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 ${hasCustomBackground ? 'bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 shadow-xs' : 'bg-transparent text-slate-400'} ${openReactionMessageId === msg.id ? 'opacity-100 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thả cảm xúc" aria-label="Thả cảm xúc" aria-haspopup="menu" aria-expanded={openReactionMessageId === msg.id}>
                                                 <i className="fa-regular fa-face-smile" aria-hidden="true" />
                                             </button>
                                             {openReactionMessageId === msg.id && (
@@ -1682,7 +1690,7 @@ export default function ChatArea({
                                             )}
                                         </div>
                                         <div data-message-menu className="relative">
-                                        <button type="button" onClick={(e) => toggleMessageMenu(msg.id, e.currentTarget)} className={`w-7 h-7 rounded-full border-0 bg-transparent text-slate-400 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 ${openMenuMessageId === msg.id ? 'opacity-100 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thao tác" aria-label="Thao tác với tin nhắn" aria-haspopup="menu" aria-expanded={openMenuMessageId === msg.id}>
+                                        <button type="button" onClick={(e) => toggleMessageMenu(msg.id, e.currentTarget)} className={`w-7 h-7 rounded-full border-0 flex items-center justify-center cursor-pointer transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 ${hasCustomBackground ? 'bg-white/80 dark:bg-slate-900/80 text-slate-600 dark:text-slate-300 shadow-xs' : 'bg-transparent text-slate-400'} ${openMenuMessageId === msg.id ? 'opacity-100 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200' : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100'}`} title="Thao tác" aria-label="Thao tác với tin nhắn" aria-haspopup="menu" aria-expanded={openMenuMessageId === msg.id}>
                                             <i className="fa-solid fa-ellipsis" aria-hidden="true" />
                                         </button>
                                         {openMenuMessageId === msg.id && (

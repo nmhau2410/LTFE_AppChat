@@ -15,6 +15,7 @@ import HideMessageModal from './HideMessageModal'
 import ForwardModal from './ForwardModal'
 import CreatePollModal, { type NewPoll } from './CreatePollModal'
 import CameraModal from './CameraModal'
+import ImageEditorModal from './ImageEditorModal'
 import ContactCard from './ContactCard'
 import SendContactCardModal from './SendContactCardModal'
 import ReactionListModal from './ReactionListModal'
@@ -269,6 +270,7 @@ export default function ChatArea({
     const [selectedFiles, setSelectedFiles] = useState<File[]>([])
     const [showCamera, setShowCamera] = useState(false)
     const [previewUrls, setPreviewUrls] = useState<string[]>([])
+    const [editingImageIndex, setEditingImageIndex] = useState<number | null>(null)
     const [selectedDocFiles, setSelectedDocFiles] = useState<File[]>([])
     const [lightboxOpen, setLightboxOpen] = useState(false)
     const [lightboxImages, setLightboxImages] = useState<string[]>([])
@@ -450,6 +452,18 @@ export default function ChatArea({
         previewUrls.forEach((url) => URL.revokeObjectURL(url))
         setSelectedFiles([])
         setPreviewUrls([])
+        setEditingImageIndex(null)
+    }
+    const handleSaveEditedImage = (editedFile: File) => {
+        if (editingImageIndex === null) return
+        const idx = editingImageIndex
+        if (previewUrls[idx]) {
+            URL.revokeObjectURL(previewUrls[idx])
+        }
+        const nextUrl = URL.createObjectURL(editedFile)
+        setSelectedFiles((prev) => prev.map((f, i) => (i === idx ? editedFile : f)))
+        setPreviewUrls((prev) => prev.map((u, i) => (i === idx ? nextUrl : u)))
+        setEditingImageIndex(null)
     }
     const MAX_DOC_SIZE = 25 * 1024 * 1024
     const handleDocFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1682,10 +1696,7 @@ export default function ChatArea({
                                             </div>
                                         ) : (
                                             <div
-                                                className={`relative ${!extracted.text && !extracted.replyTo && (hasImages || hasVideos) && !hasFiles ? 'p-1.5' : '[padding:0.625rem_1.125rem]'} text-sm [line-height:1.45] [word-break:break-word] ${isSelf
-                                                    ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]'
-                                                    : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'
-                                                    }`}
+                                                className={`relative ${!extracted.text && !extracted.replyTo && (hasImages || hasVideos) && !hasFiles && !hasStickers ? 'p-0 bg-transparent rounded-xl' : `[padding:0.625rem_1.125rem] ${isSelf ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'}`} text-sm [line-height:1.45] [word-break:break-word]`}
                                             >
                                                 {pinBadge}
                                                 {extracted.replyTo && (
@@ -2005,6 +2016,11 @@ export default function ChatArea({
                                                 </div>) : (
                                         <img src={url} alt={`Ảnh xem trước ${idx + 1}`} className="w-full h-full object-cover"/>
                                             )}
+                                        {!isVideo && (
+                                            <button type="button" onClick={() => setEditingImageIndex(idx)} className="absolute bottom-1 left-1 px-1.5 py-0.5 bg-black/65 hover:bg-blue-600 text-white rounded text-[9px] font-semibold cursor-pointer transition border-0 flex items-center gap-1" title="Chỉnh sửa ảnh" aria-label="Chỉnh sửa">
+                                                <i className="fa-solid fa-pen text-[8px]" aria-hidden="true" />
+                                                <span>Chỉnh sửa</span>
+                                            </button>)}
                                         <button type="button" onClick={() => handleRemoveSelectedFile(idx)} className="absolute top-1 right-1 w-5 h-5 bg-black/60 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-[10px] cursor-pointer transition border-0 disabled:opacity-50" title="Xóa tệp này">
                                             <i className="fa-solid fa-xmark" aria-hidden="true" />
                                         </button>
@@ -2126,6 +2142,7 @@ export default function ChatArea({
             <HideMessageModal isOpen={showHideModal} onClose={() => setShowHideModal(false)} onConfirm={handleHideMessage} />
             <ForwardModal message={forwardMessage} onClose={() => setForwardMessage(null)} />
             <CameraModal isOpen={showCamera} onClose={() => setShowCamera(false)} onSend={(file) => { dispatch(sendChat({ text: '', images: [file] })).unwrap().catch((err) => notifySendFailed(err, 'Gửi ảnh thất bại')) }} />
+            <ImageEditorModal isOpen={editingImageIndex !== null && Boolean(previewUrls[editingImageIndex])} imageUrl={editingImageIndex !== null ? (previewUrls[editingImageIndex] ?? null) : null} fileName={editingImageIndex !== null ? (selectedFiles[editingImageIndex]?.name ?? 'edited-image.png') : 'edited-image.png'} mimeType={editingImageIndex !== null ? selectedFiles[editingImageIndex]?.type : undefined} onSave={handleSaveEditedImage} onClose={() => setEditingImageIndex(null)}/>
             <SendContactCardModal isOpen={showContactCard} partner={!isGroupChat && !isSelfChat ? activeName : undefined} onClose={() => setShowContactCard(false)} onSend={handleSendContactCard} />
             <CreatePollModal isOpen={showCreatePoll} onClose={() => setShowCreatePoll(false)} onCreate={handleCreatePoll} />
             <ReactionListModal isOpen={Boolean(reactionModalState)} groups={reactionModalState ? (reactionsByMessageId.get(reactionModalState.messageId)?.groups ?? []) : []} initialEmoji={reactionModalState?.initialEmoji} onClose={() => setReactionModalState(null)}/>

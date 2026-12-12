@@ -7,6 +7,7 @@ import AppearanceTab from './AppearanceTab'
 import PrivacyTab from './PrivacyTab'
 import QuickRepliesTab from './QuickRepliesTab'
 import NotificationTab from './NotificationTab'
+import MyStatsTab from './MyStatsTab'
 export default function Settings() {
     const [activeTab, setActiveTab] = useState('profile')
 
@@ -16,6 +17,7 @@ export default function Settings() {
         privacy: 'Quyền riêng tư',
         quickReplies: 'Câu trả lời nhanh',
         notifications: 'Thông báo',
+        stats: 'Thống kê của tôi',
         contact: 'Liên hệ & Trợ giúp',
     }
 
@@ -32,6 +34,7 @@ export default function Settings() {
                         {activeTab === 'privacy' && <PrivacyTab />}
                         {activeTab === 'quickReplies' && <QuickRepliesTab />}
                         {activeTab === 'notifications' && <NotificationTab />}
+                        {activeTab === 'stats' && <MyStatsTab />}
                         {activeTab === 'contact' && <div>Liên hệ & Trợ giúp</div>}
                     </div>
                 </div>

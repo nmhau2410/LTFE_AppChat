@@ -28,6 +28,13 @@ const RELOGIN_REJECTED_MAX_DELAY_MS = 15_000
 
 class SessionRejectedError extends Error {}
 class ReLoginRejectedError extends Error {}
+class ServerRejectedError extends Error {}
+const SERVER_REJECT_WINDOW_MS = 10 * 60_000
+ws.subscribe(WsEvent.RE_LOGIN, (res) => {
+    const code = (res.data as { RE_LOGIN_CODE?: string } | undefined)?.RE_LOGIN_CODE
+    const session = loadSession()
+    if (res.status === 'success' && code && session && !isOtherTabSession(session)) updateSessionCode(session, code)
+})
 
 const getReLoginRejectedDelay = (rejectedCount: number) =>
     Math.min(RELOGIN_REJECTED_INITIAL_DELAY_MS * 2 ** (rejectedCount - 1), RELOGIN_REJECTED_MAX_DELAY_MS)
@@ -92,7 +99,7 @@ const reLoginWithStoredSession = async () => {
         const response = await ws.request<{ RE_LOGIN_CODE: string }>(WsEvent.RE_LOGIN, {
             user: session.user,
             code: session.code,
-        }, 4000)
+        })
         const code = response.data?.RE_LOGIN_CODE
         if (!code) throw new SessionRejectedError('Máy chủ không trả về mã phiên mới')
         updateSessionCode(session, code)
@@ -100,7 +107,7 @@ const reLoginWithStoredSession = async () => {
     } catch (error) {
         if (error instanceof WsServerError) {
             if (loadSession()?.code !== session.code) throw new ReLoginRejectedError(error.message)
-            throw new SessionRejectedError(error.message)
+            throw new ServerRejectedError(error.message)
         }
         throw error
     }
@@ -118,6 +125,7 @@ export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
         try {
             await ws.recover(async () => {
                 let rejectedCount = 0
+                let firstRejectAt = 0
                 for (let attempt = 0; isStillLoggedIn(); attempt++) {
                     if (shouldResetAttempt) {
                         attempt = 0
@@ -135,6 +143,13 @@ export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
                         return
                     } catch (error) {
                         if (error instanceof SessionRejectedError) throw error
+                        if (error instanceof ServerRejectedError) {
+                            console.warn('[Socket] RE_LOGIN bị máy chủ từ chối, thử lại:', error.message)
+                            firstRejectAt ||= Date.now()
+                            if (Date.now() - firstRejectAt > SERVER_REJECT_WINDOW_MS) throw new SessionRejectedError(error.message)
+                            ws.dropConnection()
+                            rejectedCount++
+                        }
                         if (error instanceof ReLoginRejectedError) {
                             console.warn('[Socket] RE_LOGIN bị máy chủ từ chối:', error.message)
                             rejectedCount++

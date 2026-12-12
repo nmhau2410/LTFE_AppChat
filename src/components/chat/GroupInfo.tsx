@@ -103,6 +103,7 @@ export default function GroupInfo({
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
     const currentAvatar = groupAvatars[groupName]
     const [isUploading, setIsUploading] = useState(false)
+    const [avatarMenu, setAvatarMenu] = useState(false)
     const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [isMembersOpen, setIsMembersOpen] = useState(true)
@@ -165,17 +166,6 @@ export default function GroupInfo({
         setCopied(true)
         setTimeout(() => setCopied(false), 2000)
     }
-    const handleShareLink = async () => {
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: `Tham gia nhóm ${groupName}`, url: inviteLink })
-            } catch {
-            }
-            return
-        }
-        handleCopyLink()
-        toast.success('Đã sao chép link tham gia nhóm')
-    }
     const handleMessagePrivately = (name: string) => {
         setActiveMenuMemberId(null)
         dispatch(setCurrentChatTarget({ name, type: 0 }))
@@ -236,6 +226,7 @@ export default function GroupInfo({
         } catch {}
     }
     const groupInitial = groupName.trim().charAt(0).toUpperCase() || 'P'
+    if (showBackgroundPicker) return <BackgroundPickerModal isOpen wide conversationKey={historyKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
     if (storageTab) return <StorageView messages={messages} tab={storageTab} wide onTabChange={setStorageTab} onBack={() => setStorageTab(null)} />
     return (
         <aside className="[width:21.5rem] h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin nhóm hội thoại">            <div className="flex items-center justify-between [padding:1rem_1.125rem_0.875rem_1.125rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
@@ -279,18 +270,21 @@ export default function GroupInfo({
                             </div>
                             <button type="button" onClick={(e) => {
                                     e.stopPropagation()
-                                    fileInputRef.current?.click()
+                                    if (currentAvatar) setAvatarMenu((v) => !v)
+                                    else fileInputRef.current?.click()
                                 }} disabled={isUploading} className="absolute [bottom:0] [right:0] [width:1.625rem] [height:1.625rem] rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [border:2px_solid_var(--palette-ffffff)] dark:[border-color:var(--color-slate-900)] flex items-center justify-center [font-size:0.6875rem] cursor-pointer [box-shadow:0_1px_2px_rgba(0,_0,_0,_0.1)] [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Thay đổi ảnh nhóm" aria-label="Thay đổi ảnh nhóm">
                                 {isUploading ? (<i className="fa-solid fa-spinner fa-spin text-[10px]" aria-hidden="true" />) : (
                                 <i className="fa-solid fa-camera" aria-hidden="true" />
                                 )}
                             </button>
+                            {avatarMenu && <>
+                                <div className="fixed inset-0 z-30" onClick={() => setAvatarMenu(false)} />
+                                <div className="absolute left-1/2 top-full mt-2 -translate-x-1/2 z-40 w-36 py-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg" role="menu" onClick={() => setAvatarMenu(false)}>
+                                    <button type="button" role="menuitem" onClick={() => fileInputRef.current?.click()} className="w-full flex items-center gap-2.5 px-3 py-2 border-0 bg-transparent text-sm text-slate-700 dark:text-slate-200 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800"><i className="fa-solid fa-camera w-4 text-center text-slate-500" aria-hidden="true" />Đổi ảnh</button>
+                                    <button type="button" role="menuitem" onClick={handleRemoveAvatar} className="w-full flex items-center gap-2.5 px-3 py-2 border-0 bg-transparent text-sm text-red-600 dark:text-red-400 text-left cursor-pointer hover:bg-red-50 dark:hover:bg-red-950/30"><i className="fa-regular fa-trash-can w-4 text-center" aria-hidden="true" />Gỡ ảnh</button>
+                                </div>
+                            </>}
                             </div>
-                        {currentAvatar && (<div className="flex items-center gap-2 mb-3">
-                                <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="text-xs text-blue-600 dark:text-blue-400 hover:underline bg-transparent border-0 cursor-pointer font-medium p-0">Đổi ảnh</button>
-                                <span className="text-slate-300 dark:text-slate-600">•</span>
-                                <button type="button" onClick={handleRemoveAvatar} disabled={isUploading} className="text-xs text-red-500 hover:underline bg-transparent border-0 cursor-pointer font-medium p-0">Gỡ ảnh</button>
-                            </div>)}
                         <div className="flex items-center [gap:0.45rem] mb-5">
                             <span className="[font-size:1.05rem] font-bold text-slate-900 dark:text-slate-100">{groupName}</span>
                             <button type="button" onClick={() => openComingSoon('Đổi tên nhóm')} className="bg-transparent text-slate-500 dark:text-slate-400 border-0 w-6 h-6 rounded-full flex items-center justify-center [font-size:0.8125rem] cursor-pointer [transition:all_0.15s] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Đổi tên nhóm" aria-label="Đổi tên nhóm">
@@ -328,7 +322,7 @@ export default function GroupInfo({
                                     <i className="fa-solid fa-user-group text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
                                     <span>Thành viên nhóm ({displayMemberCount})</span>
                                 </div>
-                                <i className={`fa-solid fa-chevron-up text-slate-400 text-xs [transition:transform_0.2s_ease] [&.collapsed]:[transform:rotate(180deg)] ${isMembersOpen ? '' : 'collapsed'}`} aria-hidden="true" />
+                                <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMembersOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
                             </button>
                             {isMembersOpen && (
                                 <div className="flex flex-col gap-1 mt-1">
@@ -508,7 +502,7 @@ export default function GroupInfo({
                                     <button type="button" onClick={() => setShowQr(true)} className="bg-transparent border-0 text-slate-500 dark:text-slate-400 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700" title="Mã QR" aria-label="Mã QR">
                                         <i className="fa-solid fa-qrcode" aria-hidden="true" />
                                     </button>
-                                    <button type="button" onClick={() => void handleShareLink()} className="bg-transparent border-0 text-slate-500 dark:text-slate-400 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700" title="Chia sẻ liên kết" aria-label="Chia sẻ liên kết">
+                                    <button type="button" onClick={() => setShowInvite(true)} className="bg-transparent border-0 text-slate-500 dark:text-slate-400 cursor-pointer p-1 [border-radius:0.25rem] [font-size:0.8125rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700" title="Mời bạn bè vào nhóm" aria-label="Mời bạn bè vào nhóm">
                                         <i className="fa-solid fa-share-nodes" aria-hidden="true" />
                                     </button>
                                 </div>
@@ -556,7 +550,6 @@ export default function GroupInfo({
                 initialIndex={lightboxIndex}
                 onClose={() => setLightboxOpen(false)}
             />
-            <BackgroundPickerModal isOpen={showBackgroundPicker} conversationKey={historyKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
             <GroupStatsModal isOpen={showStatsModal} groupName={groupName} messages={messages} onClose={() => setShowStatsModal(false)} />
             <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} targetName={groupName} onVerified={() => {
                     const mode = showSecretPinModal

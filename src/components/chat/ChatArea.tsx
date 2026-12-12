@@ -31,7 +31,7 @@ import EmojiPickerPopover from './EmojiPickerPopover'
 import StickerPickerPopover from './StickerPickerPopover'
 import { Emoji, EmojiStyle } from 'emoji-picker-react'
 import { EMOJI_SHORTCUTS, LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, MAX_PINNED_MESSAGES } from '@/constants/chatConstants'
-import { findEffect, playEffect } from '@/utils/chatEffect'
+import { DEFAULT_EFFECTS, findEffect, playMessageEffect, toMessageEffect } from '@/utils/chatEffect'
 import { computeChatStats, saveConversationStats } from '@/utils/chatStats'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
@@ -191,6 +191,7 @@ export default function ChatArea({
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
     const effectOn = useAppSelector((state) => state.ui.effectOn)
+    const effects = useAppSelector((state) => state.ui.effects)
     const emojiShortcutOn = useAppSelector((state) => state.ui.emojiShortcutOn)
     const quickReplies = useAppSelector((state) => state.ui.quickReplies)
     const historyClearedAt = useAppSelector((state) => currentChatTarget ? state.ui.historyClearedAt[getConversationPinKey(currentChatTarget.name, currentChatTarget.type)] : undefined)
@@ -585,7 +586,8 @@ export default function ChatArea({
         if (parseSystemMessage(lastVisibleMessage.mes).isSystem) return
         const extracted = extractMessageContent(lastVisibleMessage.mes)
         if (extracted.hasAttachments || !extracted.text.trim()) return
-        const effect = findEffect(extracted.text)
+        const found = extracted.effect ? null : findEffect(extracted.text, effects)
+        const effect = extracted.effect ?? (found ? toMessageEffect(found) : null)
         if (!effect) return
         const sig = `${lastVisibleMessage.name}|${lastVisibleMessage.mes}`
         const nowTs = Date.now()
@@ -595,8 +597,8 @@ export default function ChatArea({
         }
         playedEffectIdsRef.current.add(lastVisibleMessage.id)
         lastPlayedSigRef.current = { sig, at: nowTs }
-        playEffect(effect)
-    }, [lastVisibleMessage, effectOn])
+        playMessageEffect(effect)
+    }, [lastVisibleMessage, effectOn, effects])
     const latestComposerRef = useRef<Omit<ComposerDraft, 'html'>>({ text: '', files: [], previewUrls: [], docFiles: [] })
     useLayoutEffect(() => {
         latestComposerRef.current = { text: inputValue, files: selectedFiles, previewUrls, docFiles: selectedDocFiles }
@@ -889,6 +891,7 @@ export default function ChatArea({
         setShowContactCard(false)
         dispatch(sendChat(createContactCardPayload(user))).unwrap().catch((err) => notifySendFailed(err, 'Gửi danh thiếp thất bại'))
     }
+    const [showMore, setShowMore] = useState(false)
     const [locating, setLocating] = useState(false)
     const handleSendLocation = () => {
         if (!navigator.geolocation) return toast.error('Trình duyệt không hỗ trợ lấy vị trí')
@@ -1180,7 +1183,9 @@ export default function ChatArea({
         setSelectedDocFiles([])
         setReplyTarget(null)
         editorRef.current?.focus()
-        dispatch(sendChat({ text: savedInput, images: imageFiles, videos: videoFiles, files: savedDocFiles, replyTo: savedReply })).unwrap().catch((err) => {
+        const mine = effectOn && savedFiles.length === 0 && savedDocFiles.length === 0 ? findEffect(savedInput, effects) : null
+        const effect = mine && !(mine.builtin && findEffect(savedInput, DEFAULT_EFFECTS)?.id === mine.id) ? toMessageEffect(mine) : undefined
+        dispatch(sendChat({ text: savedInput, images: imageFiles, videos: videoFiles, files: savedDocFiles, replyTo: savedReply, effect })).unwrap().catch((err) => {
             if (err !== SEND_CHAT_DELIVERY_FAILED && err !== SEND_CHAT_ALREADY_DELIVERED) {
                 setInputValue(savedInput)
                 setEditorHtml(savedHtml)
@@ -1319,14 +1324,10 @@ export default function ChatArea({
                         </div>
                     )}
                     <div className="flex flex-col min-w-0">
-                        <span className="[font-size:1.0625rem] font-bold text-slate-900 dark:text-slate-100 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
-                            {headerDisplayName}
-                        </span>
-                        {hasHeaderNickname && (
-                            <span className="text-[11px] text-slate-400 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">
-                                @{activeName}
-                            </span>
-                        )}
+                        <div className="flex items-baseline gap-1.5 min-w-0">
+                            <span className="[font-size:1.0625rem] font-bold text-slate-900 dark:text-slate-100 [letter-spacing:-0.015em] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">{headerDisplayName}</span>
+                            {hasHeaderNickname && <span className="shrink-0 max-w-[45%] text-xs text-slate-400 whitespace-nowrap overflow-hidden [text-overflow:ellipsis] leading-tight">@{activeName}</span>}
+                        </div>
                         {isSelfChat ? (
                             <span className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">
                                 Lưu tin nhắn, ảnh và tệp của bạn
@@ -2057,6 +2058,19 @@ export default function ChatArea({
                             <button type="button" onClick={() => toggleFormat('ol')} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 ${activeFormats['ol'] ? 'active' : ''}`} title="Danh sách số">
                                 <i className="fa-solid fa-list-ol" aria-hidden="true" />
                             </button>
+                            <div className="[width:1px] [height:1.125rem] bg-slate-300 dark:bg-slate-600 [margin:0_0.375rem]" />
+                            <div className="relative">
+                                <button type="button" onClick={() => setShowMore((v) => !v)} className={`[min-width:1.875rem] [height:1.875rem] [padding:0_0.35rem] [border-radius:0.375rem] border-0 bg-transparent text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer [transition:all_0.15s_ease] hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 ${showMore ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : ''}`} title="Thêm" aria-label="Thêm" aria-expanded={showMore}><i className="fa-solid fa-ellipsis" aria-hidden="true" /></button>
+                                {showMore && <>
+                                    <div className="fixed inset-0 z-30" onClick={() => setShowMore(false)} />
+                                    <div className="absolute left-0 bottom-full mb-2 z-40 w-48 p-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-lg" role="menu" onClick={() => setShowMore(false)}>
+                                        <button type="button" role="menuitem" onClick={() => setShowCamera(true)} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg border-0 bg-transparent text-sm text-slate-700 dark:text-slate-200 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"><i className="fa-solid fa-camera w-5 text-center text-slate-500 dark:text-slate-400" aria-hidden="true" />Chụp ảnh</button>
+                                        <button type="button" role="menuitem" onClick={() => setShowContactCard(true)} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg border-0 bg-transparent text-sm text-slate-700 dark:text-slate-200 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"><i className="fa-regular fa-address-card w-5 text-center text-slate-500 dark:text-slate-400" aria-hidden="true" />Gửi danh thiếp</button>
+                                        <button type="button" role="menuitem" onClick={handleSendLocation} disabled={locating} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg border-0 bg-transparent text-sm text-slate-700 dark:text-slate-200 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"><i className={`fa-solid ${locating ? 'fa-spinner fa-spin' : 'fa-location-dot'} w-5 text-center text-slate-500 dark:text-slate-400`} aria-hidden="true" />Gửi vị trí</button>
+                                        {isGroupChat && <button type="button" role="menuitem" onClick={() => setShowCreatePoll(true)} className="w-full flex items-center gap-3 px-3 py-2 rounded-lg border-0 bg-transparent text-sm text-slate-700 dark:text-slate-200 text-left cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"><i className="fa-solid fa-square-poll-vertical w-5 text-center text-slate-500 dark:text-slate-400" aria-hidden="true" />Tạo bình chọn</button>}
+                                    </div>
+                                </>}
+                            </div>
                         </div>
                         {linkBox && (
                             <div className="flex flex-wrap items-center gap-2 [padding:0.5rem_1rem] border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
@@ -2138,9 +2152,6 @@ export default function ChatArea({
                             <button type="button" onClick={() => fileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Gửi hình ảnh, video" aria-label="Gửi hình ảnh, video">
                                 <i className="fa-regular fa-image" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => setShowCamera(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Chụp ảnh" aria-label="Chụp ảnh">
-                                <i className="fa-solid fa-camera" aria-hidden="true" />
-                            </button>
                             <input type="file" ref={docFileInputRef} onChange={handleDocFileSelect} multiple className="hidden"/>
                             <button type="button" onClick={() => docFileInputRef.current?.click()} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50" title="Đính kèm tệp tin" aria-label="Đính kèm tệp tin">
                                 <i className="fa-solid fa-paperclip" aria-hidden="true" />
@@ -2148,17 +2159,6 @@ export default function ChatArea({
                             <button type="button" onClick={() => setRecordKey(conversationKey)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Ghi âm tin nhắn thoại" aria-label="Ghi âm tin nhắn thoại">
                                 <i className="fa-solid fa-microphone" aria-hidden="true" />
                             </button>
-                            <button type="button" onClick={() => setShowContactCard(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Gửi danh thiếp" aria-label="Gửi danh thiếp">
-                                <i className="fa-regular fa-address-card" aria-hidden="true" />
-                            </button>
-                            <button type="button" onClick={handleSendLocation} disabled={locating} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 disabled:opacity-50 disabled:cursor-wait" title="Gửi vị trí" aria-label="Gửi vị trí">
-                                <i className={`fa-solid ${locating ? 'fa-spinner fa-spin' : 'fa-location-dot'}`} aria-hidden="true" />
-                            </button>
-                            {isGroupChat && (
-                            <button type="button" onClick={() => setShowCreatePoll(true)} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 flex items-center justify-center [font-size:1.05rem] cursor-pointer [transition:all_0.15s_ease] shrink-0 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100" title="Bình chọn" aria-label="Bình chọn">
-                                <i className="fa-solid fa-square-poll-vertical" aria-hidden="true" />
-                            </button>
-                            )}
                             <button
                                 ref={stickerButtonRef}
                                 type="button"

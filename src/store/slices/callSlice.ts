@@ -3,7 +3,7 @@ import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
 import type { ChatMessageItem } from '@/types/chat'
 import { parseSystemMessage } from '@/utils/messageUtil'
-import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
+import { backupRestored, login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { getPeopleChatMes, getRoomChatMes, messagesFetched, parseDateSafe, receiveChatMessage, retrySendChat, sendChat } from './chatSlice'
 
 export interface CallInfo {
@@ -89,7 +89,7 @@ const callSlice = createSlice({
             .addCase(sessionExpired, resetCall)
             .addCase(messagesFetched, (s, a) => addCallMessages(s, a.payload))
             .addCase(receiveChatMessage, (s, a) => addCallMessages(s, ['message' in a.payload ? a.payload.message : a.payload]))
-            .addMatcher(isAnyOf(login.fulfilled, restoreSession.fulfilled), (s, a) => {s.owner = a.payload.user; s.history = loadHistory(a.payload.user); const seen = loadSeen(a.payload.user); s.missedSeenAt = seen.all; s.chatSeen = seen.chats})
+            .addMatcher(isAnyOf(login.fulfilled, restoreSession.fulfilled, backupRestored), (s, a) => {s.owner = a.payload.user; s.history = loadHistory(a.payload.user); const seen = loadSeen(a.payload.user); s.missedSeenAt = seen.all; s.chatSeen = seen.chats})
             .addMatcher(isAnyOf(getRoomChatMes.fulfilled, getPeopleChatMes.fulfilled), (s, a) => addCallMessages(s, a.payload.chatMess))
             .addMatcher(isAnyOf(sendChat.fulfilled, retrySendChat.fulfilled), (s, a) => addCallMessages(s, [a.payload.message]))
     },

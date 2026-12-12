@@ -32,6 +32,7 @@ interface BackgroundPickerModalProps {
     isOpen: boolean
     conversationKey: string
     currentBackground?: string
+    wide?: boolean
     onClose: () => void
 }
 const MAX_BG_FILE_SIZE = 10 * 1024 * 1024
@@ -39,6 +40,7 @@ export default function BackgroundPickerModal({
     isOpen,
     conversationKey,
     currentBackground,
+    wide,
     onClose,
 }: BackgroundPickerModalProps) {
     const dispatch = useAppDispatch()
@@ -78,59 +80,37 @@ export default function BackgroundPickerModal({
     }
     const hasCustomImage = isImageBackground(currentBackground)
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none" role="dialog" aria-modal="true" aria-labelledby="bg-picker-title" onClick={onClose}>
-            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 dark:border-slate-800">
-                    <h3 id="bg-picker-title" className="m-0 text-sm font-bold text-slate-900 dark:text-slate-100">
-                        Đổi hình nền cuộc trò chuyện
-                    </h3>
-                    <button type="button" onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center bg-transparent border-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition" aria-label="Đóng">
-                        <i className="fa-solid fa-xmark" aria-hidden="true" />
-                    </button>
-                </div>
-                <div className="p-4 flex flex-col gap-4">
-                    <div>
-                        <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">
-                            Màu &amp; Gradient có sẵn
-                        </div>
-                        <div className="grid grid-cols-4 gap-2.5">
-                            {CHAT_BACKGROUNDS.map((preset) => {
-                                const isSelected = currentBackground === preset.value
-                                return (
-                                    <button key={preset.id} type="button" onClick={() => handleSelectPreset(preset.value)} title={preset.label} aria-label={preset.label} aria-pressed={isSelected} style={{ background: preset.value }} className={`h-14 rounded-xl border-2 cursor-pointer flex items-center justify-center transition hover:scale-105 ${
-                                            isSelected ? 'border-blue-600 ring-2 ring-blue-500/30' : 'border-slate-200 dark:border-slate-700'
-                                        }`}>
-                                        {isSelected && (
-                                            <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-xs flex items-center justify-center shadow-sm">
-                                                <i className="fa-solid fa-check" aria-hidden="true" />
-                                            </span>
-                                        )}
-                                    </button>
-                                )
-                            })}
-                        </div>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden"/>
-                        <button type="button" disabled={isUploading} onClick={() => fileInputRef.current?.click()} className="w-full py-2.5 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60 disabled:cursor-wait">
-                            <i className={`fa-solid ${isUploading ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'} text-blue-600 dark:text-blue-400`} aria-hidden="true"/>
-                            <span>{isUploading ? 'Đang tải ảnh lên' : 'Tải ảnh từ thiết bị lên'}</span>
-                        </button>
-                        {hasCustomImage && (
-                            <div className="flex items-center gap-2.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                                <img src={currentBackground} alt="Hình nền hiện tại" className="w-10 h-10 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-700"/>
-                                <span className="text-xs text-slate-600 dark:text-slate-300 flex-1 truncate">
-                                    Đang dùng ảnh nền tùy chỉnh
-                                </span>
-                            </div>
-                        )}
-                    </div>
-                </div>
-                <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
-                    <button type="button" disabled={!currentBackground || isUploading} onClick={handleResetDefault} className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-45 disabled:cursor-not-allowed transition">Về mặc định</button>
-                    <button type="button" onClick={onClose} className="px-4 py-1.5 rounded-lg border-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer transition">Xong</button>
-                </div>
+        <aside className={`${wide ? '[width:21.5rem]' : 'w-80'} h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none`} aria-labelledby="bg-picker-title">
+            <div className="flex items-center gap-2 px-3 h-16 shrink-0 border-b border-slate-100 dark:border-slate-800">
+                <button type="button" onClick={onClose} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Quay lại"><i className="fa-solid fa-chevron-left" aria-hidden="true" /></button>
+                <h3 id="bg-picker-title" className="flex-1 m-0 text-center text-base font-bold text-slate-900 dark:text-slate-100 pr-8">Hình nền</h3>
             </div>
-        </div>
+            <div className="flex-1 overflow-y-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <button type="button" onClick={handleResetDefault} disabled={isUploading} aria-pressed={!currentBackground} className="w-full flex items-center gap-3 px-4 py-1.5 border-0 bg-transparent text-left cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                    <span className="w-9 h-9 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950" />
+                    <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">Mặc định</span>
+                    {!currentBackground && <i className="fa-solid fa-circle-check text-blue-600 dark:text-blue-400" aria-hidden="true" />}
+                </button>
+                {CHAT_BACKGROUNDS.map((preset) => (
+                    <button key={preset.id} type="button" onClick={() => handleSelectPreset(preset.value)} aria-pressed={currentBackground === preset.value} className="w-full flex items-center gap-3 px-4 py-1.5 border-0 bg-transparent text-left cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                        <span className="w-9 h-9 rounded-lg shrink-0 border border-slate-200 dark:border-slate-700" style={{ background: preset.value }} />
+                        <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">{preset.label}</span>
+                        {currentBackground === preset.value && <i className="fa-solid fa-circle-check text-blue-600 dark:text-blue-400" aria-hidden="true" />}
+                    </button>
+                ))}
+                {hasCustomImage && (
+                    <div className="flex items-center gap-3 px-4 py-1.5">
+                        <img src={currentBackground} alt="Hình nền hiện tại" className="w-9 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-700" />
+                        <span className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">Ảnh của bạn</span>
+                        <i className="fa-solid fa-circle-check text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                    </div>
+                )}
+                <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
+                <button type="button" disabled={isUploading} onClick={() => fileInputRef.current?.click()} className="w-full flex items-center gap-3 px-4 py-1.5 border-0 bg-transparent text-left cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/60 disabled:opacity-60 disabled:cursor-wait">
+                    <span className="w-9 h-9 rounded-lg shrink-0 border border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-blue-600 dark:text-blue-400"><i className={`fa-solid ${isUploading ? 'fa-spinner fa-spin' : 'fa-image'}`} aria-hidden="true" /></span>
+                    <span className="flex-1 text-sm font-medium text-blue-600 dark:text-blue-400">{isUploading ? 'Đang tải ảnh lên…' : 'Chọn ảnh từ máy'}</span>
+                </button>
+            </div>
+        </aside>
     )
 }

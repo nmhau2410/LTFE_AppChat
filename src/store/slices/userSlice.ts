@@ -1,5 +1,5 @@
 import toast from 'react-hot-toast'
-import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createAction, createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import ws, { WsServerError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
 import { IN_OTHER_TAB_MESSAGE, clearSession, isSessionValid, isUsedInOtherTab, loadSession, saveSession, takeOverOtherTab, updateSessionCode } from '@/utils/session'
@@ -159,6 +159,7 @@ export const checkMultipleUsersOnline = createAsyncThunk<
     },
 )
 
+export const backupRestored = createAction<{ user: string }>('user/backupRestored')
 export const register = createAsyncThunk<
     string,
     { user: string; pass: string },
@@ -340,6 +341,9 @@ const userSlice = createSlice({
             .addCase(restoreSession.fulfilled, (s, a) => {
                 s.currentUser = a.payload.user
                 s.authStatus = 'authenticated'
+                s.profile = loadStoredProfile(a.payload.user) ?? getDefaultProfile(a.payload.user)
+            })
+            .addCase(backupRestored, (s, a) => {
                 s.profile = loadStoredProfile(a.payload.user) ?? getDefaultProfile(a.payload.user)
             })
             .addCase(restoreSession.rejected, (s, a) => {

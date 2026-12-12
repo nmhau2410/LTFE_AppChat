@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { hashSecretPin, setSecretPinHash } from '@/store/slices/uiSlice'
 interface SecretPinModalProps {
@@ -7,6 +7,28 @@ interface SecretPinModalProps {
     targetName?: string
     onVerified: () => void
     onClose: () => void
+}
+interface PinBoxesProps { id: string; value: string; autoFocus?: boolean; nextId?: string; onChange: (value: string) => void }
+function PinBoxes({ id, value, autoFocus, nextId, onChange }: PinBoxesProps) {
+    const refs = useRef<Array<HTMLInputElement | null>>([])
+    const focusAt = (i: number) => refs.current[Math.max(0, Math.min(3, i))]?.focus()
+    const update = (next: string) => {
+        onChange(next)
+        if (next.length === 4 && nextId) document.getElementById(`${nextId}-0`)?.focus()
+        else focusAt(next.length)
+    }
+    return (
+        <div className="flex justify-center gap-3">
+            {[0, 1, 2, 3].map((i) => (
+                <input key={i} id={`${id}-${i}`} ref={(el) => { refs.current[i] = el }} type="password" inputMode="numeric" autoComplete="off" autoFocus={autoFocus && i === 0} maxLength={1} value={value[i] ?? ''} aria-label={`Số thứ ${i + 1}`}
+                    onFocus={() => { if (i > value.length) focusAt(value.length) }}
+                    onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(-1); if (d) update((value.slice(0, i) + d + value.slice(i + 1)).slice(0, 4)) }}
+                    onKeyDown={(e) => { if (e.key !== 'Backspace') return; e.preventDefault(); const at = value[i] ? i : i - 1; if (at < 0) return; onChange(value.slice(0, at)); focusAt(at) }}
+                    onPaste={(e) => { e.preventDefault(); const p = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4); if (p) update(p) }}
+                    className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-xl font-bold text-slate-900 dark:text-slate-100 outline-none caret-transparent focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+            ))}
+        </div>
+    )
 }
 export default function SecretPinModal({
     isOpen,
@@ -81,7 +103,7 @@ export default function SecretPinModal({
     }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none" role="dialog" aria-modal="true" aria-labelledby="secret-pin-title" onClick={onClose}>
-            <form onSubmit={handleSubmit} className="w-full max-w-xs rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <form onSubmit={handleSubmit} className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex items-center gap-2">
                         <i className="fa-solid fa-lock text-blue-600 dark:text-blue-400 text-sm" aria-hidden="true" />
@@ -97,24 +119,18 @@ export default function SecretPinModal({
                     <p className="m-0 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                         {mode === 'setup' ? 'Lần đầu ẩn trò chuyện, hãy tạo mã PIN 4 số để bảo vệ và mở lại cuộc trò chuyện sau này.' : targetName ? `Nhập mã PIN 4 số để mở cuộc trò chuyện "${targetName}".` : 'Nhập mã PIN 4 số để mở cuộc trò chuyện đã ẩn.'}
                     </p>
-                    <div className="flex flex-col gap-1">
-                        <label htmlFor="secret-pin-input" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <div className="flex flex-col gap-2">
+                        <label htmlFor="secret-pin-input-0" className="text-xs font-medium text-slate-700 dark:text-slate-300">
                             Mã PIN (4 số)
                         </label>
-                        <input id="secret-pin-input" type="password" inputMode="numeric" autoFocus maxLength={4} value={pin} onChange={(e) => {
-                                setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                                setError('')
-                            }} placeholder="••••" className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base tracking-[0.5em] font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"/>
+                        <PinBoxes id="secret-pin-input" value={pin} autoFocus nextId={mode === 'setup' ? 'secret-pin-confirm' : undefined} onChange={(v) => { setPin(v); setError('') }} />
                     </div>
                     {mode === 'setup' && (
-                        <div className="flex flex-col gap-1">
-                            <label htmlFor="secret-pin-confirm" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                        <div className="flex flex-col gap-2">
+                            <label htmlFor="secret-pin-confirm-0" className="text-xs font-medium text-slate-700 dark:text-slate-300">
                                 Nhập lại mã PIN
                             </label>
-                            <input id="secret-pin-confirm" type="password" inputMode="numeric" maxLength={4} value={confirmPin} onChange={(e) => {
-                                    setConfirmPin(e.target.value.replace(/\D/g, '').slice(0, 4))
-                                    setError('')
-                                }} placeholder="••••" className="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base tracking-[0.5em] font-bold text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"/>
+                            <PinBoxes id="secret-pin-confirm" value={confirmPin} onChange={(v) => { setConfirmPin(v); setError('') }} />
                         </div>
                     )}
                     {error && (

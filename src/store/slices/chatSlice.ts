@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, isAnyOf, type PayloadAction, type ThunkAction, type ThunkDispatch, type UnknownAction } from '@reduxjs/toolkit'
+import { createAction, createAsyncThunk, createSlice, isAnyOf, type PayloadAction, type ThunkAction, type ThunkDispatch, type UnknownAction } from '@reduxjs/toolkit'
 import ws, { WsConnectionError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
@@ -7,7 +7,7 @@ import { login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { isUserBlockedForOwner } from './uiSlice'
 import { isUserMentioned } from '@/utils/richText'
 import { isClearedFromHistory, isHiddenMessage, type HiddenMessage } from './uiSlice'
-import { createMessagePayload, extractMessageContent, formatPreviewMessage, isPinAction, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
+import { createMessagePayload, extractMessageContent, formatPreviewMessage, isCallSignal, isPinAction, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
 import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 import toast from 'react-hot-toast'
@@ -278,14 +278,16 @@ export const getPeopleChatMes = createAsyncThunk<
 export const getConversationKey = (conversation: Pick<ConversationItem, 'name' | 'type'>) =>
     `${conversation.type}-${conversation.name.trim().toLowerCase()}`
 
+export const messagesFetched = createAction<ChatMessageItem[]>('chat/messagesFetched')
 const fetchLatestConversationMessage = async (conversation: ConversationItem, hidden: HiddenMessage[] = [], clearedAt?: number) => {
     const name = conversation.name.trim()
-    const messages = conversation.type === 1
+    const all = conversation.type === 1
         ? parseRoomChatMessages((await ws.request<Record<string, unknown>>(WsEvent.GET_ROOM_CHAT_MES, { name, page: 1 })).data ?? {}, name)
         : parsePeopleChatMessages((await ws.request<unknown>(WsEvent.GET_PEOPLE_CHAT_MES, { name, page: 1 })).data, name)
+    const messages = all.filter((m) => !isCallSignal(m.mes))
     const latest = findLatestMessage(messages)
     const latestShown = findLatestMessage(messages.filter((m) => !isHiddenMessage(hidden, m) && !isClearedFromHistory(clearedAt, m.createAt)))
-    return { latest: latestShown, isLatestHidden: Boolean(latest && latest !== latestShown) }
+    return { all, latest: latestShown, isLatestHidden: Boolean(latest && latest !== latestShown) }
 }
 
 export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[], ChatThunkConfig>(
@@ -295,7 +297,8 @@ export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[
         for (const conversation of conversations) {
             if (!getState().user.currentUser) return
             try {
-                const { latest, isLatestHidden } = await fetchLatestConversationMessage(conversation, getState().ui?.hidden, getState().ui?.historyClearedAt[getConversationKey(conversation)])
+                const { all, latest, isLatestHidden } = await fetchLatestConversationMessage(conversation, getState().ui?.hidden, getState().ui?.historyClearedAt[getConversationKey(conversation)])
+                dispatch(messagesFetched(all))
                 if (isLatestHidden) {
                     dispatch(chatSlice.actions.conversationPreviewReplaced({ conversation, message: latest }))
                 } else if (latest) {
@@ -1096,7 +1099,7 @@ export const chatSlice = createSlice({
             } else {
                 targetConversationName = isSelf ? incoming.to.trim() : incoming.name.trim()
             }
-            state.conversations = updateConversationList(state.conversations, targetConversationName, incoming.type, incoming.mes, incoming.createAt, incoming.name,)
+            if (!isCallSignal(incoming.mes)) state.conversations = updateConversationList(state.conversations, targetConversationName, incoming.type, incoming.mes, incoming.createAt, incoming.name,)
             const target = state.currentChatTarget
             const isTargetConversation = target !== null && target.type === incoming.type && target.name.trim().toLowerCase() === targetConversationName.toLowerCase()
             const isCloud = incoming.type === 0 && Boolean(currentLoggedInUser && targetConversationName.toLowerCase() === currentLoggedInUser.toLowerCase())
@@ -1181,7 +1184,7 @@ export const chatSlice = createSlice({
                 state.outbox = state.outbox.filter((m) => m.id !== removedMsg.id && (tempId ? m.id !== tempId : true))
                 const target = state.currentChatTarget
                 if (target) {
-                    const remainingInTarget = state.messages.filter((m) => isInConversation(m, target))
+                    const remainingInTarget = state.messages.filter((m) => isInConversation(m, target) && !isCallSignal(m.mes))
                     const lastRemaining = remainingInTarget[remainingInTarget.length - 1]
                     const conv = state.conversations.find((c) => c.type === target.type && c.name.trim().toLowerCase() === target.name.trim().toLowerCase(),)
                     if (conv) {

@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
 import { ZegoUIKitPrebuilt } from '@zegocloud/zego-uikit-prebuilt'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { CALL_LIMIT_MS, endCall, getCallStartTime, sendCallEnd, sendCallEndNow } from '@/store/slices/callSlice'
+import { CALL_LIMIT_MS, endCall, getCallMessage, getCallStartTime, sendCallEnd, sendCallEndNow, sendCallMessageNow, sendCallSignal } from '@/store/slices/callSlice'
 export default function CallModal() {
     const dispatch = useAppDispatch()
     const call = useAppSelector((state) => state.call.call)
@@ -31,6 +31,14 @@ export default function CallModal() {
         const lastPerson = () => !call.isGroup || membersRef.current.size === 0
         const endSender = () => (people().includes(call.caller) ? call.caller === currentUser : [...people()].sort()[0] === currentUser)
         let emptyTimer: ReturnType<typeof setTimeout> | undefined
+        let joined = false
+        const endIfEmpty = (text: string) => {
+            if (membersRef.current.size > 0 || leftRef.current) return
+            leftRef.current = true
+            toast(text)
+            dispatch(sendCallEnd(call))
+            dispatch(endCall())
+        }
         const warnTimer = setTimeout(() => toast('Cuộc gọi sẽ kết thúc sau 5 phút'), timeLeft - 5 * 60 * 1000)
         const limitTimer = setTimeout(() => {
             if (leftRef.current) return
@@ -39,7 +47,11 @@ export default function CallModal() {
             if (endSender()) dispatch(sendCallEnd(call))
             dispatch(endCall())
         }, timeLeft)
-        const handleCloseTab = () => {if (!leftRef.current && lastPerson()) sendCallEndNow(call)}
+        const handleCloseTab = () => {
+            if (joined) sendCallMessageNow(call, getCallMessage(call, 'call_leave', currentUser))
+            joined = false
+            if (!leftRef.current && lastPerson()) sendCallEndNow(call)
+        }
         window.addEventListener('pagehide', handleCloseTab)
         const token = ZegoUIKitPrebuilt.generateKitTokenForTest(appId, secret, call.roomId, currentUser, currentUser)
         const zp = ZegoUIKitPrebuilt.create(token)
@@ -50,13 +62,9 @@ export default function CallModal() {
             showScreenSharingButton: Boolean(call.isVideo), showTextChat: false, showLayoutButton: false,
             showRoomTimer: true, showLeavingView: false, showLeaveRoomConfirmDialog: false,
             onJoinRoom: () => {
-                emptyTimer = setTimeout(() => {
-                    if (membersRef.current.size > 0 || leftRef.current) return
-                    leftRef.current = true
-                    toast(call.isCaller ? 'Không có ai tham gia cuộc gọi' : 'Cuộc gọi đã kết thúc')
-                    dispatch(sendCallEnd(call))
-                    dispatch(endCall())
-                }, call.isCaller ? 60000 : 30000)
+                joined = true
+                dispatch(sendCallSignal({ call, action: 'call_join' }))
+                emptyTimer = setTimeout(() => endIfEmpty(call.isCaller ? 'Không có ai tham gia cuộc gọi' : 'Cuộc gọi đã kết thúc'), call.isCaller ? 60000 : 5000)
             },
             onUserJoin: (users) => {users.forEach((u) => membersRef.current.add(u.userID)); clearTimeout(emptyTimer)},
             onUserLeave: (users) => {
@@ -64,7 +72,13 @@ export default function CallModal() {
                 if (!call.isGroup && membersRef.current.size === 0 && !leftRef.current) {
                     leftRef.current = true
                     toast('Người kia đã kết thúc cuộc gọi')
+                    dispatch(sendCallEnd(call))
                     dispatch(endCall())
+                }
+                if (call.isGroup && membersRef.current.size === 0 && !leftRef.current) {
+                    toast('Chỉ còn mình bạn, cuộc gọi sẽ tự kết thúc sau 1 phút')
+                    clearTimeout(emptyTimer)
+                    emptyTimer = setTimeout(() => endIfEmpty('Không còn ai trong cuộc gọi'), 60000)
                 }
             },
             onLeaveRoom: () => {
@@ -76,6 +90,7 @@ export default function CallModal() {
         })
         return () => {
             window.removeEventListener('pagehide', handleCloseTab)
+            if (joined) dispatch(sendCallSignal({ call, action: 'call_leave' }))
             clearTimeout(emptyTimer)
             clearTimeout(warnTimer)
             clearTimeout(limitTimer)

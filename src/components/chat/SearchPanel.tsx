@@ -195,7 +195,7 @@ export default function SearchPanel({
                                 {allDirect.map((item) => {
                                     const isCloudItem = Boolean(currentUser && item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
                                     const displayName = isCloudItem ? 'Cloud của tôi' : getDisplayName(nicknames, item.name)
-                                    const palette = getAvatarPalette(displayName)
+                                    const palette = getAvatarPalette(item.name)
                                     const initial = getInitial(displayName)
                                     const isOnline = !isCloudItem && Boolean(userOnlineMap[item.name.trim()])
                                     return (

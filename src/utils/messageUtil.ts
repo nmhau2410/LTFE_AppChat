@@ -233,6 +233,17 @@ export function createGroupInvitePayload(senderName: string, room: string): stri
     const actor = senderName.trim() || 'Người dùng'
     return JSON.stringify({ systemAction: 'group_invite', room, text: `${actor} đã gửi lời mời vào nhóm ${room}` })
 }
+export const toMineText = (text: string, sender: string | undefined, me: string | null | undefined) => sender && me && sender.trim().toLowerCase() === me.trim().toLowerCase() && text.startsWith(sender.trim()) ? `Bạn${text.slice(sender.trim().length)}` : text
+export const formatCallDuration = (ms: number) => {
+    const sec = Math.max(0, Math.round(ms / 1000))
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60
+    return h > 0 ? `${h} giờ ${m} phút` : m > 0 ? `${m} phút ${s} giây` : `${s} giây`
+}
+export const createCallPayload = (user: string, roomId: string, isVideo: boolean) => JSON.stringify({ systemAction: 'call', roomId, video: isVideo, text: `${user} đã bắt đầu cuộc gọi ${isVideo ? 'video' : 'thoại'}` })
+export const isCallSignal = (mes?: string) => {
+    const sys = parseSystemMessage(mes)
+    return sys.isSystem && (sys.action === 'call_join' || sys.action === 'call_leave')
+}
 export const createContactCardPayload = (user: string) => JSON.stringify({ systemAction: 'contact_card', user: user.trim(), text: `Danh thiếp: ${user.trim()}` })
 
 export function createStickerPayload(stickerUrl: string, stickerName?: string, replyTo?: ReplyToData): string {

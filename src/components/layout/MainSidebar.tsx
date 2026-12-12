@@ -63,6 +63,9 @@ export default function MainSidebar() {
                     >
                         <i className="fa-solid fa-user-group text-lg"/>
                     </NavLink>
+                    <NavLink to="/calls" className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`} title="Cuộc gọi" aria-label="Cuộc gọi">
+                        <i className="fa-solid fa-phone text-lg"/>
+                    </NavLink>
                     <Link to="/chat?saved=1" className={`w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isSavedView ? 'active' : ''}`} title="Cuộc trò chuyện đã lưu" aria-label="Cuộc trò chuyện đã lưu" aria-current={isSavedView ? 'page' : undefined}>
                         <i className={`${isSavedView ? 'fa-solid' : 'fa-regular'} fa-bookmark text-lg`}/>
                     </Link>

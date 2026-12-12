@@ -123,7 +123,7 @@ export default function ConversationInfo({
     }
 
     const isOnline = Boolean(userOnlineMap[activeName.trim()])
-    const palette = getAvatarPalette(displayName || activeName)
+    const palette = getAvatarPalette(activeName)
     const initial = (displayName || activeName).trim().charAt(0).toUpperCase() || 'U'
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin hội thoại">

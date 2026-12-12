@@ -1,4 +1,4 @@
-import { Fragment, useState, useRef, useEffect, useLayoutEffect, useMemo, type KeyboardEvent } from 'react'
+import { Fragment, useState, useRef, useEffect, useLayoutEffect, useMemo, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -8,7 +8,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import toast from 'react-hot-toast'
-import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
+import { createStickerPayload, createEmojiPayload, createReactionPayload, extractMessageContent, isOnlyEmojiMessage, formatFileSize, getFileIconInfo, parseSystemMessage, getMessageSearchText, getMessageCopyText, formatPreviewMessage, getReactionTargetPreview, createPinPayload, createUnpinPayload, createPollPayload, createPollVotePayload, createPollClosePayload, createContactCardPayload, createCallPayload, formatCallDuration, toMineText, isPinAction, type PinData, type PollData } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal.tsx'
 import LabelMenu from './LabelMenu'
 import HideMessageModal from './HideMessageModal'
@@ -28,7 +28,7 @@ import { LIKE_EMOJI_UNIFIED, LIKE_EMOJI_LABEL, MAX_PINNED_MESSAGES } from '@/con
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
 import { getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, updateHiddenIds } from '@/store/slices/uiSlice'
-import { CALL_LIMIT_MS, createRoomId, getCallStartTime, startCall } from '@/store/slices/callSlice'
+import { CALL_LIMIT_MS, createRoomId, getCallKey, getCallStartTime, markChatCallsSeen, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, highlightMentions, toMessageText } from '@/utils/richText'
 interface ChatAreaProps {
     isSidebarOpen?: boolean
@@ -199,7 +199,7 @@ export default function ChatArea({
                 if (shownEndIds.has(sys.raw.roomId)) return false
                 shownEndIds.add(sys.raw.roomId)
             }
-            return !(sys.isSystem && (sys.action === 'reaction' || sys.action === 'poll_vote'))
+            return !(sys.isSystem && (sys.action === 'reaction' || sys.action === 'poll_vote' || sys.action === 'call_join' || sys.action === 'call_leave'))
         })
     }, [roomMessages, hiddenMessages, blockedUsers, currentUser, historyClearedAt])
     useEffect(() => {if (hiddenMessages.some((h) => !isRealId(h.id))) dispatch(updateHiddenIds(roomMessages))}, [roomMessages, hiddenMessages, dispatch])
@@ -209,14 +209,37 @@ export default function ChatArea({
     const [now, setNow] = useState(() => Date.now())
     const [reactionModalState, setReactionModalState] = useState<{ messageId: number; initialEmoji?: string } | null>(null)
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer)}, [])
-    const endedCallIds = useMemo(() => {
-        const ids = new Set<string>()
+    const { callMembers, callJoins, callEnds } = useMemo(() => {
+        const members = new Map<string, string[]>()
+        const joins = new Map<string, Map<string, number>>()
+        const ends = new Map<string, number>()
         roomMessages.forEach((m) => {
             const sys = parseSystemMessage(m.mes)
-            if (sys.isSystem && sys.action === 'call_end' && typeof sys.raw?.roomId === 'string') ids.add(sys.raw.roomId)
+            const roomId = sys.raw?.roomId
+            if (!sys.isSystem || typeof roomId !== 'string') return
+            const time = parseDateSafe(m.createAt)
+            const name = m.name.trim().toLowerCase()
+            const list = (members.get(roomId) ?? []).filter((n) => n !== m.name)
+            if (sys.action === 'call_join') {
+                members.set(roomId, [...list, m.name])
+                const join = joins.get(roomId) ?? new Map<string, number>()
+                if (!join.has(name) || time < (join.get(name) ?? 0)) join.set(name, time)
+                joins.set(roomId, join)
+            }
+            if (sys.action === 'call_leave') members.set(roomId, list)
+            if (sys.action === 'call_end') {
+                members.set(roomId, [])
+                if (!ends.has(roomId) || time < (ends.get(roomId) ?? 0)) ends.set(roomId, time)
+            }
         })
-        return ids
+        return { callMembers: members, callJoins: joins, callEnds: ends }
     }, [roomMessages])
+    const callSeenKey = currentChatTarget ? getCallKey(currentChatTarget.name, currentChatTarget.type) : ''
+    const callSeenAt = useAppSelector((state) => state.call.chatSeen[callSeenKey] ?? 0)
+    useEffect(() => {
+        const latest = Math.max(0, ...callEnds.values())
+        if (callSeenKey && latest > callSeenAt) dispatch(markChatCallsSeen({ key: callSeenKey, time: Math.max(Date.now(), latest) }))
+    }, [callEnds, callSeenKey, callSeenAt, dispatch])
     const dateSeparatorLabels = getDateSeparatorLabels(visibleMessages)
     const latestSentOwnMessageId = [...visibleMessages].reverse().find((m) => m.name === currentUser && !isPendingMessage(m))?.id
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
@@ -234,7 +257,7 @@ export default function ChatArea({
     const currentGroupAvatar = isGroupChat ? groupAvatars[activeName] : undefined
     const headerDisplayName = isSelfChat ? 'Cloud của tôi' : isGroupChat ? activeName : getDisplayName(nicknames, activeName)
     const hasHeaderNickname = !isSelfChat && !isGroupChat && Boolean(headerDisplayName && headerDisplayName !== activeName.trim())
-    const headerPalette = getAvatarPalette(headerDisplayName || activeName)
+    const headerPalette = getAvatarPalette(activeName)
     const headerInitial = getInitial(headerDisplayName || activeName)
     const [inputValue, setInputValue] = useState('')
     const [loadingMore, setLoadingMore] = useState(false)
@@ -952,8 +975,7 @@ export default function ChatArea({
     const handleStartCall = (isVideo: boolean) => {
         if (!activeName.trim() || !currentUser) return
         const roomId = createRoomId()
-        const payload = JSON.stringify({ systemAction: 'call', roomId, video: isVideo, text: `${currentUser} đã bắt đầu cuộc gọi ${isVideo ? 'video' : 'thoại'}` })
-        dispatch(sendChat(payload)).unwrap().catch((err) => notifySendFailed(err, 'Không thể bắt đầu cuộc gọi'))
+        dispatch(sendChat(createCallPayload(currentUser, roomId, isVideo))).unwrap().catch((err) => notifySendFailed(err, 'Không thể bắt đầu cuộc gọi'))
         dispatch(startCall({ roomId, isGroup: isGroupChat, name: activeName.trim(), isCaller: true, caller: currentUser, isVideo }))
     }
     const handleJoinCall = (roomId: string, caller: string, isVideo: boolean) => {dispatch(startCall({ roomId, isGroup: isGroupChat, name: activeName.trim(), caller, isVideo }))}
@@ -1332,6 +1354,7 @@ export default function ChatArea({
                                     <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
                                 </div>
                             )
+                            const sideRow = (card: ReactNode) => <div data-message-id={msg.id} className={`flex items-start gap-3 my-1 max-w-[90%] ${isSelf ? 'self-end' : 'self-start'}`}>{!isSelf && <div className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold" style={{ backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})` }} title={msg.name}>{initial}</div>}{card}</div>
                             if (isAvatarUpdateMessage) {
                                 const isRemove = !sysMsg.avatarUrl
                                 return (
@@ -1340,7 +1363,7 @@ export default function ChatArea({
                                     <div className="w-full flex items-center justify-center my-3 select-none">
                                         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 text-xs font-medium border border-slate-200/60 dark:border-slate-800/60 shadow-xs">
                                             <i className={`fa-solid ${isRemove ? 'fa-trash-can' : 'fa-camera'} text-slate-400 text-[11px]`} aria-hidden="true" />
-                                            <span><strong className="text-slate-700 dark:text-slate-200 font-semibold">{msg.name}</strong> {isRemove ? 'đã xóa ảnh nhóm' : 'đã cập nhật ảnh đại diện nhóm'}</span>
+                                            <span><strong className="text-slate-700 dark:text-slate-200 font-semibold">{isSelf ? 'Bạn' : msg.name}</strong> {isRemove ? 'đã xóa ảnh nhóm' : 'đã cập nhật ảnh đại diện nhóm'}</span>
                                             <span className="text-[10px] text-slate-400 ml-1">
                                                 {formatMessageTime(msg.createAt)}
                                             </span>
@@ -1351,20 +1374,24 @@ export default function ChatArea({
                             }
                             if (sysMsg.isSystem && sysMsg.action === 'call' && typeof sysMsg.raw?.roomId === 'string') {
                                 const roomId = sysMsg.raw.roomId
-                                const isEnded = endedCallIds.has(roomId) || now - getCallStartTime(roomId) >= CALL_LIMIT_MS
+                                const isEnded = callEnds.has(roomId) || now - getCallStartTime(roomId) >= CALL_LIMIT_MS
                                 const isVideoCall = sysMsg.raw?.video === true
+                                const members = isEnded || !isGroupChat ? [] : callMembers.get(roomId) ?? []
+                                const joins = callJoins.get(roomId) ?? new Map<string, number>()
+                                const answered = [...joins].filter(([name]) => name !== msg.name.trim().toLowerCase()).map(([, time]) => time)
+                                const endAt = callEnds.get(roomId) ?? 0
+                                const isMissed = isEnded && !isSelf && !joins.has(currentUserLower ?? '')
+                                const status = !isEnded || isMissed ? '' : answered.length === 0 ? 'Không ai trả lời' : endAt ? formatCallDuration(endAt - Math.min(...answered)) : 'Đã kết thúc'
                                 return (<Fragment key={msg.id}>
                                     {dateSeparator}
-                                    <div className="w-full flex justify-center my-3 select-none">
-                                        <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-                                            <span className={`w-9 h-9 rounded-full flex items-center justify-center ${isEnded ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600'}`}><i className={isVideoCall ? (isEnded ? 'fa-solid fa-video-slash' : 'fa-solid fa-video') : (isEnded ? 'fa-solid fa-phone-slash' : 'fa-solid fa-phone')} aria-hidden="true" /></span>
+                                    {sideRow(<div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm select-none">
+                                            <span className={`w-9 h-9 shrink-0 rounded-full flex items-center justify-center ${isMissed ? 'bg-red-50 dark:bg-red-950/40 text-red-500' : isEnded ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600'}`}><i className={isVideoCall ? (isEnded ? 'fa-solid fa-video-slash' : 'fa-solid fa-video') : (isEnded ? 'fa-solid fa-phone-slash' : 'fa-solid fa-phone')} aria-hidden="true" /></span>
                                             <div className="flex flex-col">
-                                                <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{sysMsg.text}</span>
-                                                <span className="text-[11px] text-slate-400">{formatMessageTime(msg.createAt)}</span>
+                                                <span className={`text-sm font-semibold ${isMissed ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>{isMissed ? `Cuộc gọi ${isVideoCall ? 'video' : 'thoại'} nhỡ` : toMineText(sysMsg.text ?? '', msg.name, currentUser)}</span>
+                                                <span className="text-[11px] text-slate-400">{formatMessageTime(msg.createAt)}{status && ` · ${status}`}{members.length > 0 && ` · ${members.length} người đang tham gia`}</span>
                                             </div>
-                                            <button type="button" onClick={() => handleJoinCall(roomId, msg.name, isVideoCall)} disabled={isEnded} className="ml-2 px-3.5 py-1.5 rounded-full border-0 bg-emerald-600 text-white text-xs font-semibold cursor-pointer hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed dark:disabled:bg-slate-800 dark:disabled:text-slate-500">Tham gia</button>
-                                        </div>
-                                    </div>
+                                            {isEnded ? <button type="button" onClick={() => handleStartCall(isVideoCall)} className="ml-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700">Gọi lại</button> : <button type="button" onClick={() => handleJoinCall(roomId, msg.name, isVideoCall)} className="ml-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-emerald-600 text-white text-xs font-semibold cursor-pointer hover:bg-emerald-700">Tham gia</button>}
+                                        </div>)}
                                 </Fragment>)
                             }
                             if (sysMsg.inviteRoom) {
@@ -1376,19 +1403,17 @@ export default function ChatArea({
                                 const canJoin = isMine || (!isJoined && !isExpired)
                                 return (<Fragment key={msg.id}>
                                     {dateSeparator}
-                                    <div className="w-full flex justify-center my-3 select-none">
-                                        <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm max-w-[90%]">
+                                    {sideRow(<div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm select-none min-w-0">
                                             <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400"><i className="fa-solid fa-user-plus" aria-hidden="true" /></span>
                                             <div className="flex flex-col min-w-0">
                                                 <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 break-words">{isMine ? `Bạn đã mời ${activeName} vào nhóm ${room}` : `${msg.name} mời bạn vào nhóm ${room}`}</span>
                                                 <span className="text-[11px] text-slate-400">{formatMessageTime(msg.createAt)}</span>
                                             </div>
                                             <button type="button" onClick={() => navigate(`/join/${encodeURIComponent(room)}`)} disabled={!canJoin} className="ml-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed dark:disabled:bg-slate-800 dark:disabled:text-slate-500">{isMine ? 'Mở nhóm' : isJoined ? 'Đã tham gia' : isExpired ? 'Đã hết hạn' : 'Tham gia'}</button>
-                                        </div>
-                                    </div>
+                                        </div>)}
                                 </Fragment>)
                             }
-                            if (sysMsg.contactUser) return <Fragment key={msg.id}>{dateSeparator}<div data-message-id={msg.id} className={`flex items-start gap-3 my-1 ${isSelf ? 'self-end' : 'self-start'}`}>{!isSelf && <div className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold" style={{ backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})` }} title={msg.name}>{initial}</div>}<ContactCard user={sysMsg.contactUser} sender={getDisplayName(nicknames, msg.name)} isMine={isSelf} time={formatMessageTime(msg.createAt)} /></div></Fragment>
+                            if (sysMsg.contactUser) return <Fragment key={msg.id}>{dateSeparator}{sideRow(<ContactCard user={sysMsg.contactUser} sender={getDisplayName(nicknames, msg.name)} isMine={isSelf} time={formatMessageTime(msg.createAt)} />)}</Fragment>
                             if (sysMsg.poll) {
                                 const poll = sysMsg.poll
                                 const voters = getPollVoters(poll)
@@ -1397,7 +1422,7 @@ export default function ChatArea({
                                 return (
                                     <Fragment key={msg.id}>
                                         {dateSeparator}
-                                        <PollCard poll={poll} creator={msg.name} createdTime={formatMessageTime(msg.createAt)} voters={voters} myChoices={myChoices} isClosed={closedPollIds.has(poll.pollId)} canEnd={(isPollCreator || isGroupOwner) && !isPendingMessage(msg)} onVote={(choices) => handleVotePoll(poll.pollId, choices)} onEnd={() => handleEndPoll(poll)} />
+                                        <PollCard poll={poll} creator={isPollCreator ? 'Bạn' : msg.name} createdTime={formatMessageTime(msg.createAt)} voters={voters} myChoices={myChoices} isClosed={closedPollIds.has(poll.pollId)} canEnd={(isPollCreator || isGroupOwner) && !isPendingMessage(msg)} onVote={(choices) => handleVotePoll(poll.pollId, choices)} onEnd={() => handleEndPoll(poll)} />
                                     </Fragment>
                                 )
                             }
@@ -1408,7 +1433,7 @@ export default function ChatArea({
                                     <div className="w-full flex items-center justify-center my-3 select-none">
                                         <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100/90 dark:bg-slate-800/90 text-slate-500 dark:text-slate-400 text-xs font-medium border border-slate-200/60 dark:border-slate-800/60 shadow-xs">
                                             <i className={`fa-solid ${isPinAction(sysMsg.action) ? 'fa-thumbtack' : 'fa-circle-info'} text-slate-400 text-[11px]`} aria-hidden="true" />
-                                            <span>{sysMsg.text}</span>
+                                            <span>{toMineText(sysMsg.text ?? '', msg.name, currentUser)}</span>
                                             <span className="text-[10px] text-slate-400 ml-1">
                                                 {formatMessageTime(msg.createAt)}
                                             </span>

@@ -247,7 +247,6 @@ export const logoutUser = createAsyncThunk<boolean, void, UserThunkConfig>(
         } catch {
         } finally {
             clearSession()
-            try { localStorage.removeItem('yumechat_cached_conversations') } catch {}
             ws.disconnect()
         }
         if (loggedOutUser) {

@@ -6,8 +6,10 @@ import '@fortawesome/fontawesome-free/css/all.min.css'
 import './index.css'
 import App from '@/App'
 import { applyStoredTheme } from '@/hooks/useTheme'
+import { applyStoredFontSize } from '@/hooks/useFontSize'
 
 applyStoredTheme()
+applyStoredFontSize()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

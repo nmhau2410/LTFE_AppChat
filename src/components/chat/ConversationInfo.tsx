@@ -8,6 +8,8 @@ import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIcon
 import ImageModal from '@/components/common/ImageModal'
 import GroupInfo from './GroupInfo'
 import SharedLinks from './SharedLinks'
+import CommonGroups from './CommonGroups'
+import CommonGroupsView from './CommonGroupsView'
 import StorageView, { type StorageTab } from './StorageView'
 import DeleteConversationModal from './DeleteConversationModal'
 import InviteMemberModal from './InviteMemberModal'
@@ -80,6 +82,7 @@ export default function ConversationInfo({
     const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt[pinKey])
     const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !blockedUsers.includes(normalizeBlockedName(m.name)) && !isClearedFromHistory(historyClearedAt, m.createAt))
     const [showDeleteConversation, setShowDeleteConversation] = useState(false)
+    const [showCommonGroups, setShowCommonGroups] = useState(false)
     const [showCreateGroup, setShowCreateGroup] = useState(false)
     const [showBackgroundPicker, setShowBackgroundPicker] = useState(false)
     const [showSecretPinModal, setShowSecretPinModal] = useState<'setup' | 'verify' | null>(null)
@@ -123,6 +126,7 @@ export default function ConversationInfo({
     const palette = getAvatarPalette(activeName)
     const initial = (displayName || activeName).trim().charAt(0).toUpperCase() || 'U'
     if (showBackgroundPicker) return <BackgroundPickerModal isOpen conversationKey={pinKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
+    if (showCommonGroups) return <CommonGroupsView partner={activeName} onBack={() => setShowCommonGroups(false)} />
     if (storageTab) return <StorageView messages={messages} tab={storageTab} isHistoryComplete={isHistoryComplete} onTabChange={onStorageTabChange} onBack={() => onStorageTabChange(null)} />
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin hội thoại">
@@ -228,6 +232,7 @@ export default function ConversationInfo({
                     </div>
                     )}
                 </div>
+                {!isSelf && <CommonGroups partner={activeName} onOpen={() => setShowCommonGroups(true)} />}
                 <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-3">
                     <button type="button" onClick={() => setIsMediaOpen(!isMediaOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
                         <div className="flex items-center gap-2 [font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100">

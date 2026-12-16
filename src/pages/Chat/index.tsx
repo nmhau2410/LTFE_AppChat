@@ -1,16 +1,37 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import MainSidebar from '@/components/layout/MainSidebar'
 import ChatSidebar from '@/components/chat/ChatSidebar'
-import ChatArea from '@/components/chat/ChatArea'
+import ChatArea, { type HistoryLoader } from '@/components/chat/ChatArea'
+import type { StorageTab } from '@/components/chat/StorageView'
 import ConversationInfo from '@/components/chat/ConversationInfo'
 import Tour from '@/components/chat/Tour'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { refreshConversationList } from '@/store/slices/chatSlice'
+import { getConversationPinKey, isClearedFromHistory } from '@/store/slices/uiSlice'
 
 export default function Chat() {
     const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
+    const messages = useAppSelector((state) => state.chat.messages)
+    const messagesStatus = useAppSelector((state) => state.chat.messagesStatus)
+    const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
+    const conversationKey = currentChatTarget ? getConversationPinKey(currentChatTarget.name, currentChatTarget.type) : ''
+    const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt[conversationKey])
     const [isInfoOpen, setIsInfoOpen] = useState(true)
+    const [storage, setStorage] = useState<{ conversationKey: string; tab: StorageTab } | null>(null)
+    const storageTab = storage?.conversationKey === conversationKey && isInfoOpen ? storage.tab : null
+    const isHistoryComplete = messagesStatus === 'succeeded' && (!hasMoreMessages || messages.some((m) => isClearedFromHistory(historyClearedAt, m.createAt)))
+    const historyLoaderRef = useRef<HistoryLoader | null>(null)
+    const registerHistoryLoader = useCallback((loader: HistoryLoader | null) => {
+        historyLoaderRef.current = loader
+        if (!loader) setStorage(null)
+    }, [])
+    const loadAllHistory = useCallback(() => { void historyLoaderRef.current?.({ background: true }) }, [])
+    const changeStorageTab = (tab: StorageTab | null) => setStorage(tab ? { conversationKey, tab } : null)
+    const toggleInfo = () => {
+        setIsInfoOpen((prev) => !prev)
+        setStorage(null)
+    }
     useEffect(() => {
         dispatch(refreshConversationList())
     }, [dispatch])
@@ -19,9 +40,9 @@ export default function Chat() {
             <MainSidebar />
             <ChatSidebar />
             {currentChatTarget ? (<>
-            <ChatArea conversationName={currentChatTarget.name} isGroup={currentChatTarget.type === 1} isSidebarOpen={isInfoOpen} onToggleSidebar={() => setIsInfoOpen((prev) => !prev)}/>
+            <ChatArea conversationName={currentChatTarget.name} isGroup={currentChatTarget.type === 1} isSidebarOpen={isInfoOpen} onToggleSidebar={toggleInfo} isStorageOpen={storageTab !== null} onHistoryLoaderReady={registerHistoryLoader}/>
             {isInfoOpen && (
-                <ConversationInfo name={currentChatTarget.name} isGroup={currentChatTarget.type === 1} onClose={() => setIsInfoOpen(false)}/>)}
+                <ConversationInfo key={conversationKey} name={currentChatTarget.name} isGroup={currentChatTarget.type === 1} storageTab={storageTab} onStorageTabChange={changeStorageTab} onLoadAllHistory={loadAllHistory} isHistoryComplete={isHistoryComplete} onClose={toggleInfo}/>)}
                 </>) : (
                 <main className="flex-1 flex flex-col items-center justify-center bg-slate-50 p-6 text-center select-none dark:bg-slate-950">
                     <div className="w-20 h-20 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center text-3xl mb-5 shadow-xs border border-blue-100 dark:bg-blue-950/40 dark:border-blue-900/50 dark:text-blue-400">

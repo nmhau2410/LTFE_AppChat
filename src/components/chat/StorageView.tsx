@@ -8,14 +8,14 @@ import ImageModal from '@/components/common/ImageModal'
 
 export type StorageTab = 'media' | 'files' | 'links'
 type StorageMessage = { mes: string; name: string; createAt: string; sendFailed?: boolean }
-interface StorageViewProps { messages: StorageMessage[]; tab: StorageTab; wide?: boolean; onTabChange: (tab: StorageTab) => void; onBack: () => void }
+interface StorageViewProps { messages: StorageMessage[]; tab: StorageTab; wide?: boolean; isHistoryComplete: boolean; onTabChange: (tab: StorageTab) => void; onBack: () => void }
 const TABS: { key: StorageTab; label: string }[] = [{ key: 'media', label: 'Ảnh/Video' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]
 const getDayLabel = (time: number) => {
     const d = new Date(time)
     return `Ngày ${d.getDate()} Tháng ${d.getMonth() + 1}${d.getFullYear() !== new Date().getFullYear() ? `, ${d.getFullYear()}` : ''}`
 }
 const selectClass = (active: boolean) => `flex-1 min-w-0 h-8 px-3 rounded-full border text-xs outline-none cursor-pointer ${active ? 'border-slate-300 bg-white text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400' : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}`
-export default function StorageView({ messages, tab, wide, onTabChange, onBack }: StorageViewProps) {
+export default function StorageView({ messages, tab, wide, isHistoryComplete, onTabChange, onBack }: StorageViewProps) {
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
     const [sender, setSender] = useState('')
@@ -70,7 +70,7 @@ export default function StorageView({ messages, tab, wide, onTabChange, onBack }
             </div>
             {range === 'custom' && <div className="flex items-center gap-1.5 px-3 pb-2.5 shrink-0 text-xs text-slate-500 dark:text-slate-400">Từ<input type="date" value={from} max={to || todayValue} onChange={(e) => setFrom(e.target.value)} aria-label="Từ ngày" className="flex-1 min-w-0 h-8 px-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 outline-none" />đến<input type="date" value={to} min={from} max={todayValue} onChange={(e) => setTo(e.target.value)} aria-label="Đến ngày" className="flex-1 min-w-0 h-8 px-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 outline-none" /></div>}
             <div className="flex-1 min-h-0 overflow-y-auto">
-                {groups.length === 0 ? <div className="py-16 text-center text-xs text-slate-400">{tab === 'media' ? 'Chưa có ảnh hoặc video nào' : tab === 'files' ? 'Chưa có tài liệu nào' : 'Chưa có link nào'}</div> : groups.map((group) => (
+                {groups.length === 0 ? (isHistoryComplete && <div className="py-16 text-center text-xs text-slate-400">{tab === 'media' ? 'Chưa có ảnh hoặc video nào' : tab === 'files' ? 'Chưa có tài liệu nào' : 'Chưa có link nào'}</div>) : groups.map((group) => (
                     <section key={group.label} className="px-3 pt-3 pb-4 border-b-8 border-slate-100 dark:border-slate-800/60 last:border-b-0">
                         <h4 className="m-0 mb-2.5 text-sm font-semibold text-slate-800 dark:text-slate-100">{group.label}</h4>
                         {tab === 'media' ? <div className="grid grid-cols-3 gap-1.5">{group.list.map((item, i) => {

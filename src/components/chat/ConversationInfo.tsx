@@ -33,12 +33,20 @@ export interface ConversationInfoProps {
     onClose?: () => void
     isGroup?: boolean
     name?: string
+    storageTab: StorageTab | null
+    onStorageTabChange: (tab: StorageTab | null) => void
+    onLoadAllHistory: () => void
+    isHistoryComplete: boolean
 }
 const NICK_MAX = 25
 export default function ConversationInfo({
     onClose,
     isGroup = true,
     name = 'Project Team',
+    storageTab,
+    onStorageTabChange,
+    onLoadAllHistory,
+    isHistoryComplete,
 }: ConversationInfoProps) {
     const dispatch = useAppDispatch()
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
@@ -90,7 +98,10 @@ export default function ConversationInfo({
     const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
     const [isMediaOpen, setIsMediaOpen] = useState(true)
-    const [storageTab, setStorageTab] = useState<StorageTab | null>(null)
+    const openStorage = (tab: StorageTab) => {
+        onStorageTabChange(tab)
+        onLoadAllHistory()
+    }
     const [isFilesOpen, setIsFilesOpen] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false)
     const [lightboxIndex, setLightboxIndex] = useState(0)
@@ -104,7 +115,7 @@ export default function ConversationInfo({
 
     if (isGroupChat) {
         return (
-            <GroupInfo onClose={onClose} groupName={activeName}/>
+            <GroupInfo onClose={onClose} groupName={activeName} storageTab={storageTab} onStorageTabChange={onStorageTabChange} onLoadAllHistory={onLoadAllHistory} isHistoryComplete={isHistoryComplete}/>
         )
     }
 
@@ -112,7 +123,7 @@ export default function ConversationInfo({
     const palette = getAvatarPalette(activeName)
     const initial = (displayName || activeName).trim().charAt(0).toUpperCase() || 'U'
     if (showBackgroundPicker) return <BackgroundPickerModal isOpen conversationKey={pinKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
-    if (storageTab) return <StorageView messages={messages} tab={storageTab} onTabChange={setStorageTab} onBack={() => setStorageTab(null)} />
+    if (storageTab) return <StorageView messages={messages} tab={storageTab} isHistoryComplete={isHistoryComplete} onTabChange={onStorageTabChange} onBack={() => onStorageTabChange(null)} />
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin hội thoại">
             <div className="flex items-center justify-between [padding:1rem_1rem_0.875rem_1rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
@@ -170,7 +181,6 @@ export default function ConversationInfo({
                                 </div>
                             </form>
                         ) : (
-                            <>
                                 <div className="flex items-center gap-1.5 max-w-full">
                                     <span className="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
                                         {isSelf ? 'Cloud của tôi' : displayName}
@@ -181,8 +191,7 @@ export default function ConversationInfo({
                                             <i className="fa-solid fa-pen text-[11px]" aria-hidden="true" />
                                         </button>
                                     )}
-                                </div>
-                            </>)}
+                                </div>)}
                         {isSelf ? (
                             <span className="text-xs text-slate-500 dark:text-slate-400 text-center">
                                 Lưu tin nhắn, ảnh và tệp của bạn
@@ -223,16 +232,15 @@ export default function ConversationInfo({
                     <button type="button" onClick={() => setIsMediaOpen(!isMediaOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
                         <div className="flex items-center gap-2 [font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100">
                             <i className="fa-regular fa-images text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                            <span>Ảnh &amp; Video ({mediaList.length})</span>
+                            <span>Ảnh &amp; Video</span>
                     </div>
                         <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMediaOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
                     </button>
                     {isMediaOpen && (
-                        mediaList.length === 0 ? (
+                        mediaList.length === 0 ? (isHistoryComplete && (
                     <div className="text-center py-3 text-xs text-slate-400">
                         Chưa có ảnh hoặc video nào
-                    </div>) : (
-                            <>
+                    </div>)) : (
                                 <div className="grid [grid-template-columns:repeat(3,_1fr)] gap-1.5">
                                     {mediaList.slice(0, mediaList.length > 6 ? 5 : 6).map((item, index) => (
                                         <div key={index} onClick={() => handleOpenLightbox(index)} className="relative w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] overflow-hidden bg-slate-900 cursor-pointer group" title={item.type === 'video' ? 'Bấm để xem video' : 'Bấm để xem ảnh phóng to'}>
@@ -248,33 +256,30 @@ export default function ConversationInfo({
                                         </div>
                                     ))}
                                     {mediaList.length > 6 && (
-                                        <div onClick={() => setStorageTab('media')} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 dark:hover:bg-blue-900/40 font-bold select-none" title="Xem thêm">
+                                        <div onClick={() => openStorage('media')} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 dark:hover:bg-blue-900/40 font-bold select-none" title="Xem thêm">
                                             <span>+{mediaList.length - 5}</span>
                                         </div>)}
                                 </div>
-                                {mediaList.length > 6 && (
-                                    <button type="button" onClick={() => setStorageTab('media')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
-                                        {'Xem tất cả >'}
-                                    </button>
-                                )}
-                            </>
                         )
                     )}
+                    <button type="button" onClick={() => openStorage('media')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
+                        {'Xem tất cả >'}
+                    </button>
                 </div>
                 <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5">
                     <button type="button" onClick={() => setIsFilesOpen(!isFilesOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
                         <div className="flex items-center gap-2 [font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100">
                             <i className="fa-regular fa-folder text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                            <span>Tài liệu đã chia sẻ ({fileList.length})</span>
+                            <span>Tài liệu đã chia sẻ</span>
                         </div>
                         <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isFilesOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
                     </button>
                     {isFilesOpen && (
-                        fileList.length === 0 ? (
+                        fileList.length === 0 ? (isHistoryComplete && (
                             <div className="text-center py-3 text-xs text-slate-400">
                                 Chưa có tài liệu nào được chia sẻ
                             </div>
-                        ) : (
+                        )) : (
                             <div className="flex flex-col gap-1.5">
                                 {fileList.slice(0, 3).map((file, index) => {
                                     const iconInfo = getFileIconInfo(file.name)
@@ -301,16 +306,14 @@ export default function ConversationInfo({
                                         </div>
                                     )
                                 })}
-                                {fileList.length > 3 && (
-                                    <button type="button" onClick={() => setStorageTab('files')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
-                                        {'Xem tất cả >'}
-                                    </button>
-                                )}
                     </div>
                         )
                     )}
+                    <button type="button" onClick={() => openStorage('files')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
+                        {'Xem tất cả >'}
+                    </button>
                 </div>
-                <SharedLinks messages={messages} onShowAll={() => setStorageTab('links')} />
+                <SharedLinks messages={messages} isHistoryComplete={isHistoryComplete} onShowAll={() => openStorage('links')} />
                 <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5 pb-8">
                     <div className="[font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100 mb-1">Cài đặt cuộc trò chuyện</div>
                     {!isSelf && (

@@ -1831,7 +1831,7 @@ export default function ChatArea({
                                             </div>
                                         ) : (
                                             <div
-                                                className={`relative ${!extracted.text && !extracted.replyTo && (hasImages || hasVideos) && !hasFiles && !hasStickers ? 'p-0 bg-transparent rounded-xl' : `[padding:0.625rem_1.125rem] ${isSelf ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'}`} text-sm [line-height:1.45] [word-break:break-word]`}
+                                                className={`relative ${!extracted.text && !extracted.replyTo && (hasImages || hasVideos || fileAttachments.length > 0) && audioAttachments.length === 0 && !hasStickers ? 'p-0 bg-transparent rounded-xl' : `[padding:0.625rem_1.125rem] ${isSelf ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'}`} text-sm [line-height:1.45] [word-break:break-word]`}
                                             >
                                                 {pinBadge}
                                                 {extracted.replyTo && (
@@ -1872,14 +1872,12 @@ export default function ChatArea({
                                                 </div>
                                                 )}
                                                 {fileAttachments.length > 0 && (
-                                                    <div className={`flex flex-col gap-2 ${extracted.text ? 'mb-2' : ''}`}>
+                                                    <div className={`flex flex-col gap-1.5 max-w-sm ${extracted.text ? 'mb-2' : ''}`}>
                                                         {fileAttachments.map((file, fileIdx) => {
                                                             const iconInfo = getFileIconInfo(file.name)
                                                             return (
-                                                                <div key={fileIdx} className={`flex items-center gap-2.5 p-2 rounded-xl transition duration-150 border ${
-                                                                        isSelf ? 'bg-white/15 border-white/25 hover:bg-white/20 text-white' : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100'}`}>
-                                                                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-base shrink-0 ${
-                                                                            isSelf ? 'bg-white/20 text-white' : `${iconInfo.bg} ${iconInfo.color}`}`}>
+                                                                <div key={fileIdx} className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition duration-150">
+                                                                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-base shrink-0 ${iconInfo.bg} ${iconInfo.color}`}>
                                                                         <i className={iconInfo.icon} aria-hidden="true" />
                                                                     </div>
                                                                     <div className="flex-1 min-w-0 pr-1">
@@ -1887,12 +1885,11 @@ export default function ChatArea({
                                                                             {file.name || 'Tệp đính kèm'}
                                                                         </p>
                                                                         {file.size ? (
-                                                                            <span className={`text-[10px] block mt-0.5 ${isSelf ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
+                                                                            <span className="text-[10px] block mt-0.5 text-slate-500 dark:text-slate-400">
                                                                                 {formatFileSize(file.size)}
                                                                             </span>) : null}
                                                                     </div>
-                                                                    <a href={file.url} target="_blank" rel="noopener noreferrer" download={file.name || 'file'} className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition text-xs no-underline cursor-pointer ${
-                                                                            isSelf ? 'bg-white/20 hover:bg-white/30 text-white' : 'bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs border border-slate-200 dark:border-slate-800'}`} title={`Tải xuống ${file.name || 'tệp'}`} aria-label={`Tải xuống ${file.name || 'tệp'}`}>
+                                                                    <a href={file.url} target="_blank" rel="noopener noreferrer" download={file.name || 'file'} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition text-xs no-underline cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300" title={`Tải xuống ${file.name || 'tệp'}`} aria-label={`Tải xuống ${file.name || 'tệp'}`}>
                                                                         <i className="fa-solid fa-download" aria-hidden="true" />
                                                                     </a>
                                                                 </div>

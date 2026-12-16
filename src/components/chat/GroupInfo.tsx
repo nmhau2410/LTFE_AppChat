@@ -6,6 +6,8 @@ import ImageModal from '@/components/common/ImageModal'
 import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
 import MemberProfileModal from './MemberProfileModal'
+import MemberListView from './MemberListView'
+import type { Member } from './MemberRow'
 import DeleteConversationModal from './DeleteConversationModal'
 import InviteMemberModal from './InviteMemberModal'
 import GroupQrModal from './GroupQrModal'
@@ -20,13 +22,6 @@ import { useHref, useNavigate } from 'react-router-dom'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget, conversationPreviewReplaced } from '@/store/slices/chatSlice'
 import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
-interface Member {
-    id: string
-    name: string
-    role: 'Trưởng nhóm' | 'Phó nhóm' | 'Thành viên'
-    avatar: string
-    isYou?: boolean
-}
 interface GroupInfoProps {
     onClose?: () => void
     groupName?: string
@@ -50,9 +45,6 @@ function getAvatarPalette(name: string) {
         hash = name.charCodeAt(i) + ((hash << 5) - hash)
     }
     return AVATAR_PALETTES[Math.abs(hash) % AVATAR_PALETTES.length]
-}
-function getInitial(name: string): string {
-    return name.trim().charAt(0).toUpperCase() || '?'
 }
 export default function GroupInfo({
     onClose,
@@ -129,7 +121,7 @@ export default function GroupInfo({
     const [showQr, setShowQr] = useState(false)
     const [showOwner, setShowOwner] = useState(false)
     const [loading, setLoading] = useState(false)
-    const [activeMenuMemberId, setActiveMenuMemberId] = useState<string | null>(null)
+    const [showMembers, setShowMembers] = useState(false)
 
     const memberNames = useMemo(
         () => (isNotInRoom ? [] : roomUsers.map((u) => u.name)),
@@ -137,15 +129,12 @@ export default function GroupInfo({
     )
     useOnlineStatusPolling(memberNames)
 
-    const displayMembers: Member[] = !isNotInRoom && roomUsers.length > 0
-        ? roomUsers.map((u, index) => ({
-            id: String(u.id),
-            name: u.name,
-            role: (index === 0 ? 'Trưởng nhóm' : 'Thành viên') as 'Trưởng nhóm' | 'Thành viên',
-            avatar: '',
-            isYou: currentUser ? u.name === currentUser : false,
-        }))
-        : []
+    const displayMembers: Member[] = (isNotInRoom ? [] : roomUsers).map((u, index): Member => {
+        const isYou = u.name === currentUser
+        return { id: String(u.id), name: u.name, role: index === 0 ? 'Trưởng nhóm' : 'Thành viên', isYou, isOnline: isYou || Boolean(userOnlineMap[u.name.trim()]), palette: getAvatarPalette(u.name) }
+    })
+    const getMemberRank = (m: Member) => m.role === 'Trưởng nhóm' ? 0 : m.isYou ? 1 : 2
+    displayMembers.sort((a, b) => getMemberRank(a) - getMemberRank(b))
     const handleLeaveRoom = async () => {
         setLoading(true)
         try {
@@ -169,17 +158,12 @@ export default function GroupInfo({
         setTimeout(() => setCopied(false), 2000)
     }
     const handleMessagePrivately = (name: string) => {
-        setActiveMenuMemberId(null)
         dispatch(setCurrentChatTarget({ name, type: 0 }))
     }
     const [profileMember, setProfileMember] = useState<Member | null>(null)
     const handleViewProfile = (member: Member) => {
-        setActiveMenuMemberId(null)
         setProfileMember(member)
         if (!member.isYou) dispatch(checkUserOnline(member.name.trim()))
-    }
-    const toggleMemberMenu = (id: string) => {
-        setActiveMenuMemberId((prev) => (prev === id ? null : id))
     }
     const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
@@ -228,8 +212,10 @@ export default function GroupInfo({
         } catch {}
     }
     const groupInitial = groupName.trim().charAt(0).toUpperCase() || 'P'
+    const profileModal = <MemberProfileModal member={profileMember} isOnline={profileMember ? profileMember.isYou || Boolean(userOnlineMap[profileMember.name.trim()]) : false} palette={getAvatarPalette(profileMember?.name ?? '')} onClose={() => setProfileMember(null)} onMessage={(name) => { setProfileMember(null); handleMessagePrivately(name) }} />
     if (showBackgroundPicker) return <BackgroundPickerModal isOpen wide conversationKey={historyKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
     if (storageTab) return <StorageView messages={messages} tab={storageTab} wide isHistoryComplete={isHistoryComplete} onTabChange={onStorageTabChange} onBack={() => onStorageTabChange(null)} />
+    if (showMembers && displayMembers.length > 0) return <><MemberListView members={displayMembers} onBack={() => setShowMembers(false)} onMessage={handleMessagePrivately} onViewProfile={handleViewProfile} onRemove={() => openComingSoon('Xóa khỏi nhóm')} />{profileModal}</>
     return (
         <aside className="[width:21.5rem] h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin nhóm hội thoại">            <div className="flex items-center justify-between [padding:1rem_1.125rem_0.875rem_1.125rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
                 <div className="flex items-center gap-2 [font-size:0.9375rem] font-bold text-slate-900 dark:text-slate-100">
@@ -322,7 +308,7 @@ export default function GroupInfo({
                             <button type="button" className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left [padding:0.125rem_0]" onClick={() => setIsMembersOpen(!isMembersOpen)}>
                                 <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100">
                                     <i className="fa-solid fa-user-group text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                                    <span>Thành viên nhóm{displayMembers.length > 0 && ` (${displayMembers.length})`}</span>
+                                    <span>Thành viên nhóm</span>
                                 </div>
                                 <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMembersOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
                             </button>
@@ -334,70 +320,11 @@ export default function GroupInfo({
                                             <span>{emptyMembersNotice.text}</span>
                                         </div>
                                     ) : (
-                                        displayMembers.map((member) => {
-                                            const palette = getAvatarPalette(member.name)
-                                            const initial = getInitial(member.name)
-                                            const isOnline = member.isYou ? true : Boolean(userOnlineMap[member.name.trim()])
-                                            return (
-                                                <div key={member.id} className="flex items-center gap-2.5 [padding:0.375rem_0.375rem] [border-radius:0.5rem] [transition:background-color_0.15s] hover:bg-slate-50 dark:hover:bg-slate-950">
-                                                    <div className="relative shrink-0">
-                                                        <div
-                                                            className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs"
-                                                            style={{
-                                                                backgroundColor: `var(--palette-${palette.bg})`,
-                                                                color: `var(--palette-${palette.color})`,
-                                                            }}
-                                                        >
-                                                            {initial}
-                                                        </div>
-                                                        <span
-                                                            className="absolute [bottom:0] [right:0] w-3 h-3 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm"
-                                                            title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
-                                                        >
-                                                            <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
-                                                        </span>
-                                                    </div>
-                                                    <div className="flex flex-col flex-1 min-w-0">
-                                                        <div className="flex items-center gap-1.5 min-w-0">
-                                                            <span className="[font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">{member.name}</span>
-                                                        </div>
-                                                        <div className="flex items-center gap-1.5 [font-size:0.6875rem]">
-                                                            <span className={`text-slate-500 dark:text-slate-400 [&.admin]:text-blue-600 dark:[&.admin]:text-blue-400 [&.admin]:font-semibold ${member.role === 'Trưởng nhóm' ? 'admin' : ''
-                                                            }`}>
-                                                                {member.role}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex items-center gap-1.5">
-                                                        {member.isYou && (
-                                                            <span className="[font-size:0.625rem] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 [padding:0.125rem_0.45rem] [border-radius:0.25rem]">Bạn</span>
-                                                        )}
-                                                        <div className="relative">
-                                                            <button type="button" onClick={() => toggleMemberMenu(member.id)} className="bg-transparent border-0 text-slate-400 cursor-pointer [padding:0.25rem_0.375rem] [border-radius:0.25rem] flex items-center justify-center [transition:color_0.15s,_background-color_0.15s] hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700" title="Tùy chọn" aria-label={`Tùy chọn cho ${member.name}`}>
-                                                                <i className="fa-solid fa-ellipsis" aria-hidden="true" />
-                                                            </button>
-                                                            {activeMenuMemberId === member.id && (
-                                                                <div className="group-member-dropdown absolute [right:0] [top:100%] bg-white dark:bg-slate-900 [border:1px_solid_var(--palette-e2e8f0)] dark:[border-color:var(--color-slate-800)] [box-shadow:0_4px_12px_rgba(0,_0,_0,_0.08)] [border-radius:0.5rem] p-1 [z-index:50] w-40 flex flex-col">
-                                                                    {!member.isYou && (
-                                                                    <button type="button" onClick={() => handleMessagePrivately(member.name)} className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 dark:[.group-member-dropdown_&]:text-slate-200 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 dark:[.group-member-dropdown_&]:hover:bg-slate-800 [.group-member-dropdown_&]:hover:text-slate-900 dark:[.group-member-dropdown_&]:hover:text-slate-100 [.group-member-dropdown_&.danger]:text-red-600 dark:[.group-member-dropdown_&.danger]:text-red-400 [.group-member-dropdown_&.danger]:hover:bg-red-50 dark:[.group-member-dropdown_&.danger]:hover:bg-red-950/30">
-                                                                        <i className="fa-regular fa-message" /> Nhắn tin riêng
-                                                                    </button>
-                                                                    )}
-                                                                    <button type="button" onClick={() => handleViewProfile(member)} className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 dark:[.group-member-dropdown_&]:text-slate-200 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 dark:[.group-member-dropdown_&]:hover:bg-slate-800 [.group-member-dropdown_&]:hover:text-slate-900 dark:[.group-member-dropdown_&]:hover:text-slate-100 [.group-member-dropdown_&.danger]:text-red-600 dark:[.group-member-dropdown_&.danger]:text-red-400 [.group-member-dropdown_&.danger]:hover:bg-red-50 dark:[.group-member-dropdown_&.danger]:hover:bg-red-950/30">
-                                                                        <i className="fa-regular fa-user" /> Xem trang cá nhân
-                                                                    </button>
-                                                                    {member.role !== 'Trưởng nhóm' && (
-                                                                        <button type="button" onClick={() => { setActiveMenuMemberId(null); openComingSoon('Xóa khỏi nhóm') }} className="[.group-member-dropdown_&]:flex [.group-member-dropdown_&]:items-center [.group-member-dropdown_&]:gap-2 [.group-member-dropdown_&]:[padding:0.45rem_0.625rem] [.group-member-dropdown_&]:text-xs [.group-member-dropdown_&]:text-slate-700 dark:[.group-member-dropdown_&]:text-slate-200 [.group-member-dropdown_&]:bg-transparent [.group-member-dropdown_&]:border-0 [.group-member-dropdown_&]:[border-radius:0.375rem] [.group-member-dropdown_&]:cursor-pointer [.group-member-dropdown_&]:text-left [.group-member-dropdown_&]:[transition:background-color_0.15s] [.group-member-dropdown_&]:hover:bg-slate-100 dark:[.group-member-dropdown_&]:hover:bg-slate-800 [.group-member-dropdown_&]:hover:text-slate-900 dark:[.group-member-dropdown_&]:hover:text-slate-100 [.group-member-dropdown_&.danger]:text-red-600 dark:[.group-member-dropdown_&.danger]:text-red-400 [.group-member-dropdown_&.danger]:hover:bg-red-50 dark:[.group-member-dropdown_&.danger]:hover:bg-red-950/30 danger">
-                                                                            <i className="fa-solid fa-user-xmark" /> Xóa khỏi nhóm
-                                                                        </button>
-                                                                    )}
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            )
-                                        }))}
+                                        <button type="button" onClick={() => setShowMembers(true)} className="w-full flex items-center gap-3 px-2 py-2.5 rounded-lg border-0 bg-transparent text-left [font-size:0.8125rem] text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
+                                            <i className="fa-solid fa-users text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                                            <span className="flex-1">{displayMembers.length} thành viên</span>
+                                        </button>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -570,7 +497,7 @@ export default function GroupInfo({
             <GroupQrModal isOpen={showQr} groupName={groupName} link={inviteLink} onClose={() => setShowQr(false)} />
             <InviteMemberModal isOpen={showInvite} groupName={groupName} memberNames={memberNames} onClose={() => setShowInvite(false)} />
             <LeaveRoomModal isOpen={showLeave} roomName={groupName} loading={loading} onClose={() => setShowLeave(false)} onConfirm={handleLeaveRoom} />
-            <MemberProfileModal member={profileMember} isOnline={profileMember ? profileMember.isYou || Boolean(userOnlineMap[profileMember.name.trim()]) : false} palette={getAvatarPalette(profileMember?.name ?? '')} onClose={() => setProfileMember(null)} onMessage={(name) => { setProfileMember(null); handleMessagePrivately(name) }} />
+            {profileModal}
             <OwnerCannotLeaveModal isOpen={showOwner} roomName={groupName} onClose={() => setShowOwner(false)} />
         </aside>
     )

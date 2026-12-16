@@ -24,7 +24,7 @@ export const DEFAULT_EFFECTS: EffectItem[] = [
     { id: 'snow', icon: EFFECT_EMOJI.snowflake, style: 'rain', keywords: ['merry christmas', 'giáng sinh', 'noel', EFFECT_EMOJI.tree], on: true, builtin: true },
 ]
 const BUILTIN_NAMES: string[] = DEFAULT_EFFECTS.map((e) => e.id)
-const normalizeText = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+export const normalizeText = (text: string): string => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const isAsciiKeyword = (keyword: string): boolean => /^[\x20-\x7E]+$/.test(keyword)
 const matchKeyword = (trimmed: string, normalized: string, keyword: string): boolean => {

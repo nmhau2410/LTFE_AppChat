@@ -2,11 +2,12 @@ import { useEffect, useRef } from 'react'
 import toast from 'react-hot-toast'
 import { ZegoUIKitPrebuilt } from '@zegocloud/zego-uikit-prebuilt'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { CALL_LIMIT_MS, endCall, getCallMessage, getCallStartTime, sendCallEnd, sendCallEndNow, sendCallMessageNow, sendCallSignal } from '@/store/slices/callSlice'
+import { CALL_LIMIT_MS, endCall, getCallConfig, getCallMessage, getCallStartTime, NO_ANSWER_MS, sendCallEnd, sendCallEndNow, sendCallMessageNow, sendCallSignal } from '@/store/slices/callSlice'
 export default function CallModal() {
     const dispatch = useAppDispatch()
     const call = useAppSelector((state) => state.call.call)
     const currentUser = useAppSelector((state) => state.user.currentUser)
+    const endedAt = useAppSelector((state) => state.call.call ? state.call.history[state.call.call.roomId]?.endAt : undefined)
     const boxRef = useRef<HTMLDivElement>(null)
     const membersRef = useRef(new Set<string>())
     const leftRef = useRef(false)
@@ -20,9 +21,8 @@ export default function CallModal() {
     useEffect(() => {
         const box = boxRef.current
         if (!call || !currentUser || !box) return
-        const appId = Number(import.meta.env.VITE_ZEGO_APP_ID)
-        const secret = import.meta.env.VITE_ZEGO_SERVER_SECRET
-        if (!appId || !secret) {toast.error('Chưa cấu hình dịch vụ gọi thoại'); dispatch(endCall()); return}
+        const config = getCallConfig()
+        if (!config) {toast.error('Chưa cấu hình dịch vụ gọi thoại'); dispatch(endCall()); return}
         const timeLeft = getCallStartTime(call.roomId) + CALL_LIMIT_MS - Date.now()
         if (timeLeft <= 0) {toast('Cuộc gọi đã kết thúc'); dispatch(endCall()); return}
         membersRef.current = new Set()
@@ -39,6 +39,7 @@ export default function CallModal() {
             dispatch(sendCallEnd(call))
             dispatch(endCall())
         }
+        if (call.isCaller) emptyTimer = setTimeout(() => endIfEmpty('Không có ai tham gia cuộc gọi'), NO_ANSWER_MS)
         const warnTimer = setTimeout(() => toast('Cuộc gọi sẽ kết thúc sau 5 phút'), timeLeft - 5 * 60 * 1000)
         const limitTimer = setTimeout(() => {
             if (leftRef.current) return
@@ -53,7 +54,7 @@ export default function CallModal() {
             if (!leftRef.current && lastPerson()) sendCallEndNow(call)
         }
         window.addEventListener('pagehide', handleCloseTab)
-        const token = ZegoUIKitPrebuilt.generateKitTokenForTest(appId, secret, call.roomId, currentUser, currentUser)
+        const token = ZegoUIKitPrebuilt.generateKitTokenForTest(config.appId, config.secret, call.roomId, currentUser, currentUser)
         const zp = ZegoUIKitPrebuilt.create(token)
         zp.joinRoom({
             container: box,
@@ -64,7 +65,7 @@ export default function CallModal() {
             onJoinRoom: () => {
                 joined = true
                 dispatch(sendCallSignal({ call, action: 'call_join' }))
-                emptyTimer = setTimeout(() => endIfEmpty(call.isCaller ? 'Không có ai tham gia cuộc gọi' : 'Cuộc gọi đã kết thúc'), call.isCaller ? 60000 : 5000)
+                if (!call.isCaller) emptyTimer = setTimeout(() => endIfEmpty('Cuộc gọi đã kết thúc'), 5000)
             },
             onUserJoin: (users) => {users.forEach((u) => membersRef.current.add(u.userID)); clearTimeout(emptyTimer)},
             onUserLeave: (users) => {
@@ -97,6 +98,12 @@ export default function CallModal() {
             zp.destroy()
         }
     }, [call, currentUser, dispatch])
+    useEffect(() => {
+        if (!call || call.isGroup || !endedAt || leftRef.current) return
+        leftRef.current = true
+        toast(call.isCaller && membersRef.current.size === 0 ? 'Người kia đã từ chối cuộc gọi' : 'Người kia đã kết thúc cuộc gọi')
+        dispatch(endCall())
+    }, [call, endedAt, dispatch])
     if (!call) return null
     return (<div className="fixed inset-0 z-[60] flex flex-col bg-slate-950/95">
             <div className="flex items-center justify-between px-5 py-3 text-white">

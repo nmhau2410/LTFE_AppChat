@@ -14,7 +14,7 @@ export interface CallInfo {
     caller: string
     isVideo?: boolean
 }
-export interface CallRecord { roomId: string; name: string; type: 0 | 1; caller?: string; video?: boolean; startAt?: string; endAt?: string; joins: Record<string, string> }
+export interface CallRecord { roomId: string; name: string; type: 0 | 1; caller?: string; video?: boolean; startAt?: string; endAt?: string; joins: Record<string, string>; last?: Record<string, { time: string; inCall: boolean }> }
 type CallSignal = 'call_join' | 'call_leave' | 'call_end'
 const initialState: { call: CallInfo | null; owner: string | null; history: Record<string, CallRecord>; missedSeenAt: number; chatSeen: Record<string, number> } = { call: null, owner: null, history: {}, missedSeenAt: 0, chatSeen: {} }
 const getNow = () => {
@@ -28,17 +28,28 @@ export const sendCallMessageNow = (call: CallInfo, mes: string) => {
     try {ws.send(WsEvent.SEND_CHAT, { type: call.isGroup ? 'room' : 'people', to: call.name, mes }); return true} catch {return false}
 }
 export const sendCallEndNow = (call: CallInfo) => sendCallMessageNow(call, getEndMessage(call))
-export const sendCallSignal = createAsyncThunk<void, { call: CallInfo; action: CallSignal }, { state: { user: { currentUser: string | null } } }>('call/sendCallSignal', async ({ call, action }, { dispatch, getState }) => {
+export const sendCallSignal = createAsyncThunk<boolean, { call: CallInfo; action: CallSignal }, { state: { user: { currentUser: string | null } } }>('call/sendCallSignal', async ({ call, action }, { dispatch, getState }) => {
     const currentUser = getState().user.currentUser
-    if (!currentUser) return
+    if (!currentUser) return false
     const mes = getCallMessage(call, action, currentUser)
-    if (!sendCallMessageNow(call, mes)) return
+    if (!sendCallMessageNow(call, mes)) return false
     dispatch(receiveChatMessage({ message: { id: Date.now(), name: currentUser, to: call.name, mes, createAt: getNow(), type: call.isGroup ? 1 : 0 }, currentUser }))
+    return true
 })
 export const sendCallEnd = (call: CallInfo) => sendCallSignal({ call, action: 'call_end' })
 export const createRoomId = () => `yumechat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
 export const CALL_LIMIT_MS = 2 * 60 * 60 * 1000
+export const NO_ANSWER_MS = 60 * 1000
 export const getCallStartTime = (roomId: string) => Number(roomId.split('_')[1]) || 0
+export const isCallEnded = (roomId: string, now: number, { hasEnd, hasAnswer, allLeft }: { hasEnd: boolean; hasAnswer: boolean; allLeft: boolean }) => {
+    const passed = now - getCallStartTime(roomId)
+    return hasEnd || allLeft || passed >= CALL_LIMIT_MS || (!hasAnswer && passed >= NO_ANSWER_MS)
+}
+export const getCallConfig = () => {
+    const appId = Number(import.meta.env.VITE_ZEGO_APP_ID)
+    const secret = import.meta.env.VITE_ZEGO_SERVER_SECRET
+    return appId && secret ? { appId, secret } : null
+}
 const getHistoryKey = (owner: string) => `yumechat_calls_${owner.trim().toLowerCase()}`
 const loadHistory = (owner: string): Record<string, CallRecord> => {
     try {const data = JSON.parse(localStorage.getItem(getHistoryKey(owner)) ?? '{}'); return data && typeof data === 'object' && !Array.isArray(data) ? data : {}} catch {return {}}
@@ -66,11 +77,18 @@ const addCallMessages = (state: typeof initialState, list: ChatMessageItem[]) =>
     list.forEach((m) => {
         const sys = parseSystemMessage(m.mes)
         const roomId = sys.raw?.roomId
-        if (!sys.isSystem || typeof roomId !== 'string' || !['call', 'call_join', 'call_end'].includes(sys.action ?? '')) return
+        if (!sys.isSystem || typeof roomId !== 'string' || !['call', 'call_join', 'call_leave', 'call_end'].includes(sys.action ?? '')) return
         const name = m.type === 1 || m.name.trim().toLowerCase() === owner ? m.to.trim() : m.name.trim()
         const record = state.history[roomId] ?? (state.history[roomId] = { roomId, name, type: m.type, joins: {} })
         if (sys.action === 'call' && !record.caller) {record.caller = m.name.trim(); record.video = sys.raw?.video === true; record.startAt = m.createAt; changed = true}
         if (sys.action === 'call_join' && isEarlier(m.createAt, record.joins[m.name.trim()])) {record.joins[m.name.trim()] = m.createAt; changed = true}
+        if (sys.action === 'call_join' || sys.action === 'call_leave') {
+            const user = m.name.trim().toLowerCase()
+            const inCall = sys.action === 'call_join'
+            const old = record.last?.[user]
+            const diff = old ? parseDateSafe(m.createAt) - parseDateSafe(old.time) : 1
+            if (diff > 0 || (diff === 0 && old?.inCall && !inCall)) {record.last = { ...record.last, [user]: { time: m.createAt, inCall } }; changed = true}
+        }
         if (sys.action === 'call_end' && isEarlier(m.createAt, record.endAt)) {record.endAt = m.createAt; changed = true}
     })
     if (changed) saveHistory(state.owner as string, state.history)

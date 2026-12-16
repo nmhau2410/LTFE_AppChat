@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import MainSidebar from '@/components/layout/MainSidebar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { parseDateSafe, refreshConversationList, sendChat, setCurrentChatTarget } from '@/store/slices/chatSlice'
-import { CALL_LIMIT_MS, createRoomId, getCallKey, getCallStartTime, markMissedSeen, startCall, type CallRecord } from '@/store/slices/callSlice'
+import { createRoomId, getCallConfig, getCallKey, getCallStartTime, isCallEnded, markMissedSeen, startCall, type CallRecord } from '@/store/slices/callSlice'
 import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import { createCallPayload, formatCallDuration } from '@/utils/messageUtil'
 
@@ -33,7 +33,8 @@ const getCallRow = (record: CallRecord, me: string, now: number) => {
     const others = joins.filter(([name]) => name.toLowerCase() !== caller).map(([, time]) => parseDateSafe(time)).filter((t) => t > 0)
     const start = parseDateSafe(record.startAt) || getCallStartTime(record.roomId)
     const isOut = caller === me
-    const isLive = !record.endAt && now - getCallStartTime(record.roomId) < CALL_LIMIT_MS
+    const last = Object.values(record.last ?? {})
+    const isLive = !isCallEnded(record.roomId, now, { hasEnd: Boolean(record.endAt), hasAnswer: others.length > 0, allLeft: last.length > 0 && last.every((p) => !p.inCall) })
     const isMissed = !isOut && !isLive && !joins.some(([name]) => name.toLowerCase() === me)
     const end = parseDateSafe(record.endAt)
     const note = isLive ? 'Đang diễn ra' : others.length === 0 ? (isOut ? 'Không ai trả lời' : '') : end > 0 ? formatCallDuration(end - Math.min(...others)) : ''
@@ -57,11 +58,12 @@ export default function Calls() {
     const listRef = useRef<HTMLDivElement>(null)
     useEffect(() => {listRef.current?.scrollTo({ top: 0 })}, [tab, kind, keyword])
     useEffect(() => {if (authStatus === 'authenticated') void dispatch(refreshConversationList())}, [authStatus, dispatch])
-    useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer)}, [])
     const rows = useMemo(() => {
         const me = currentUser?.trim().toLowerCase() ?? ''
         return Object.values(history).filter((r) => r.caller && !secretChats.includes(getConversationPinKey(r.name, r.type))).map((r) => ({ record: r, ...getCallRow(r, me, now) })).sort((a, b) => b.start - a.start)
     }, [history, currentUser, now, secretChats])
+    const hasLiveCall = rows.some((r) => r.isLive)
+    useEffect(() => {const timer = setInterval(() => setNow(Date.now()), hasLiveCall ? 10000 : 30000); return () => clearInterval(timer)}, [hasLiveCall])
     const unseenMissed = rows.filter((r) => r.isMissed && r.start > missedSeenAt && r.endTime > (chatSeen[getCallKey(r.record.name, r.record.type)] ?? 0)).length
     useEffect(() => {if (tab === 'missed' && unseenMissed > 0) dispatch(markMissedSeen())}, [tab, unseenMissed, dispatch])
     const inTab = (row: (typeof rows)[number], key: CallTab) => key === 'all' || (key === 'missed' && row.isMissed) || (key === 'out' && row.isOut) || (key === 'in' && !row.isOut && !row.isMissed)
@@ -78,6 +80,7 @@ export default function Calls() {
     const handleCallBack = (record: CallRecord) => {
         if (!currentUser) return
         if (activeCall) return toast.error('Bạn đang trong một cuộc gọi khác')
+        if (!getCallConfig()) return toast.error('Chưa cấu hình dịch vụ gọi thoại')
         const target = { name: record.name, type: record.type }
         const roomId = createRoomId()
         const isVideo = Boolean(record.video)

@@ -149,6 +149,7 @@ export default function GroupInfo({
         setLoading(true)
         try {
             await dispatch(leaveRoom(groupName)).unwrap()
+            dispatch(unhideSecretChat(historyKey))
             toast.success('Bạn đã rời nhóm')
         } catch (err) {
             const msg = String(err)

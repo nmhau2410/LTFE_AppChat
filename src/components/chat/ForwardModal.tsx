@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getConversationKey, sendChat } from '@/store/slices/chatSlice'
-import { normalizeBlockedName } from '@/store/slices/uiSlice'
+import { getDisplayName, normalizeBlockedName } from '@/store/slices/uiSlice'
 import { getForwardMessage } from '@/utils/messageUtil'
 import type { ConversationItem } from '@/types/chat'
 import useShortcuts from '@/hooks/useShortcuts'
@@ -23,13 +23,14 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const [keyword, setKeyword] = useState('')
     const [selectedKeys, setSelectedKeys] = useState<string[]>([])
     const [isSending, setIsSending] = useState(false)
     useShortcuts({ onEscape: isSending ? undefined : onClose })
 
     const isSelfConversation = (item: ConversationItem) => item.type === 0 && item.name.toLowerCase() === currentUser?.toLowerCase()
-    const getDisplayName = (item: ConversationItem) => (isSelfConversation(item) ? 'Cloud của tôi' : item.name.trim())
+    const getItemName = (item: ConversationItem) => (isSelfConversation(item) ? 'Cloud của tôi' : item.type === 1 ? item.name.trim() : getDisplayName(nicknames, item.name))
 
     const forwardableConversations = useMemo(
         () => conversations.filter((item) => item.name.trim() && !(item.type === 0 && blockedUsers.includes(normalizeBlockedName(item.name)))),
@@ -37,7 +38,7 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
     )
     const normalizedKeyword = keyword.trim().toLowerCase()
     const matchedConversations = normalizedKeyword
-        ? forwardableConversations.filter((item) => getDisplayName(item).toLowerCase().includes(normalizedKeyword))
+        ? forwardableConversations.filter((item) => getItemName(item).toLowerCase().includes(normalizedKeyword) || item.name.toLowerCase().includes(normalizedKeyword))
         : forwardableConversations
 
     const toggleSelected = (key: string) => {
@@ -82,7 +83,7 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
                     ) : (
                         matchedConversations.map((item) => {
                             const key = getConversationKey(item)
-                            const displayName = getDisplayName(item)
+                            const displayName = getItemName(item)
                             const isSelected = selectedKeys.includes(key)
                             const groupAvatar = item.type === 1 ? groupAvatars[item.name] : undefined
                             return (

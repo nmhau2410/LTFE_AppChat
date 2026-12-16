@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useAppSelector } from '@/store/hooks'
-import { normalizeBlockedName } from '@/store/slices/uiSlice'
+import { getDisplayName, normalizeBlockedName } from '@/store/slices/uiSlice'
 import useShortcuts from '@/hooks/useShortcuts'
 
 interface SendContactCardModalProps { isOpen: boolean; partner?: string; onClose: () => void; onSend: (user: string) => void }
@@ -15,6 +15,7 @@ function ContactPicker({ partner, onClose, onSend }: Omit<SendContactCardModalPr
     const conversations = useAppSelector((state) => state.chat.conversations)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const [keyword, setKeyword] = useState('')
     const [selected, setSelected] = useState('')
 
@@ -23,7 +24,7 @@ function ContactPicker({ partner, onClose, onSend }: Omit<SendContactCardModalPr
         return conversations.filter((item) => item.type === 0 && item.name.trim() && !skip.has(item.name.trim().toLowerCase()) && !blockedUsers.includes(normalizeBlockedName(item.name))).map((item) => item.name.trim())
     }, [conversations, currentUser, partner, blockedUsers])
     const word = keyword.trim().toLowerCase()
-    const shown = word ? people.filter((name) => name.toLowerCase().includes(word)) : people
+    const shown = word ? people.filter((name) => name.toLowerCase().includes(word) || getDisplayName(nicknames, name).toLowerCase().includes(word)) : people
 
     return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
             <div role="dialog" aria-modal="true" aria-labelledby="contact-card-modal-title" className="w-full max-w-md max-h-[80vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-xl" onClick={(e) => e.stopPropagation()}>
@@ -43,8 +44,8 @@ function ContactPicker({ partner, onClose, onSend }: Omit<SendContactCardModalPr
                     {shown.length === 0 ? <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{people.length === 0 ? 'Chưa có ai để giới thiệu' : 'Không tìm thấy người nào'}</p> : shown.map((name) => (
                         <label key={name} className="flex items-center gap-3 px-2 py-2 rounded-xl cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
                             <input type="radio" name="contact-card-user" checked={selected === name} onChange={() => setSelected(name)} className="w-4 h-4 accent-blue-600 cursor-pointer" />
-                            <span className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm shrink-0">{name.charAt(0).toUpperCase()}</span>
-                            <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-800 dark:text-slate-100">{name}</span>
+                            <span className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm shrink-0">{getDisplayName(nicknames, name).charAt(0).toUpperCase()}</span>
+                            <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-800 dark:text-slate-100">{getDisplayName(nicknames, name)}</span>
                         </label>
                     ))}
                 </div>

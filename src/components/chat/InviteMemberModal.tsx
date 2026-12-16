@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { createRoom, sendChat } from '@/store/slices/chatSlice'
-import { normalizeBlockedName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, normalizeBlockedName } from '@/store/slices/uiSlice'
 import { createGroupInvitePayload } from '@/utils/messageUtil'
 import useShortcuts from '@/hooks/useShortcuts'
 
@@ -24,6 +24,7 @@ function InviteDialog({ groupName, memberNames = [], partner, onClose }: Omit<In
     const conversations = useAppSelector((state) => state.chat.conversations)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
     const isCreate = !groupName
     const [roomName, setRoomName] = useState('')
     const [error, setError] = useState('')
@@ -34,9 +35,9 @@ function InviteDialog({ groupName, memberNames = [], partner, onClose }: Omit<In
 
     const people = useMemo(() => {
         const skip = new Set([...memberNames, currentUser ?? ''].map((name) => name.trim().toLowerCase()))
-        const list = conversations.filter((item) => item.type === 0 && item.name.trim() && !skip.has(item.name.trim().toLowerCase()) && !blockedUsers.includes(normalizeBlockedName(item.name))).map((item) => item.name.trim())
+        const list = conversations.filter((item) => item.type === 0 && item.name.trim() && !skip.has(item.name.trim().toLowerCase()) && !blockedUsers.includes(normalizeBlockedName(item.name)) && !secretChats.includes(getConversationPinKey(item.name, item.type))).map((item) => item.name.trim())
         return partner && !list.some((name) => name.toLowerCase() === partner.toLowerCase()) ? [partner, ...list] : list
-    }, [conversations, memberNames, currentUser, blockedUsers, partner])
+    }, [conversations, memberNames, currentUser, blockedUsers, partner, secretChats])
     const word = keyword.trim().toLowerCase()
     const shown = word ? people.filter((name) => name.toLowerCase().includes(word)) : people
 

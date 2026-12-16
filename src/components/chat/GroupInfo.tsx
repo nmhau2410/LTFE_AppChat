@@ -28,6 +28,8 @@ interface GroupInfoProps {
     memberCount?: number
     storageTab: StorageTab | null
     onStorageTabChange: (tab: StorageTab | null) => void
+    showMembers: boolean
+    onShowMembersChange: (show: boolean) => void
     onLoadAllHistory: () => void
     isHistoryComplete: boolean
 }
@@ -51,6 +53,8 @@ export default function GroupInfo({
     groupName = 'Project Team',
     storageTab,
     onStorageTabChange,
+    showMembers,
+    onShowMembersChange,
     onLoadAllHistory,
     isHistoryComplete,
 }: GroupInfoProps) {
@@ -97,7 +101,6 @@ export default function GroupInfo({
     const [avatarMenu, setAvatarMenu] = useState(false)
     const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
-    const [isMembersOpen, setIsMembersOpen] = useState(true)
     const [isMediaOpen, setIsMediaOpen] = useState(true)
     const openStorage = (tab: StorageTab) => {
         onStorageTabChange(tab)
@@ -121,7 +124,6 @@ export default function GroupInfo({
     const [showQr, setShowQr] = useState(false)
     const [showOwner, setShowOwner] = useState(false)
     const [loading, setLoading] = useState(false)
-    const [showMembers, setShowMembers] = useState(false)
 
     const memberNames = useMemo(
         () => (isNotInRoom ? [] : roomUsers.map((u) => u.name)),
@@ -213,9 +215,9 @@ export default function GroupInfo({
     }
     const groupInitial = groupName.trim().charAt(0).toUpperCase() || 'P'
     const profileModal = <MemberProfileModal member={profileMember} isOnline={profileMember ? profileMember.isYou || Boolean(userOnlineMap[profileMember.name.trim()]) : false} palette={getAvatarPalette(profileMember?.name ?? '')} onClose={() => setProfileMember(null)} onMessage={(name) => { setProfileMember(null); handleMessagePrivately(name) }} />
+    if (showMembers && displayMembers.length > 0) return <><MemberListView members={displayMembers} onBack={() => onShowMembersChange(false)} onMessage={handleMessagePrivately} onViewProfile={handleViewProfile} onRemove={() => openComingSoon('Xóa khỏi nhóm')} />{profileModal}</>
     if (showBackgroundPicker) return <BackgroundPickerModal isOpen wide conversationKey={historyKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
     if (storageTab) return <StorageView messages={messages} tab={storageTab} wide isHistoryComplete={isHistoryComplete} onTabChange={onStorageTabChange} onBack={() => onStorageTabChange(null)} />
-    if (showMembers && displayMembers.length > 0) return <><MemberListView members={displayMembers} onBack={() => setShowMembers(false)} onMessage={handleMessagePrivately} onViewProfile={handleViewProfile} onRemove={() => openComingSoon('Xóa khỏi nhóm')} />{profileModal}</>
     return (
         <aside className="[width:21.5rem] h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin nhóm hội thoại">            <div className="flex items-center justify-between [padding:1rem_1.125rem_0.875rem_1.125rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
                 <div className="flex items-center gap-2 [font-size:0.9375rem] font-bold text-slate-900 dark:text-slate-100">
@@ -304,28 +306,15 @@ export default function GroupInfo({
                             </button>
                         </div>
                     </div>
-                        <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2">
-                            <button type="button" className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left [padding:0.125rem_0]" onClick={() => setIsMembersOpen(!isMembersOpen)}>
-                                <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100">
+                        <div className="px-4 py-2 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))]">
+                            {displayMembers.length === 0 ? (
+                                <div className="flex items-center gap-2 py-1.5 text-xs text-slate-400"><i className={`fa-solid ${emptyMembersNotice.icon}`} aria-hidden="true" />{emptyMembersNotice.text}</div>
+                            ) : (
+                                <button type="button" onClick={() => onShowMembersChange(true)} className="w-full flex items-center gap-2 py-1.5 border-0 bg-transparent text-left cursor-pointer [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400">
                                     <i className="fa-solid fa-user-group text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                                    <span>Thành viên nhóm</span>
-                                </div>
-                                <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMembersOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
-                            </button>
-                            {isMembersOpen && (
-                                <div className="flex flex-col gap-1 mt-1">
-                                    {displayMembers.length === 0 ? (
-                                        <div className="text-center py-4 px-3 text-xs text-slate-400 flex flex-col items-center gap-1.5">
-                                            <i className={`fa-solid ${emptyMembersNotice.icon} text-slate-300 dark:text-slate-600 text-base`} aria-hidden="true" />
-                                            <span>{emptyMembersNotice.text}</span>
-                                        </div>
-                                    ) : (
-                                        <button type="button" onClick={() => setShowMembers(true)} className="w-full flex items-center gap-3 px-2 py-2.5 rounded-lg border-0 bg-transparent text-left [font-size:0.8125rem] text-slate-700 dark:text-slate-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">
-                                            <i className="fa-solid fa-users text-slate-500 dark:text-slate-400" aria-hidden="true" />
-                                            <span className="flex-1">{displayMembers.length} thành viên</span>
-                                        </button>
-                                    )}
-                                </div>
+                                    <span className="flex-1">{displayMembers.length} thành viên</span>
+                                    <i className="fa-solid fa-chevron-right text-slate-400 text-xs" aria-hidden="true" />
+                                </button>
                             )}
                         </div>
                         <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-3">

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { clearConversationHistory, getConversationPinKey, getDisplayName, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, setNickname, toggleBlock, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
+import { cleanNickname, clearConversationHistory, getConversationPinKey, getDisplayName, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, NICK_MAX, normalizeBlockedName, setNickname, toggleBlock, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
 import { conversationPreviewReplaced, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
@@ -37,16 +37,19 @@ export interface ConversationInfoProps {
     name?: string
     storageTab: StorageTab | null
     onStorageTabChange: (tab: StorageTab | null) => void
+    showMembers: boolean
+    onShowMembersChange: (show: boolean) => void
     onLoadAllHistory: () => void
     isHistoryComplete: boolean
 }
-const NICK_MAX = 25
 export default function ConversationInfo({
     onClose,
     isGroup = true,
     name = 'Project Team',
     storageTab,
     onStorageTabChange,
+    showMembers,
+    onShowMembersChange,
     onLoadAllHistory,
     isHistoryComplete,
 }: ConversationInfoProps) {
@@ -70,7 +73,7 @@ export default function ConversationInfo({
     }
     const handleSaveNickname = (e: React.FormEvent) => {
         e.preventDefault()
-        const trimmed = nickInput.replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().slice(0, NICK_MAX)
+        const trimmed = cleanNickname(nickInput)
         dispatch(setNickname({ name: activeName, nickname: trimmed }))
         setEditingNickTarget(null)
         toast.success(trimmed ? 'Đã đặt biệt danh' : 'Đã xóa biệt danh')
@@ -118,7 +121,7 @@ export default function ConversationInfo({
 
     if (isGroupChat) {
         return (
-            <GroupInfo onClose={onClose} groupName={activeName} storageTab={storageTab} onStorageTabChange={onStorageTabChange} onLoadAllHistory={onLoadAllHistory} isHistoryComplete={isHistoryComplete}/>
+            <GroupInfo onClose={onClose} groupName={activeName} showMembers={showMembers} onShowMembersChange={onShowMembersChange} storageTab={storageTab} onStorageTabChange={onStorageTabChange} onLoadAllHistory={onLoadAllHistory} isHistoryComplete={isHistoryComplete}/>
         )
     }
 

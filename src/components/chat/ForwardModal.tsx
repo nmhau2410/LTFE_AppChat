@@ -9,15 +9,18 @@ import useShortcuts from '@/hooks/useShortcuts'
 
 interface ForwardModalProps {
     message: string | null
+    title?: string
+    actionText?: string
+    excludeUser?: string
     onClose: () => void
 }
 
-export default function ForwardModal({ message, onClose }: ForwardModalProps) {
+export default function ForwardModal({ message, ...props }: ForwardModalProps) {
     if (message === null) return null
-    return <ForwardDialog message={message} onClose={onClose} />
+    return <ForwardDialog message={message} {...props} />
 }
 
-function ForwardDialog({ message, onClose }: { message: string; onClose: () => void }) {
+function ForwardDialog({ message, title = 'Chuyển tiếp tin nhắn', actionText = 'chuyển tiếp', excludeUser, onClose }: ForwardModalProps & { message: string }) {
     const dispatch = useAppDispatch()
     const conversations = useAppSelector((state) => state.chat.conversations)
     const currentUser = useAppSelector((state) => state.user.currentUser)
@@ -34,8 +37,8 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
     const getItemName = (item: ConversationItem) => (isSelfConversation(item) ? 'Cloud của tôi' : item.type === 1 ? item.name.trim() : getDisplayName(nicknames, item.name))
 
     const forwardableConversations = useMemo(
-        () => conversations.filter((item) => item.name.trim() && !(item.type === 0 && blockedUsers.includes(normalizeBlockedName(item.name))) && !secretChats.includes(getConversationPinKey(item.name, item.type))),
-        [conversations, blockedUsers, secretChats],
+        () => conversations.filter((item) => item.name.trim() && !(item.type === 0 && (blockedUsers.includes(normalizeBlockedName(item.name)) || (excludeUser && normalizeBlockedName(item.name) === normalizeBlockedName(excludeUser)))) && !secretChats.includes(getConversationPinKey(item.name, item.type))),
+        [conversations, blockedUsers, secretChats, excludeUser],
     )
     const normalizedKeyword = keyword.trim().toLowerCase()
     const matchedConversations = normalizedKeyword
@@ -57,9 +60,9 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
         setIsSending(false)
         const failedCount = results.filter((r) => r.status === 'rejected').length
         if (failedCount === 0) {
-            toast.success(`Đã chuyển tiếp đến ${targets.length} cuộc trò chuyện`)
+            toast.success(`Đã ${actionText} đến ${targets.length} cuộc trò chuyện`)
         } else {
-            toast.error(`Không thể chuyển tiếp đến ${failedCount}/${targets.length} cuộc trò chuyện`)
+            toast.error(`Không thể ${actionText} đến ${failedCount}/${targets.length} cuộc trò chuyện`)
         }
         onClose()
     }
@@ -67,7 +70,7 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
     return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={isSending ? undefined : onClose}>
             <div role="dialog" aria-modal="true" aria-labelledby="forward-modal-title" className="w-full max-w-md max-h-[80vh] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-xl" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between px-5 pt-5 pb-3">
-                    <h3 id="forward-modal-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">Chuyển tiếp tin nhắn</h3>
+                    <h3 id="forward-modal-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">{title}</h3>
                     <button type="button" onClick={onClose} disabled={isSending} className="w-8 h-8 rounded-full border-0 bg-transparent text-slate-500 dark:text-slate-400 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 disabled:cursor-not-allowed" aria-label="Đóng">
                         <i className="fa-solid fa-xmark" aria-hidden="true" />
                     </button>

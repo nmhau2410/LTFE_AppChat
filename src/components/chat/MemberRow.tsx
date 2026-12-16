@@ -26,14 +26,16 @@ export default function MemberRow({ member, onMessage, onViewProfile, onRemove }
     }
     return (
         <div className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-950">
-            <div className="relative shrink-0">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs" style={{ backgroundColor: `var(--palette-${member.palette.bg})`, color: `var(--palette-${member.palette.color})` }}>{displayName.charAt(0).toUpperCase() || '?'}</div>
+            <button type="button" onClick={() => onViewProfile(member)} className="flex-1 min-w-0 flex items-center gap-2.5 p-0 border-0 bg-transparent text-left cursor-pointer" title="Xem trang cá nhân" aria-label={`Xem trang cá nhân của ${displayName}`}>
+                <span className="relative shrink-0">
+                <span className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs" style={{ backgroundColor: `var(--palette-${member.palette.bg})`, color: `var(--palette-${member.palette.color})` }}>{displayName.charAt(0).toUpperCase() || '?'}</span>
                 <span className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-slate-900 ${member.isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} title={member.isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'} />
-            </div>
-            <div className="flex flex-col flex-1 min-w-0">
+                </span>
+                <span className="flex flex-col flex-1 min-w-0">
                 <span className="[font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100 truncate">{displayName}</span>
                 <span className="[font-size:0.6875rem] text-slate-500 dark:text-slate-400 truncate">{hasNickname && `@${member.name}`}{hasNickname && isOwner && ' · '}{(isOwner || !hasNickname) && <span className={isOwner ? 'text-blue-600 dark:text-blue-400 font-semibold' : ''}>{member.role}</span>}</span>
-            </div>
+                </span>
+            </button>
             {member.isYou && <span className="[font-size:0.625rem] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded">Bạn</span>}
             <div className="relative">
                 <button type="button" onClick={openMenu} className="w-7 h-7 rounded border-0 bg-transparent text-slate-400 cursor-pointer hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200 dark:hover:bg-slate-700" title="Tùy chọn" aria-label={`Tùy chọn cho ${displayName}`}><i className="fa-solid fa-ellipsis" aria-hidden="true" /></button>

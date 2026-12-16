@@ -5,6 +5,7 @@ import MainSidebar from '@/components/layout/MainSidebar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { parseDateSafe, refreshConversationList, sendChat, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallKey, getCallStartTime, markMissedSeen, startCall, type CallRecord } from '@/store/slices/callSlice'
+import { getDisplayName } from '@/store/slices/uiSlice'
 import { createCallPayload, formatCallDuration } from '@/utils/messageUtil'
 
 const PALETTES = [{ bg: '#dbe4ff', color: '#1d4ed8' }, { bg: '#dbeafe', color: '#2563eb' }, { bg: '#d1fae5', color: '#059669' }, { bg: '#e0e7ff', color: '#3730a3' }, { bg: '#fef3c7', color: '#b45309' }, { bg: '#fce7f3', color: '#be185d' }]
@@ -47,6 +48,7 @@ export default function Calls() {
     const activeCall = useAppSelector((state) => state.call.call)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const authStatus = useAppSelector((state) => state.user.authStatus)
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const [tab, setTab] = useState<CallTab>('all')
     const [kind, setKind] = useState<'all' | 'voice' | 'video'>('all')
     const [keyword, setKeyword] = useState('')
@@ -62,8 +64,9 @@ export default function Calls() {
     const unseenMissed = rows.filter((r) => r.isMissed && r.start > missedSeenAt && r.endTime > (chatSeen[getCallKey(r.record.name, r.record.type)] ?? 0)).length
     useEffect(() => {if (tab === 'missed' && unseenMissed > 0) dispatch(markMissedSeen())}, [tab, unseenMissed, dispatch])
     const inTab = (row: (typeof rows)[number], key: CallTab) => key === 'all' || (key === 'missed' && row.isMissed) || (key === 'out' && row.isOut) || (key === 'in' && !row.isOut && !row.isMissed)
+    const getCallName = (record: CallRecord) => record.type === 1 ? record.name : getDisplayName(nicknames, record.name)
     const word = keyword.trim().toLowerCase()
-    const shown = rows.filter((r) => inTab(r, tab) && (kind === 'all' || (kind === 'video') === Boolean(r.record.video)) && (!word || r.record.name.toLowerCase().includes(word)))
+    const shown = rows.filter((r) => inTab(r, tab) && (kind === 'all' || (kind === 'video') === Boolean(r.record.video)) && (!word || r.record.name.toLowerCase().includes(word) || getCallName(r.record).toLowerCase().includes(word)))
     const groups = shown.reduce<{ label: string; items: typeof shown }[]>((list, row) => {
         const label = getDayLabel(row.start)
         const last = list[list.length - 1]
@@ -114,12 +117,13 @@ export default function Calls() {
                             <div className="bg-white border border-slate-200 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
                                 {group.items.map(({ record, start, isOut, isLive, isMissed, note }) => {
                                     const palette = getPalette(record.name)
+                                    const callName = getCallName(record)
                                     const label = isMissed ? 'Cuộc gọi nhỡ' : isOut ? 'Cuộc gọi đi' : 'Cuộc gọi đến'
                                     return (
-                                        <button key={record.roomId} type="button" onClick={() => handleCallBack(record)} title={`Gọi lại ${record.name}`} className="group w-full flex items-center gap-3 px-4 py-3 border-0 border-b border-slate-100 last:border-b-0 dark:border-slate-800 bg-transparent text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                                            <span className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center font-bold text-sm" style={{ backgroundColor: palette.bg, color: palette.color }}>{record.type === 1 ? <i className="fa-solid fa-user-group text-xs" aria-hidden="true" /> : record.name.charAt(0).toUpperCase()}</span>
+                                        <button key={record.roomId} type="button" onClick={() => handleCallBack(record)} title={`Gọi lại ${callName}`} className="group w-full flex items-center gap-3 px-4 py-3 border-0 border-b border-slate-100 last:border-b-0 dark:border-slate-800 bg-transparent text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                                            <span className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center font-bold text-sm" style={{ backgroundColor: palette.bg, color: palette.color }}>{record.type === 1 ? <i className="fa-solid fa-user-group text-xs" aria-hidden="true" /> : callName.charAt(0).toUpperCase()}</span>
                                             <span className="flex-1 min-w-0 flex flex-col">
-                                                <span className={`text-sm font-semibold truncate ${isMissed ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>{record.name}</span>
+                                                <span className={`text-sm font-semibold truncate ${isMissed ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>{callName}</span>
                                                 <span className={`text-xs flex items-center gap-1.5 ${isMissed ? 'text-red-500' : 'text-slate-500 dark:text-slate-400'}`}>
                                                     <i className={`fa-solid ${isMissed ? 'fa-phone-slash' : isOut ? 'fa-arrow-right -rotate-45' : 'fa-arrow-left -rotate-45'} text-[10px]`} aria-hidden="true" />
                                                     {label} · {record.video ? 'Video' : 'Thoại'}{note && <span className={isLive ? 'text-emerald-600 dark:text-emerald-400 font-medium' : ''}>· {note}</span>}

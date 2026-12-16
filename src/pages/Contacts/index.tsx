@@ -5,11 +5,13 @@ import MainSidebar from '@/components/layout/MainSidebar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { refreshConversationList, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import { checkUserExist } from '@/store/slices/userSlice'
+import { getDisplayName } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { isValidUsername } from '@/utils/validators'
 
 interface MockContact {
     name: string
+    displayName: string
     online: boolean
 }
 const AVATAR_PALETTES = [
@@ -36,6 +38,7 @@ export default function Contacts() {
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const authStatus = useAppSelector((state) => state.user.authStatus)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const [activeTab, setActiveTab] = useState<ContactTab>('all')
     const [filterQuery, setFilterQuery] = useState('')
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
@@ -61,22 +64,23 @@ export default function Contacts() {
     useOnlineStatusPolling(directNames)
     const contacts: MockContact[] = useMemo(() => directNames.map((name) => ({
                 name,
+                displayName: getDisplayName(nicknames, name),
                 online: Boolean(userOnlineMap[name]),
             })),
-        [directNames, userOnlineMap],)
+        [directNames, userOnlineMap, nicknames],)
     const filteredContacts = useMemo(() => {
         const q = filterQuery.trim().toLowerCase()
         return contacts.filter((c) => {
-            if (q && !c.name.toLowerCase().includes(q)) return false
+            if (q && !c.name.toLowerCase().includes(q) && !c.displayName.toLowerCase().includes(q)) return false
             if (activeTab === 'online') return c.online
             if (activeTab === 'offline') return !c.online
             return true
-        }).sort((a, b) => sortOrder === 'asc' ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),)
+        }).sort((a, b) => sortOrder === 'asc' ? a.displayName.localeCompare(b.displayName) : b.displayName.localeCompare(a.displayName),)
     }, [contacts, filterQuery, activeTab, sortOrder])
     const groupedContacts = useMemo(() => {
         const groups: Record<string, MockContact[]> = {}
         for (const contact of filteredContacts) {
-            const letter = contact.name.trim().charAt(0).toUpperCase() || '#'
+            const letter = contact.displayName.charAt(0).toUpperCase() || '#'
             if (!groups[letter]) groups[letter] = []
             groups[letter].push(contact)
         }
@@ -213,7 +217,7 @@ export default function Contacts() {
                                             <div className="px-5 pt-4 pb-1.5 text-xs font-bold text-slate-400 uppercase">{letter}</div>
                                             {list.map((contact) => {
                                                 const palette = getAvatarPalette(contact.name)
-                                                const initial = contact.name.trim().charAt(0).toUpperCase() || '?'
+                                                const initial = contact.displayName.charAt(0).toUpperCase() || '?'
                                                 return (
                                                     <div key={contact.name} className="flex items-center justify-between gap-3 px-5 py-2.5 hover:bg-slate-50 border-b border-slate-100 last:border-b-0 dark:hover:bg-slate-800/60 dark:border-slate-800">
                                                         <div className="flex items-center gap-3 min-w-0">
@@ -225,7 +229,7 @@ export default function Contacts() {
                                                             </div>
                                                             <div className="flex flex-col min-w-0">
                                                                 <span className="text-sm font-semibold text-slate-900 truncate dark:text-white">
-                                                                    {contact.name}
+                                                                    {contact.displayName}
                                                                 </span>
                                                                 <div className="flex items-center gap-1.5 mt-0.5">
                                                                     <span className={`w-2 h-2 rounded-full shrink-0 ${

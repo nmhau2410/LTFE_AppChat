@@ -91,7 +91,14 @@ export default function GroupInfo({
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const messagesError = useAppSelector((state) => state.chat.messagesError)
+    const messagesStatus = useAppSelector((state) => state.chat.messagesStatus)
     const isNotInRoom = messagesError === 'Room not found or You not in room'
+    const isLoadingMembers = roomUsers.length === 0 && (messagesStatus === 'idle' || messagesStatus === 'loading')
+    const emptyMembersNotice = isLoadingMembers
+        ? { icon: 'fa-spinner fa-spin', text: 'Đang tải thành viên...' }
+        : isNotInRoom || messagesError === 'You are not in this room'
+            ? { icon: 'fa-user-lock', text: 'Bạn chưa tham gia nhóm này' }
+            : { icon: 'fa-triangle-exclamation', text: 'Không tải được thành viên' }
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
     const currentAvatar = groupAvatars[groupName]
     const [isUploading, setIsUploading] = useState(false)
@@ -139,7 +146,6 @@ export default function GroupInfo({
             isYou: currentUser ? u.name === currentUser : false,
         }))
         : []
-    const displayMemberCount = !isNotInRoom && roomUsers.length > 0 ? roomUsers.length : 0
     const handleLeaveRoom = async () => {
         setLoading(true)
         try {
@@ -316,7 +322,7 @@ export default function GroupInfo({
                             <button type="button" className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left [padding:0.125rem_0]" onClick={() => setIsMembersOpen(!isMembersOpen)}>
                                 <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100">
                                     <i className="fa-solid fa-user-group text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                                    <span>Thành viên nhóm ({displayMemberCount})</span>
+                                    <span>Thành viên nhóm{displayMembers.length > 0 && ` (${displayMembers.length})`}</span>
                                 </div>
                                 <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMembersOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
                             </button>
@@ -324,8 +330,8 @@ export default function GroupInfo({
                                 <div className="flex flex-col gap-1 mt-1">
                                     {displayMembers.length === 0 ? (
                                         <div className="text-center py-4 px-3 text-xs text-slate-400 flex flex-col items-center gap-1.5">
-                                            <i className="fa-solid fa-user-lock text-slate-300 dark:text-slate-600 text-base" />
-                                            <span>Bạn chưa tham gia nhóm này</span>
+                                            <i className={`fa-solid ${emptyMembersNotice.icon} text-slate-300 dark:text-slate-600 text-base`} aria-hidden="true" />
+                                            <span>{emptyMembersNotice.text}</span>
                                         </div>
                                     ) : (
                                         displayMembers.map((member) => {

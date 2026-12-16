@@ -1398,9 +1398,10 @@ export const chatSlice = createSlice({
             .addCase(leaveRoom.fulfilled, (state, action) => {
                 const roomName = action.payload
                 state.conversations = state.conversations.filter((c) => !(c.type === 1 && c.name === roomName))
+                delete state.unread[getConversationKey({ name: roomName, type: 1 })]
+                saveUnreadCounts(state.unreadOwner, state.unread)
                 if (state.currentChatTarget?.type === 1 && state.currentChatTarget.name === roomName) {
-                    const first = state.conversations[0]
-                    state.currentChatTarget = first ? { name: first.name, type: first.type } : null
+                    state.currentChatTarget = null
                     state.messages = []
                     state.roomUsers = []
                     state.messagesStatus = 'idle'

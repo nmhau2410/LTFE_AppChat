@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { clearConversationHistory, getConversationPinKey, getDisplayName, getHistoryClearMark, hideSecretChat, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, setNickname, toggleBlock, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
+import { clearConversationHistory, getConversationPinKey, getDisplayName, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, normalizeBlockedName, setNickname, toggleBlock, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
 import { conversationPreviewReplaced, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
@@ -77,24 +77,8 @@ export default function ConversationInfo({
     const [showSecretPinModal, setShowSecretPinModal] = useState<'setup' | 'verify' | null>(null)
     const currentBackground = useAppSelector((state) => state.ui.backgrounds[pinKey])
     const isSecret = useAppSelector((state) => state.ui.secretChats.includes(pinKey))
-    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
     const handleToggleSecret = () => {
-        if (isSecret) {
-            if (secretPinHash) {
-                setShowSecretPinModal('verify')
-                return
-            }
-            dispatch(unhideSecretChat(pinKey))
-            toast.success('Đã bỏ ẩn cuộc trò chuyện')
-            return
-        }
-        if (!secretPinHash) {
-            setShowSecretPinModal('setup')
-            return
-        }
-        dispatch(hideSecretChat(pinKey))
-        dispatch(setCurrentChatTarget(null))
-        toast.success('Đã ẩn cuộc trò chuyện')
+        setShowSecretPinModal(isSecret ? 'verify' : 'setup')
     }
     const handleDeleteConversation = () => {
         dispatch(clearConversationHistory({ conversationKey: pinKey, clearedAt: getHistoryClearMark(allMessages) }))
@@ -374,7 +358,7 @@ export default function ConversationInfo({
             </div>
             <InviteMemberModal isOpen={showCreateGroup} partner={isBlocked ? undefined : activeName} onClose={() => setShowCreateGroup(false)} />
             <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
-            <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} targetName={displayName} onVerified={() => {
+            <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} conversationKey={pinKey} targetName={displayName} onVerified={() => {
                     const mode = showSecretPinModal
                     setShowSecretPinModal(null)
                     if (mode === 'verify') {
@@ -382,7 +366,6 @@ export default function ConversationInfo({
                         toast.success('Đã bỏ ẩn cuộc trò chuyện')
                         return
                     }
-                    dispatch(hideSecretChat(pinKey))
                     dispatch(setCurrentChatTarget(null))
                     toast.success('Đã ẩn cuộc trò chuyện')
                 }} onClose={() => setShowSecretPinModal(null)}/>

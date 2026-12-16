@@ -330,7 +330,7 @@ export default function SearchPanel({
                     )}
                 </div>
             )}
-            <SecretPinModal isOpen={Boolean(pendingSecretItem)} mode="verify" targetName={pendingSecretItem ? (pendingSecretItem.type === 0 ? getDisplayName(nicknames, pendingSecretItem.name) : pendingSecretItem.name) : undefined} onVerified={() => {
+            <SecretPinModal isOpen={Boolean(pendingSecretItem)} mode="verify" conversationKey={pendingSecretItem ? getConversationPinKey(pendingSecretItem.name, pendingSecretItem.type) : ''} targetName={pendingSecretItem ? (pendingSecretItem.type === 0 ? getDisplayName(nicknames, pendingSecretItem.name) : pendingSecretItem.name) : undefined} onVerified={() => {
                     if (pendingSecretItem) {
                         onSelectConversation(pendingSecretItem)
                     }

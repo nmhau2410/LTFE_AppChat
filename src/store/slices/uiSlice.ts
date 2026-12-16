@@ -38,7 +38,7 @@ export interface UiState {
     nicknames: Record<string, string>
     backgrounds: Record<string, string>
     secretChats: string[]
-    secretPinHash: string | null
+    secretPins: Record<string, string>
     customStickers: string[]
     dnd: DndSettings
 }
@@ -94,24 +94,30 @@ const saveBackgrounds = (state: UiState) => {
     }
 }
 const getSecretKey = (owner: string) => `yumechat_secret_${owner}`
-const loadSecretChats = (owner: string): { secretChats: string[]; secretPinHash: string | null } => {
+const loadSecretChats = (owner: string): Pick<UiState, 'secretChats' | 'secretPins'> => {
     try {
         const parsed: unknown = JSON.parse(localStorage.getItem(getSecretKey(owner)) ?? 'null')
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            return { secretChats: [], secretPinHash: null }
+            return { secretChats: [], secretPins: {} }
         }
-        const obj = parsed as { secretChats?: unknown; pinHash?: unknown }
+        const obj = parsed as { secretChats?: unknown; secretPins?: unknown; pinHash?: unknown }
         const secretChats = Array.isArray(obj.secretChats) ? Array.from(new Set(obj.secretChats.filter((k): k is string => typeof k === 'string' && k.trim().length > 0))) : []
-        const secretPinHash = typeof obj.pinHash === 'string' && obj.pinHash.trim() ? obj.pinHash.trim() : null
-        return { secretChats, secretPinHash }
+        const legacyPinHash = typeof obj.pinHash === 'string' ? obj.pinHash.trim() : ''
+        const storedPins = obj.secretPins && typeof obj.secretPins === 'object' && !Array.isArray(obj.secretPins) ? obj.secretPins as Record<string, unknown> : {}
+        const secretPins = Object.fromEntries(secretChats.flatMap((key) => {
+            const storedPin = Object.hasOwn(storedPins, key) ? storedPins[key] : undefined
+            const pinHash = typeof storedPin === 'string' && storedPin.trim() ? storedPin.trim() : legacyPinHash
+            return pinHash ? [[key, pinHash]] : []
+        }))
+        return { secretChats, secretPins }
     } catch {
-        return { secretChats: [], secretPinHash: null }
+        return { secretChats: [], secretPins: {} }
     }
 }
 const saveSecretChats = (state: UiState) => {
     if (!state.owner) return
     try {
-        localStorage.setItem(getSecretKey(state.owner), JSON.stringify({ secretChats: state.secretChats, pinHash: state.secretPinHash }),)
+        localStorage.setItem(getSecretKey(state.owner), JSON.stringify({ secretChats: state.secretChats, secretPins: state.secretPins }))
     } catch {
     }
 }
@@ -352,7 +358,7 @@ const initialState: UiState = {
     nicknames: {},
     backgrounds: {},
     secretChats: [],
-    secretPinHash: null,
+    secretPins: {},
     customStickers: [],
     dnd: { ...DEFAULT_DND },
 }
@@ -381,7 +387,7 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.backgrounds = loadBackgrounds(owner)
     const secretData = loadSecretChats(owner)
     state.secretChats = secretData.secretChats
-    state.secretPinHash = secretData.secretPinHash
+    state.secretPins = secretData.secretPins
     state.customStickers = loadCustomStickers(owner)
     state.dnd = loadDndSettings(owner)
 }
@@ -405,7 +411,7 @@ const resetPreferences = (state: UiState) => {
     state.nicknames = {}
     state.backgrounds = {}
     state.secretChats = []
-    state.secretPinHash = null
+    state.secretPins = {}
     state.customStickers = []
     state.dnd = { ...DEFAULT_DND }
 }
@@ -598,21 +604,19 @@ const uiSlice = createSlice({
             }
             saveBackgrounds(state)
         },
-        setSecretPinHash: (state, action: PayloadAction<string>) => {
-            if (!state.owner || !action.payload.trim()) return
-            state.secretPinHash = action.payload.trim()
-            saveSecretChats(state)
-        },
-        hideSecretChat: (state, action: PayloadAction<string>) => {
-            if (!state.owner || !action.payload) return
-            if (!state.secretChats.includes(action.payload)) {
-                state.secretChats.push(action.payload)
-                saveSecretChats(state)
+        hideSecretChat: (state, action: PayloadAction<{ conversationKey: string; pinHash: string }>) => {
+            const { conversationKey, pinHash } = action.payload
+            if (!state.owner || !conversationKey.trim() || !pinHash.trim()) return
+            state.secretPins[conversationKey] = pinHash.trim()
+            if (!state.secretChats.includes(conversationKey)) {
+                state.secretChats.push(conversationKey)
             }
+            saveSecretChats(state)
         },
         unhideSecretChat: (state, action: PayloadAction<string>) => {
             if (!state.owner || !action.payload) return
             state.secretChats = state.secretChats.filter((key) => key !== action.payload)
+            delete state.secretPins[action.payload]
             saveSecretChats(state)
         },
         addCustomSticker: (state, action: PayloadAction<string>) => {
@@ -638,5 +642,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, setSecretPinHash, hideSecretChat, unhideSecretChat, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, addEffect, updateEffect, removeEffect, resetEffects, setDnd } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, hideSecretChat, unhideSecretChat, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, addEffect, updateEffect, removeEffect, resetEffects, setDnd } = uiSlice.actions
 export default uiSlice.reducer

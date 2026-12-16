@@ -18,7 +18,7 @@ import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { useHref, useNavigate } from 'react-router-dom'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget, conversationPreviewReplaced } from '@/store/slices/chatSlice'
-import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, hideSecretChat, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
+import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface Member {
     id: string
@@ -68,24 +68,8 @@ export default function GroupInfo({
     const [showStatsModal, setShowStatsModal] = useState(false)
     const [showSecretPinModal, setShowSecretPinModal] = useState<'setup' | 'verify' | null>(null)
     const isSecret = useAppSelector((state) => state.ui.secretChats.includes(historyKey))
-    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
     const handleToggleSecret = () => {
-        if (isSecret) {
-            if (secretPinHash) {
-                setShowSecretPinModal('verify')
-                return
-            }
-            dispatch(unhideSecretChat(historyKey))
-            toast.success('Đã bỏ ẩn cuộc trò chuyện')
-            return
-        }
-        if (!secretPinHash) {
-            setShowSecretPinModal('setup')
-            return
-        }
-        dispatch(hideSecretChat(historyKey))
-        dispatch(setCurrentChatTarget(null))
-        toast.success('Đã ẩn cuộc trò chuyện')
+        setShowSecretPinModal(isSecret ? 'verify' : 'setup')
     }
     const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !isClearedFromHistory(historyClearedAt, m.createAt))
     const [showDeleteConversation, setShowDeleteConversation] = useState(false)
@@ -551,7 +535,7 @@ export default function GroupInfo({
                 onClose={() => setLightboxOpen(false)}
             />
             <GroupStatsModal isOpen={showStatsModal} groupName={groupName} messages={messages} onClose={() => setShowStatsModal(false)} />
-            <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} targetName={groupName} onVerified={() => {
+            <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} conversationKey={historyKey} targetName={groupName} onVerified={() => {
                     const mode = showSecretPinModal
                     setShowSecretPinModal(null)
                     if (mode === 'verify') {
@@ -559,7 +543,6 @@ export default function GroupInfo({
                         toast.success('Đã bỏ ẩn cuộc trò chuyện')
                         return
                     }
-                    dispatch(hideSecretChat(historyKey))
                     dispatch(setCurrentChatTarget(null))
                     toast.success('Đã ẩn cuộc trò chuyện')
                 }} onClose={() => setShowSecretPinModal(null)}/>

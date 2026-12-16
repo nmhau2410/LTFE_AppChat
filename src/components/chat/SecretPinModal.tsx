@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { hashSecretPin, setSecretPinHash } from '@/store/slices/uiSlice'
+import { hashSecretPin, hideSecretChat } from '@/store/slices/uiSlice'
 import useShortcuts from '@/hooks/useShortcuts'
 interface SecretPinModalProps {
     isOpen: boolean
     mode: 'setup' | 'verify'
+    conversationKey: string
     targetName?: string
     onVerified: () => void
     onClose: () => void
@@ -34,12 +35,13 @@ function PinBoxes({ id, value, autoFocus, nextId, onChange }: PinBoxesProps) {
 export default function SecretPinModal({
     isOpen,
     mode,
+    conversationKey,
     targetName,
     onVerified,
     onClose,
 }: SecretPinModalProps) {
     const dispatch = useAppDispatch()
-    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
+    const secretPinHash = useAppSelector((state) => state.ui.secretPins[conversationKey])
     const [pin, setPin] = useState('')
     const [confirmPin, setConfirmPin] = useState('')
     const [error, setError] = useState('')
@@ -50,11 +52,12 @@ export default function SecretPinModal({
         setConfirmPin('')
         setError('')
         setIsSubmitting(false)
-    }, [isOpen, mode])
+    }, [isOpen, mode, conversationKey])
     useShortcuts({ onEscape: isOpen ? onClose : undefined })
     if (!isOpen) return null
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (isSubmitting || !conversationKey) return
         if (!/^\d{4}$/.test(pin)) {
             setError('Mã PIN phải gồm đúng 4 chữ số')
             return
@@ -67,7 +70,7 @@ export default function SecretPinModal({
             setIsSubmitting(true)
             try {
                 const hashed = await hashSecretPin(pin)
-                dispatch(setSecretPinHash(hashed))
+                dispatch(hideSecretChat({ conversationKey, pinHash: hashed }))
                 onVerified()
             } catch {
                 setError('Không thể mã hóa mã PIN')
@@ -111,7 +114,7 @@ export default function SecretPinModal({
                 </div>
                 <div className="p-4 flex flex-col gap-3">
                     <p className="m-0 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        {mode === 'setup' ? 'Lần đầu ẩn trò chuyện, hãy tạo mã PIN 4 số để bảo vệ và mở lại cuộc trò chuyện sau này.' : targetName ? `Nhập mã PIN 4 số để mở cuộc trò chuyện "${targetName}".` : 'Nhập mã PIN 4 số để mở cuộc trò chuyện đã ẩn.'}
+                        {mode === 'setup' ? 'Tạo mã PIN cho cuộc trò chuyện này' : targetName ? `Nhập mã PIN 4 số để mở cuộc trò chuyện "${targetName}".` : 'Nhập mã PIN 4 số để mở cuộc trò chuyện đã ẩn.'}
                     </p>
                     <div className="flex flex-col gap-2">
                         <label htmlFor="secret-pin-input-0" className="text-xs font-medium text-slate-700 dark:text-slate-300">

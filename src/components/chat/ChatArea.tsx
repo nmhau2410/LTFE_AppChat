@@ -38,7 +38,7 @@ import { computeChatStats, saveConversationStats } from '@/utils/chatStats'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
 import { addCustomSticker, getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, toStickerUrl, updateHiddenIds } from '@/store/slices/uiSlice'
-import { CALL_LIMIT_MS, createRoomId, getCallKey, getCallStartTime, markChatCallsSeen, startCall } from '@/store/slices/callSlice'
+import { createRoomId, getCallConfig, getCallKey, isCallEnded, markChatCallsSeen, sendCallEnd, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, highlightMentions, toMessageText } from '@/utils/richText'
 import useShortcuts from '@/hooks/useShortcuts'
 export type HistoryLoader = (options?: { background?: boolean }) => Promise<void>
@@ -228,8 +228,8 @@ export default function ChatArea({
     const INVITE_EXPIRE_MS = 24 * 60 * 60 * 1000
     const [now, setNow] = useState(() => Date.now())
     const [reactionModalState, setReactionModalState] = useState<{ messageId: number; initialEmoji?: string } | null>(null)
-    useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer)}, [])
-    const { callMembers, callJoins, callEnds } = useMemo(() => {
+    const { calls, callMembers, callJoins, callEnds } = useMemo(() => {
+        const list: { roomId: string; caller: string }[] = []
         const members = new Map<string, string[]>()
         const joins = new Map<string, Map<string, number>>()
         const ends = new Map<string, number>()
@@ -239,21 +239,26 @@ export default function ChatArea({
             if (!sys.isSystem || typeof roomId !== 'string') return
             const time = parseDateSafe(m.createAt)
             const name = m.name.trim().toLowerCase()
-            const list = (members.get(roomId) ?? []).filter((n) => n !== m.name)
+            if (sys.action === 'call') list.push({ roomId, caller: name })
+            const others = (members.get(roomId) ?? []).filter((n) => n !== m.name)
             if (sys.action === 'call_join') {
-                members.set(roomId, [...list, m.name])
+                members.set(roomId, [...others, m.name])
                 const join = joins.get(roomId) ?? new Map<string, number>()
                 if (!join.has(name) || time < (join.get(name) ?? 0)) join.set(name, time)
                 joins.set(roomId, join)
             }
-            if (sys.action === 'call_leave') members.set(roomId, list)
+            if (sys.action === 'call_leave') members.set(roomId, others)
             if (sys.action === 'call_end') {
                 members.set(roomId, [])
                 if (!ends.has(roomId) || time < (ends.get(roomId) ?? 0)) ends.set(roomId, time)
             }
         })
-        return { callMembers: members, callJoins: joins, callEnds: ends }
+        return { calls: list, callMembers: members, callJoins: joins, callEnds: ends }
     }, [roomMessages])
+    const getAnswered = (roomId: string, caller: string) => [...(callJoins.get(roomId) ?? [])].filter(([name]) => name !== caller.trim().toLowerCase()).map(([, time]) => time)
+    const isRoomEnded = (roomId: string, caller: string) => isCallEnded(roomId, now, { hasEnd: callEnds.has(roomId), hasAnswer: getAnswered(roomId, caller).length > 0, allLeft: callMembers.get(roomId)?.length === 0 })
+    const hasLiveCall = calls.some((c) => !isRoomEnded(c.roomId, c.caller))
+    useEffect(() => {const timer = setInterval(() => setNow(Date.now()), hasLiveCall ? 10000 : 60000); return () => clearInterval(timer)}, [hasLiveCall])
     const callSeenKey = currentChatTarget ? getCallKey(currentChatTarget.name, currentChatTarget.type) : ''
     const callSeenAt = useAppSelector((state) => state.call.chatSeen[callSeenKey] ?? 0)
     useEffect(() => {
@@ -1224,11 +1229,16 @@ export default function ChatArea({
     const hasContent = inputValue.trim().length > 0 || selectedFiles.length > 0 || selectedDocFiles.length > 0
     const handleStartCall = (isVideo: boolean) => {
         if (!activeName.trim() || !currentUser) return
+        if (!getCallConfig()) return toast.error('Chưa cấu hình dịch vụ gọi thoại')
         const roomId = createRoomId()
         dispatch(sendChat(createCallPayload(currentUser, roomId, isVideo))).unwrap().catch((err) => notifySendFailed(err, 'Không thể bắt đầu cuộc gọi'))
         dispatch(startCall({ roomId, isGroup: isGroupChat, name: activeName.trim(), isCaller: true, caller: currentUser, isVideo }))
     }
     const handleJoinCall = (roomId: string, caller: string, isVideo: boolean) => {dispatch(startCall({ roomId, isGroup: isGroupChat, name: activeName.trim(), caller, isVideo }))}
+    const handleRejectCall = async (roomId: string, caller: string, isVideo: boolean) => {
+        const sent = await dispatch(sendCallEnd({ roomId, isGroup: false, name: activeName.trim(), caller, isVideo })).unwrap()
+        if (!sent) toast.error('Không thể từ chối, vui lòng kiểm tra kết nối')
+    }
     const handleSendLike = () => {
         setIsEmojiPickerOpen(false)
         setIsStickerPickerOpen(false)
@@ -1660,11 +1670,11 @@ export default function ChatArea({
                             }
                             if (sysMsg.isSystem && sysMsg.action === 'call' && typeof sysMsg.raw?.roomId === 'string') {
                                 const roomId = sysMsg.raw.roomId
-                                const isEnded = callEnds.has(roomId) || now - getCallStartTime(roomId) >= CALL_LIMIT_MS
+                                const isEnded = isRoomEnded(roomId, msg.name)
                                 const isVideoCall = sysMsg.raw?.video === true
                                 const members = isEnded || !isGroupChat ? [] : callMembers.get(roomId) ?? []
                                 const joins = callJoins.get(roomId) ?? new Map<string, number>()
-                                const answered = [...joins].filter(([name]) => name !== msg.name.trim().toLowerCase()).map(([, time]) => time)
+                                const answered = getAnswered(roomId, msg.name)
                                 const endAt = callEnds.get(roomId) ?? 0
                                 const isMissed = isEnded && !isSelf && !joins.has(currentUserLower ?? '')
                                 const status = !isEnded || isMissed ? '' : answered.length === 0 ? 'Không ai trả lời' : endAt ? formatCallDuration(endAt - Math.min(...answered)) : 'Đã kết thúc'
@@ -1676,6 +1686,7 @@ export default function ChatArea({
                                                 <span className={`text-sm font-semibold ${isMissed ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`}>{isMissed ? `Cuộc gọi ${isVideoCall ? 'video' : 'thoại'} nhỡ` : toMineText(sysMsg.text ?? '', msg.name, currentUser)}</span>
                                                 <span className="text-[11px] text-slate-400">{formatMessageTime(msg.createAt)}{status && ` · ${status}`}{members.length > 0 && ` · ${members.length} người đang tham gia`}</span>
                                             </div>
+                                            {!isEnded && !isGroupChat && !isSelf && <button type="button" onClick={() => void handleRejectCall(roomId, msg.name, isVideoCall)} className="ml-2 -mr-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-red-600 text-white text-xs font-semibold cursor-pointer hover:bg-red-700">Từ chối</button>}
                                             {isEnded ? <button type="button" onClick={() => handleStartCall(isVideoCall)} className="ml-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-blue-600 text-white text-xs font-semibold cursor-pointer hover:bg-blue-700">Gọi lại</button> : <button type="button" onClick={() => handleJoinCall(roomId, msg.name, isVideoCall)} className="ml-2 shrink-0 px-3.5 py-1.5 rounded-full border-0 bg-emerald-600 text-white text-xs font-semibold cursor-pointer hover:bg-emerald-700">Tham gia</button>}
                                         </div>)}
                                 </Fragment>)

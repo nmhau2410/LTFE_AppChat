@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useAppSelector } from '@/store/hooks'
+import { getDisplayName } from '@/store/slices/uiSlice'
 import type { PollData } from '@/utils/messageUtil'
 
 export interface PollVoter {
@@ -27,6 +29,7 @@ interface PollVotersModalProps {
 }
 
 function PollVotersModal({ poll, voters, initialOptionIndex, onClose }: PollVotersModalProps) {
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const [selectedOptionIndex, setSelectedOptionIndex] = useState(initialOptionIndex)
     const selectedVoters = voters.filter((voter) => voter.choices.includes(selectedOptionIndex))
 
@@ -60,8 +63,8 @@ function PollVotersModal({ poll, voters, initialOptionIndex, onClose }: PollVote
                         <ul className="flex flex-col">
                             {selectedVoters.map((voter) => (
                                 <li key={voter.displayName} className="flex items-center gap-3 px-2 py-2 rounded-xl">
-                                    <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm">{voter.displayName.charAt(0).toUpperCase()}</span>
-                                    <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-800 dark:text-slate-100">{voter.displayName}</span>
+                                    <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-sm">{getDisplayName(nicknames, voter.displayName).charAt(0).toUpperCase()}</span>
+                                    <span className="flex-1 min-w-0 truncate text-sm font-medium text-slate-800 dark:text-slate-100">{getDisplayName(nicknames, voter.displayName)}</span>
                                 </li>
                             ))}
                         </ul>
@@ -72,6 +75,7 @@ function PollVotersModal({ poll, voters, initialOptionIndex, onClose }: PollVote
 }
 
 export default function PollCard({ poll, creator, createdTime, voters, myChoices, isClosed, canEnd, onVote, onEnd }: PollCardProps) {
+    const nicknames = useAppSelector((state) => state.ui.nicknames)
     const [votersModalOptionIndex, setVotersModalOptionIndex] = useState<number | null>(null)
     const [isConfirmingEnd, setIsConfirmingEnd] = useState(false)
     const activeVoters = voters.filter((voter) => voter.choices.length > 0)
@@ -90,7 +94,7 @@ export default function PollCard({ poll, creator, createdTime, voters, myChoices
             <div className="w-full max-w-sm px-4 py-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
                 <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <i className="fa-solid fa-square-poll-vertical text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                    <span className="truncate">{creator} tạo bình chọn · {createdTime}</span>
+                    <span className="truncate">{getDisplayName(nicknames, creator)} tạo bình chọn · {createdTime}</span>
                 </div>
                 <p className="mt-1.5 text-sm font-semibold text-slate-800 dark:text-slate-100 break-words">{poll.question}</p>
                 {isClosed && (

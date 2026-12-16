@@ -1,6 +1,6 @@
 import type { MessageEffect } from '@/utils/chatEffect'
 import { createAction, createAsyncThunk, createSlice, isAnyOf, type PayloadAction, type ThunkAction, type ThunkDispatch, type UnknownAction } from '@reduxjs/toolkit'
-import ws, { WsConnectionError } from '@/services/websocket/WebSocketInstance'
+import ws, { WsConnectionError, WsServerError } from '@/services/websocket/WebSocketInstance'
 import { WsEvent, type SendChatPayload } from '@/types/websocket'
 import type { ConversationItem, ChatTarget ,ChatMessageItem, RoomUser, RoomChatMesResponseData, GetRoomChatMesPayload,GetPeopleChatMesPayload,} from '@/types/chat'
 import { loadSession } from '@/utils/session'
@@ -201,6 +201,15 @@ export const getUserList = createAsyncThunk<
             }
         }
 })
+const parseRoomUsers = (rawData: Record<string, unknown>): RoomUser[] => {
+    const rawUsers = (rawData.user ?? rawData.userList ?? []) as Array<{ id: number; name: string }>
+    if (!Array.isArray(rawUsers)) return []
+    const users = rawUsers.map((u) => ({ id: Number(u.id), name: String(u.name ?? '') })).reverse()
+    const ownerName = typeof rawData.own === 'string' ? rawData.own.trim().toLowerCase() : ''
+    const owner = ownerName ? users.find((u) => u.name.trim().toLowerCase() === ownerName) : undefined
+    return owner ? [owner, ...users.filter((u) => u !== owner)] : users
+}
+export const roomMembersLoaded = createAction<{ name: string; users: RoomUser[] }>('chat/roomMembersLoaded')
 export const getRoomChatMes = createAsyncThunk<
     {
         name: string
@@ -218,23 +227,7 @@ export const getRoomChatMes = createAsyncThunk<
             page,
         })
         const rawData = (res.data ?? {}) as Record<string, unknown>
-        const rawUsers = (rawData.user ?? rawData.userList ?? []) as Array<{ id: number; name: string }>
-        const ownerName = typeof rawData.own === 'string' ? rawData.own.trim() : ''
-
-        let users: RoomUser[] = Array.isArray(rawUsers)
-            ? rawUsers.map((u) => ({ id: Number(u.id), name: String(u.name ?? '') })).reverse()
-            : []
-
-        if (ownerName && users.length > 1) {
-            const ownerIdx = users.findIndex(
-                (u) => u.name.trim().toLowerCase() === ownerName.toLowerCase(),
-            )
-            if (ownerIdx > 0) {
-                const [ownerUser] = users.splice(ownerIdx, 1)
-                users = [ownerUser, ...users]
-            }
-        }
-
+        const users = parseRoomUsers(rawData)
         const messages = parseRoomChatMessages(rawData, name)
         return {
             name: String(rawData.name ?? name),
@@ -282,13 +275,14 @@ export const getConversationKey = (conversation: Pick<ConversationItem, 'name' |
 export const messagesFetched = createAction<ChatMessageItem[]>('chat/messagesFetched')
 const fetchLatestConversationMessage = async (conversation: ConversationItem, hidden: HiddenMessage[] = [], clearedAt?: number) => {
     const name = conversation.name.trim()
-    const all = conversation.type === 1
-        ? parseRoomChatMessages((await ws.request<Record<string, unknown>>(WsEvent.GET_ROOM_CHAT_MES, { name, page: 1 })).data ?? {}, name)
+    const room = conversation.type === 1 ? (await ws.request<Record<string, unknown>>(WsEvent.GET_ROOM_CHAT_MES, { name, page: 1 })).data ?? {} : null
+    const all = room
+        ? parseRoomChatMessages(room, name)
         : parsePeopleChatMessages((await ws.request<unknown>(WsEvent.GET_PEOPLE_CHAT_MES, { name, page: 1 })).data, name)
     const messages = all.filter((m) => !isCallSignal(m.mes))
     const latest = findLatestMessage(messages)
     const latestShown = findLatestMessage(messages.filter((m) => !isHiddenMessage(hidden, m) && !isClearedFromHistory(clearedAt, m.createAt)))
-    return { all, latest: latestShown, isLatestHidden: Boolean(latest && latest !== latestShown) }
+    return { all, users: room ? parseRoomUsers(room) : null, latest: latestShown, isLatestHidden: Boolean(latest && latest !== latestShown) }
 }
 
 export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[], ChatThunkConfig>(
@@ -298,8 +292,9 @@ export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[
         for (const conversation of conversations) {
             if (!getState().user.currentUser) return
             try {
-                const { all, latest, isLatestHidden } = await fetchLatestConversationMessage(conversation, getState().ui?.hidden, getState().ui?.historyClearedAt[getConversationKey(conversation)])
+                const { all, users, latest, isLatestHidden } = await fetchLatestConversationMessage(conversation, getState().ui?.hidden, getState().ui?.historyClearedAt[getConversationKey(conversation)])
                 dispatch(messagesFetched(all))
+                if (users) dispatch(roomMembersLoaded({ name: conversation.name, users }))
                 if (isLatestHidden) {
                     dispatch(chatSlice.actions.conversationPreviewReplaced({ conversation, message: latest }))
                 } else if (latest) {
@@ -328,6 +323,20 @@ export const refreshConversationList = createAsyncThunk<void, void, ChatThunkCon
     },
 )
 
+export const loadRoomMembers = createAsyncThunk<void, { names: string[]; refresh: boolean }, ChatThunkConfig>('chat/loadRoomMembers', async ({ names, refresh }, { dispatch, getState, signal }) => {
+    await ws.connect()
+    for (const name of names) {
+        if (signal.aborted || !getState().user.currentUser) return
+        if (!refresh && getState().chat.roomMembers[name.trim().toLowerCase()]) continue
+        try {
+            const res = await ws.request<Record<string, unknown>>(WsEvent.GET_ROOM_CHAT_MES, { name, page: 1 })
+            dispatch(roomMembersLoaded({ name, users: parseRoomUsers(res.data ?? {}) }))
+        } catch (error) {
+            if (!(error instanceof WsServerError)) throw error
+            dispatch(roomMembersLoaded({ name, users: [] }))
+        }
+    }
+})
 export const createRoom = createAsyncThunk<
     { name: string; actionTime: string }, string,
     { rejectValue: string }
@@ -909,6 +918,7 @@ interface ChatState {
     messages: ChatMessageItem[]
     outbox: ChatMessageItem[]
     roomUsers: RoomUser[]
+    roomMembers: Record<string, string[]>
     messagesStatus: 'idle' | 'loading' | 'succeeded' | 'failed'
     messagesError: string | null
     messagesPage: number
@@ -926,6 +936,7 @@ const resetAccountData = (state: ChatState) => {
     state.currentChatTarget = null
     state.messages = []
     state.roomUsers = []
+    state.roomMembers = {}
     state.status = 'idle'
     state.messagesStatus = 'idle'
     state.messagesError = null
@@ -939,6 +950,7 @@ const initialState: ChatState = {
     messages: [],
     outbox: [],
     roomUsers: [],
+    roomMembers: {},
     messagesStatus: 'idle',
     messagesError: null,
     messagesPage: 1,
@@ -1277,7 +1289,9 @@ export const chatSlice = createSlice({
                 }
                 state.roomUsers = []
             })
+            .addCase(roomMembersLoaded, (state, action) => {state.roomMembers[action.payload.name.trim().toLowerCase()] = action.payload.users.map((u) => u.name.trim().toLowerCase())})
             .addCase(getRoomChatMes.fulfilled, (state, action) => {
+                state.roomMembers[action.meta.arg.name.trim().toLowerCase()] = action.payload.user.map((u) => u.name.trim().toLowerCase())
                 if (!isOpenConversation(state, action.meta.arg.name, 1)) return
                 state.messagesStatus = 'succeeded'
                 state.messagesError = null
@@ -1398,6 +1412,7 @@ export const chatSlice = createSlice({
             .addCase(leaveRoom.fulfilled, (state, action) => {
                 const roomName = action.payload
                 state.conversations = state.conversations.filter((c) => !(c.type === 1 && c.name === roomName))
+                delete state.roomMembers[roomName.trim().toLowerCase()]
                 delete state.unread[getConversationKey({ name: roomName, type: 1 })]
                 saveUnreadCounts(state.unreadOwner, state.unread)
                 if (state.currentChatTarget?.type === 1 && state.currentChatTarget.name === roomName) {

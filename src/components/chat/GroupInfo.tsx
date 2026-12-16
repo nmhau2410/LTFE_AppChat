@@ -31,6 +31,10 @@ interface GroupInfoProps {
     onClose?: () => void
     groupName?: string
     memberCount?: number
+    storageTab: StorageTab | null
+    onStorageTabChange: (tab: StorageTab | null) => void
+    onLoadAllHistory: () => void
+    isHistoryComplete: boolean
 }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -53,6 +57,10 @@ function getInitial(name: string): string {
 export default function GroupInfo({
     onClose,
     groupName = 'Project Team',
+    storageTab,
+    onStorageTabChange,
+    onLoadAllHistory,
+    isHistoryComplete,
 }: GroupInfoProps) {
     const dispatch = useAppDispatch()
     const navigate = useNavigate()
@@ -92,7 +100,10 @@ export default function GroupInfo({
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [isMembersOpen, setIsMembersOpen] = useState(true)
     const [isMediaOpen, setIsMediaOpen] = useState(true)
-    const [storageTab, setStorageTab] = useState<StorageTab | null>(null)
+    const openStorage = (tab: StorageTab) => {
+        onStorageTabChange(tab)
+        onLoadAllHistory()
+    }
     const [isFilesOpen, setIsFilesOpen] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false)
     const [lightboxIndex, setLightboxIndex] = useState(0)
@@ -211,7 +222,7 @@ export default function GroupInfo({
     }
     const groupInitial = groupName.trim().charAt(0).toUpperCase() || 'P'
     if (showBackgroundPicker) return <BackgroundPickerModal isOpen wide conversationKey={historyKey} currentBackground={currentBackground} onClose={() => setShowBackgroundPicker(false)} />
-    if (storageTab) return <StorageView messages={messages} tab={storageTab} wide onTabChange={setStorageTab} onBack={() => setStorageTab(null)} />
+    if (storageTab) return <StorageView messages={messages} tab={storageTab} wide isHistoryComplete={isHistoryComplete} onTabChange={onStorageTabChange} onBack={() => onStorageTabChange(null)} />
     return (
         <aside className="[width:21.5rem] h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-left:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Thông tin nhóm hội thoại">            <div className="flex items-center justify-between [padding:1rem_1.125rem_0.875rem_1.125rem] [border-bottom:1px_solid_var(--border,_var(--palette-f1f5f9))] shrink-0">
                 <div className="flex items-center gap-2 [font-size:0.9375rem] font-bold text-slate-900 dark:text-slate-100">
@@ -387,16 +398,15 @@ export default function GroupInfo({
                             <button type="button" onClick={() => setIsMediaOpen(!isMediaOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
                                 <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100">
                                     <i className="fa-regular fa-images text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                                    <span>Ảnh &amp; Video ({mediaList.length})</span>
+                                    <span>Ảnh &amp; Video</span>
                                 </div>
                                 <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMediaOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
                             </button>
                             {isMediaOpen && (
-                                mediaList.length === 0 ? (
+                                mediaList.length === 0 ? (isHistoryComplete && (
                                     <div className="text-center py-3 text-xs text-slate-400">
                                         Chưa có ảnh hoặc video nào
-                                    </div>) : (
-                                    <>
+                                    </div>)) : (
                                             <div className="grid [grid-template-columns:repeat(3,_1fr)] gap-1.5">
                                             {mediaList.slice(0, mediaList.length > 6 ? 5 : 6).map((item, index) => (
                                                 <div key={index} onClick={() => handleOpenLightbox(index)} className="relative w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] overflow-hidden bg-slate-900 cursor-pointer group" title={item.type === 'video' ? 'Bấm để xem video' : 'Bấm để xem ảnh phóng to'}>
@@ -412,32 +422,29 @@ export default function GroupInfo({
                                                 </div>
                                             ))}
                                             {mediaList.length > 6 && (
-                                                <div onClick={() => setStorageTab('media')} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 dark:hover:bg-blue-900/40 font-bold select-none" title="Xem thêm">
+                                                <div onClick={() => openStorage('media')} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 dark:hover:bg-blue-900/40 font-bold select-none" title="Xem thêm">
                                                     <span>+{mediaList.length - 5}</span>
                                                 </div>
                                             )}
-                                            </div>
-                                        {mediaList.length > 6 && (
-                                            <button type="button" onClick={() => setStorageTab('media')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
-                                                {'Xem tất cả >'}
-                                            </button>
-                                        )}
-                                    </>))}
+                                            </div>))}
+                            <button type="button" onClick={() => openStorage('media')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
+                                {'Xem tất cả >'}
+                            </button>
                         </div>
                         <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5">
                             <button type="button" onClick={() => setIsFilesOpen(!isFilesOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
                                 <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100">
                                     <i className="fa-regular fa-folder text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                                    <span>Tài liệu đã chia sẻ ({fileList.length})</span>
+                                    <span>Tài liệu đã chia sẻ</span>
                                 </div>
                                 <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isFilesOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
                             </button>
                             {isFilesOpen && (
-                                fileList.length === 0 ? (
+                                fileList.length === 0 ? (isHistoryComplete && (
                                     <div className="text-center py-3 text-xs text-slate-400">
                                         Chưa có tài liệu nào được chia sẻ
                                     </div>
-                                ) : (
+                                )) : (
                                     <div className="flex flex-col gap-1.5">
                                         {fileList.slice(0, 3).map((file, index) => {
                                             const iconInfo = getFileIconInfo(file.name)
@@ -464,16 +471,14 @@ export default function GroupInfo({
                                                 </div>
                                             )
                                         })}
-                                        {fileList.length > 3 && (
-                                            <button type="button" onClick={() => setStorageTab('files')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
-                                                {'Xem tất cả >'}
-                                            </button>
-                                        )}
                                     </div>
                                 )
                             )}
+                            <button type="button" onClick={() => openStorage('files')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
+                                {'Xem tất cả >'}
+                            </button>
                         </div>
-                        <SharedLinks messages={messages} onShowAll={() => setStorageTab('links')} />
+                        <SharedLinks messages={messages} isHistoryComplete={isHistoryComplete} onShowAll={() => openStorage('links')} />
                         <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col [gap:0.45rem]">
                             <label className="text-xs font-medium text-slate-500 dark:text-slate-400">Link tham gia nhóm</label>
                             <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-950 [border:1px_solid_var(--palette-e2e8f0)] dark:[border-color:var(--color-slate-800)] [border-radius:0.5rem] [padding:0.4rem_0.625rem]">

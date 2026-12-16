@@ -1,10 +1,12 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useMemo, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useStore } from 'react-redux'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import type { RootState } from '@/store'
 import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import useSpeechInput, { canSpeech } from '@/hooks/useSpeechInput'
@@ -39,11 +41,14 @@ import { addCustomSticker, getConversationPinKey, getDisplayName, hideMessage, i
 import { CALL_LIMIT_MS, createRoomId, getCallKey, getCallStartTime, markChatCallsSeen, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, highlightMentions, toMessageText } from '@/utils/richText'
 import useShortcuts from '@/hooks/useShortcuts'
+export type HistoryLoader = (options?: { background?: boolean }) => Promise<void>
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
     conversationName?: string
     isGroup?: boolean
+    isStorageOpen?: boolean
+    onHistoryLoaderReady?: (loader: HistoryLoader | null) => void
 }
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -177,8 +182,11 @@ export default function ChatArea({
                                      onToggleSidebar,
                                      conversationName = '',
                                      isGroup = false,
+                                     isStorageOpen = false,
+                                     onHistoryLoaderReady,
                                  }: ChatAreaProps) {
     const dispatch = useAppDispatch()
+    const store = useStore<RootState>()
     const navigate = useNavigate()
     const openComingSoon = (feature: string) => navigate(`/coming-soon?feature=${encodeURIComponent(feature)}`)
     const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
@@ -979,8 +987,7 @@ export default function ChatArea({
     const [searchLoadedCount, setSearchLoadedCount] = useState<number | null>(null)
     const [autoSearchKey, setAutoSearchKey] = useState<string | null>(null)
     const stopSearchLoadRef = useRef(false)
-    const latestConversationKeyRef = useRef(conversationKey)
-    const firstMessageIdRef = useRef<number | undefined>(undefined)
+    const historyLoadRef = useRef<{ conversationKey: string; background: boolean; controller: AbortController } | null>(null)
     const isSearchOpen = searchKey === conversationKey
     const normalizeSearch = (text: string) => text.normalize('NFC').toLowerCase()
     const searchKeyword = normalizeSearch(searchQuery.trim())
@@ -1013,13 +1020,20 @@ export default function ChatArea({
         clearSearchFilter()
     }
     const closeSearch = () => {
-        stopSearchLoadRef.current = true
+        stopSearchLoad()
         setSearchKey(null)
         setSearchQuery('')
         clearSearchFilter()
     }
     const stopSearchLoad = () => {
         stopSearchLoadRef.current = true
+        const run = historyLoadRef.current
+        if (run && isStorageOpen) {
+            run.background = true
+            setSearchLoadedCount(null)
+        } else {
+            run?.controller.abort()
+        }
     }
     const moveSearch = (step: number) => {
         if (activeSearchIndex === -1) return
@@ -1035,46 +1049,85 @@ export default function ChatArea({
             moveSearch(e.shiftKey ? 1 : -1)
         }
     }
-    useEffect(() => {
-        latestConversationKeyRef.current = conversationKey
-        firstMessageIdRef.current = roomMessages[0]?.id
-    }, [conversationKey, roomMessages])
+    useEffect(() => () => {
+        historyLoadRef.current?.controller.abort()
+    }, [conversationKey])
     useEffect(() => {
         if (activeSearchId === null) return
         messagesContainerRef.current?.querySelector(`[data-message-id="${activeSearchId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }, [activeSearchId])
-    const loadOlderPages = async (isDone: (list: ChatMessageItem[]) => boolean) => {
+    const loadOlderPages = async (isDone: (list: ChatMessageItem[]) => boolean, { background = false }: { background?: boolean } = {}) => {
         const trimmed = activeName?.trim()
-        if (searchLoadedCount !== null || loadingMore || !hasMoreMessages || !trimmed || isDone(roomMessages)) return
+        const activeRun = historyLoadRef.current
+        if (activeRun?.conversationKey === conversationKey && !activeRun.controller.signal.aborted) {
+            if (background) {
+                activeRun.background = true
+                setSearchLoadedCount(null)
+            }
+            return
+        }
+        if (loadingMore || messagesStatus !== 'succeeded' || !hasMoreMessages || !trimmed || isDone(roomMessages)) return
         const startKey = conversationKey
-        let page = messagesPage
+        const run = { conversationKey: startKey, background, controller: new AbortController() }
+        historyLoadRef.current = run
+        const shouldStop = () => {
+            const target = store.getState().chat.currentChatTarget
+            return run.controller.signal.aborted || !target || getConversationPinKey(target.name, target.type) !== startKey || (!run.background && stopSearchLoadRef.current)
+        }
+        let page = store.getState().chat.messagesPage
         let loaded = 0
+        let retries = 0
         stopSearchLoadRef.current = false
-        setSearchLoadedCount(0)
+        setSearchLoadedCount(background ? null : 0)
         try {
             for (;;) {
-                if (stopSearchLoadRef.current || latestConversationKeyRef.current !== startKey) break
+                if (shouldStop()) break
+                const state = store.getState()
+                const clearedAt = state.ui.historyClearedAt[startKey]
+                if (!state.chat.hasMoreMessages || state.chat.messages.some((m) => isClearedFromHistory(clearedAt, m.createAt))) break
                 const container = messagesContainerRef.current
-                const firstMessageId = firstMessageIdRef.current
+                const firstMessageId = state.chat.messages[0]?.id
                 olderMessagesAnchorRef.current = container && firstMessageId !== undefined
                     ? { conversationKey: startKey, firstMessageId, scrollHeight: container.scrollHeight, scrollTop: container.scrollTop }
                     : null
-                const result = isGroupChat
-                    ? await dispatch(getRoomChatMes({ name: trimmed, page: page + 1 })).unwrap()
-                    : await dispatch(getPeopleChatMes({ name: trimmed, page: page + 1 })).unwrap()
-                page = result.page
-                loaded += result.chatMess.length
-                setSearchLoadedCount(loaded)
-                if (result.chatMess.length < 50 || isDone(result.chatMess)) break
+                try {
+                    const result = isGroupChat ? await dispatch(getRoomChatMes({ name: trimmed, page: page + 1 }, { signal: run.controller.signal })).unwrap(): await dispatch(getPeopleChatMes({ name: trimmed, page: page + 1 }, { signal: run.controller.signal })).unwrap()
+                    if (shouldStop()) break
+                    page = result.page
+                    loaded += result.chatMess.length
+                    retries = 0
+                    if (!run.background) setSearchLoadedCount(loaded)
+                    const latestClearedAt = store.getState().ui.historyClearedAt[startKey]
+                    if (result.chatMess.length < 50 || result.chatMess.some((m) => isClearedFromHistory(latestClearedAt, m.createAt)) || (!run.background && isDone(result.chatMess))) break
+                    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+                } catch (err) {
+                    if (shouldStop()) break
+                    olderMessagesAnchorRef.current = null
+                    if (!run.background) {
+                        toast.error(typeof err === 'string' ? err : 'Không thể tải thêm tin nhắn cũ')
+                        break
+                    }
+                    if (retries >= 3) break
+                    retries += 1
+                    await new Promise<void>((resolve) => {
+                        const finish = () => {
+                            clearTimeout(timer)
+                            run.controller.signal.removeEventListener('abort', finish)
+                            resolve()
+                        }
+                        const timer = setTimeout(finish, 3000)
+                        run.controller.signal.addEventListener('abort', finish, { once: true })
+                    })
+                }
             }
-        } catch (err) {
-            olderMessagesAnchorRef.current = null
-            toast.error(typeof err === 'string' ? err : 'Không thể tải thêm tin nhắn cũ')
         } finally {
-            setSearchLoadedCount(null)
+            if (historyLoadRef.current === run) {
+                historyLoadRef.current = null
+                setSearchLoadedCount(null)
+            }
         }
     }
-    const handleSearchLoadAll = () => loadOlderPages(() => false)
+    const handleSearchLoadAll: HistoryLoader = (options) => loadOlderPages(() => false, options)
     const [jumpOpen, setJumpOpen] = useState(false)
     const [jumpDate, setJumpDate] = useState('')
     const visibleRef = useRef(visibleMessages)
@@ -1110,20 +1163,31 @@ export default function ChatArea({
     }
     const todayValue = new Date(now - new Date(now).getTimezoneOffset() * 60000).toISOString().slice(0, 10)
     const searchLoadRef = useRef(handleSearchLoadAll)
-    useEffect(() => {
+    useLayoutEffect(() => {
         searchLoadRef.current = handleSearchLoadAll
     })
     useEffect(() => {
-        if (!searchRunKey || !hasMoreMessages || searchLoadedCount !== null || autoSearchKey === searchRunKey) return
+        onHistoryLoaderReady?.((options) => searchLoadRef.current(options))
+        return () => onHistoryLoaderReady?.(null)
+    }, [onHistoryLoaderReady, conversationKey])
+    useEffect(() => {
+        if (isStorageOpen) {
+            void searchLoadRef.current({ background: true })
+        } else if (historyLoadRef.current?.background && !isSearchOpen) {
+            historyLoadRef.current.controller.abort()
+        }
+    }, [isStorageOpen, isSearchOpen, messagesStatus, hasMoreMessages, loadingMore])
+    useEffect(() => {
+        if (!searchRunKey || !hasMoreMessages || loadingMore || searchLoadedCount !== null || autoSearchKey === searchRunKey) return
         const timer = setTimeout(() => {
             setAutoSearchKey(searchRunKey)
             void searchLoadRef.current()
         }, 600)
         return () => clearTimeout(timer)
-    }, [searchRunKey, hasMoreMessages, searchLoadedCount, autoSearchKey])
+    }, [searchRunKey, hasMoreMessages, loadingMore, searchLoadedCount, autoSearchKey])
     const handleLoadMore = async () => {
         const trimmed = activeName?.trim()
-        if (loadingMore || !hasMoreMessages || !trimmed) return
+        if (historyLoadRef.current || loadingMore || !hasMoreMessages || !trimmed) return
         const container = messagesContainerRef.current
         olderMessagesAnchorRef.current = container && roomMessages.length > 0
             ? { conversationKey, firstMessageId: roomMessages[0].id, scrollHeight: container.scrollHeight, scrollTop: container.scrollTop }
@@ -1516,7 +1580,7 @@ export default function ChatArea({
                                 <button
                                     type="button"
                                     onClick={handleLoadMore}
-                                    disabled={loadingMore || messagesStatus === 'loading'}
+                                    disabled={loadingMore || searchLoadedCount !== null || isStorageOpen || messagesStatus === 'loading'}
                                     className="px-3.5 py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-full hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-colors"
                                 >
                                     {loadingMore ? (

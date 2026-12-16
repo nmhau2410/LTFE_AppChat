@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import MainSidebar from '@/components/layout/MainSidebar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { parseDateSafe, refreshConversationList, sendChat, setCurrentChatTarget } from '@/store/slices/chatSlice'
-import { createRoomId, getCallConfig, getCallKey, getCallStartTime, isCallEnded, markMissedSeen, startCall, type CallRecord } from '@/store/slices/callSlice'
+import { refreshConversationList, sendChat, setCurrentChatTarget } from '@/store/slices/chatSlice'
+import { createRoomId, getCallConfig, getCallState, markMissedSeen, selectMissedCount, startCall, type CallRecord } from '@/store/slices/callSlice'
 import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import { createCallPayload, formatCallDuration } from '@/utils/messageUtil'
 
@@ -27,25 +27,15 @@ const getDayLabel = (time: number) => {
 type CallTab = 'all' | 'missed' | 'out' | 'in'
 const TABS: { key: CallTab; label: string; icon: string }[] = [{ key: 'all', label: 'Tất cả cuộc gọi', icon: 'fa-clock-rotate-left' }, { key: 'missed', label: 'Cuộc gọi nhỡ', icon: 'fa-phone-slash' }, { key: 'out', label: 'Cuộc gọi đi', icon: 'fa-arrow-right -rotate-45' }, { key: 'in', label: 'Cuộc gọi đến', icon: 'fa-arrow-left -rotate-45' }]
 const KINDS: { key: 'all' | 'voice' | 'video'; label: string; icon: string }[] = [{ key: 'all', label: 'Tất cả', icon: '' }, { key: 'voice', label: 'Thoại', icon: 'fa-phone' }, { key: 'video', label: 'Video', icon: 'fa-video' }]
-const getCallRow = (record: CallRecord, me: string, now: number) => {
-    const caller = record.caller?.toLowerCase() ?? ''
-    const joins = Object.entries(record.joins)
-    const others = joins.filter(([name]) => name.toLowerCase() !== caller).map(([, time]) => parseDateSafe(time)).filter((t) => t > 0)
-    const start = parseDateSafe(record.startAt) || getCallStartTime(record.roomId)
-    const isOut = caller === me
-    const last = Object.values(record.last ?? {})
-    const isLive = !isCallEnded(record.roomId, now, { hasEnd: Boolean(record.endAt), hasAnswer: others.length > 0, allLeft: last.length > 0 && last.every((p) => !p.inCall) })
-    const isMissed = !isOut && !isLive && !joins.some(([name]) => name.toLowerCase() === me)
-    const end = parseDateSafe(record.endAt)
-    const note = isLive ? 'Đang diễn ra' : others.length === 0 ? (isOut ? 'Không ai trả lời' : '') : end > 0 ? formatCallDuration(end - Math.min(...others)) : ''
-    return { start, isOut, isLive, isMissed, note, endTime: end || start }
+const getCallRow = (record: CallRecord, user: string | null, now: number) => {
+    const { start, end, answered, isOut, isLive, isMissed } = getCallState(record, user, now)
+    const note = isLive ? 'Đang diễn ra' : answered.length === 0 ? (isOut ? 'Không ai trả lời' : '') : end > 0 ? formatCallDuration(end - Math.min(...answered)) : ''
+    return { start, isOut, isLive, isMissed, note }
 }
 export default function Calls() {
     const dispatch = useAppDispatch()
     const navigate = useNavigate()
     const history = useAppSelector((state) => state.call.history)
-    const missedSeenAt = useAppSelector((state) => state.call.missedSeenAt)
-    const chatSeen = useAppSelector((state) => state.call.chatSeen)
     const activeCall = useAppSelector((state) => state.call.call)
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const authStatus = useAppSelector((state) => state.user.authStatus)
@@ -59,12 +49,11 @@ export default function Calls() {
     useEffect(() => {listRef.current?.scrollTo({ top: 0 })}, [tab, kind, keyword])
     useEffect(() => {if (authStatus === 'authenticated') void dispatch(refreshConversationList())}, [authStatus, dispatch])
     const rows = useMemo(() => {
-        const me = currentUser?.trim().toLowerCase() ?? ''
-        return Object.values(history).filter((r) => r.caller && !secretChats.includes(getConversationPinKey(r.name, r.type))).map((r) => ({ record: r, ...getCallRow(r, me, now) })).sort((a, b) => b.start - a.start)
+        return Object.values(history).filter((r) => r.caller && !secretChats.includes(getConversationPinKey(r.name, r.type))).map((r) => ({ record: r, ...getCallRow(r, currentUser, now) })).sort((a, b) => b.start - a.start)
     }, [history, currentUser, now, secretChats])
     const hasLiveCall = rows.some((r) => r.isLive)
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), hasLiveCall ? 10000 : 30000); return () => clearInterval(timer)}, [hasLiveCall])
-    const unseenMissed = rows.filter((r) => r.isMissed && r.start > missedSeenAt && r.endTime > (chatSeen[getCallKey(r.record.name, r.record.type)] ?? 0)).length
+    const unseenMissed = useAppSelector((state) => selectMissedCount(state, now))
     useEffect(() => {if (tab === 'missed' && unseenMissed > 0) dispatch(markMissedSeen())}, [tab, unseenMissed, dispatch])
     const inTab = (row: (typeof rows)[number], key: CallTab) => key === 'all' || (key === 'missed' && row.isMissed) || (key === 'out' && row.isOut) || (key === 'in' && !row.isOut && !row.isMissed)
     const getCallName = (record: CallRecord) => record.type === 1 ? record.name : getDisplayName(nicknames, record.name)

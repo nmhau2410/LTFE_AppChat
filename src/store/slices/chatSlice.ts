@@ -1109,7 +1109,7 @@ export const chatSlice = createSlice({
             const isCloud = incoming.type === 0 && Boolean(currentLoggedInUser && targetConversationName.toLowerCase() === currentLoggedInUser.toLowerCase())
             const isBlockedSender = isUserBlockedForOwner(currentLoggedInUser, incoming.name)
             const incomingSystem = parseSystemMessage(incoming.mes)
-            const countsAsUnread = !incomingSystem.isSystem || isPinAction(incomingSystem.action) || incomingSystem.action === 'poll' || incomingSystem.action === 'contact_card' || incomingSystem.action === 'location'
+            const countsAsUnread = !incomingSystem.isSystem || incomingSystem.action === 'call' || isPinAction(incomingSystem.action) || incomingSystem.action === 'poll' || incomingSystem.action === 'contact_card' || incomingSystem.action === 'location'
             if (!isSelf && !isCloud && !isBlockedSender && countsAsUnread && !(state.isChatOpen && isTargetConversation)) {
                 const unreadKey = getConversationKey({ name: targetConversationName, type: incoming.type })
                 state.unread[unreadKey] = (state.unread[unreadKey] ?? 0) + 1

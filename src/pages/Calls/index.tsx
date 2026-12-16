@@ -5,7 +5,7 @@ import MainSidebar from '@/components/layout/MainSidebar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { parseDateSafe, refreshConversationList, sendChat, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import { CALL_LIMIT_MS, createRoomId, getCallKey, getCallStartTime, markMissedSeen, startCall, type CallRecord } from '@/store/slices/callSlice'
-import { getDisplayName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import { createCallPayload, formatCallDuration } from '@/utils/messageUtil'
 
 const PALETTES = [{ bg: '#dbe4ff', color: '#1d4ed8' }, { bg: '#dbeafe', color: '#2563eb' }, { bg: '#d1fae5', color: '#059669' }, { bg: '#e0e7ff', color: '#3730a3' }, { bg: '#fef3c7', color: '#b45309' }, { bg: '#fce7f3', color: '#be185d' }]
@@ -49,6 +49,7 @@ export default function Calls() {
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const authStatus = useAppSelector((state) => state.user.authStatus)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
     const [tab, setTab] = useState<CallTab>('all')
     const [kind, setKind] = useState<'all' | 'voice' | 'video'>('all')
     const [keyword, setKeyword] = useState('')
@@ -59,8 +60,8 @@ export default function Calls() {
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(timer)}, [])
     const rows = useMemo(() => {
         const me = currentUser?.trim().toLowerCase() ?? ''
-        return Object.values(history).filter((r) => r.caller).map((r) => ({ record: r, ...getCallRow(r, me, now) })).sort((a, b) => b.start - a.start)
-    }, [history, currentUser, now])
+        return Object.values(history).filter((r) => r.caller && !secretChats.includes(getConversationPinKey(r.name, r.type))).map((r) => ({ record: r, ...getCallRow(r, me, now) })).sort((a, b) => b.start - a.start)
+    }, [history, currentUser, now, secretChats])
     const unseenMissed = rows.filter((r) => r.isMissed && r.start > missedSeenAt && r.endTime > (chatSeen[getCallKey(r.record.name, r.record.type)] ?? 0)).length
     useEffect(() => {if (tab === 'missed' && unseenMissed > 0) dispatch(markMissedSeen())}, [tab, unseenMissed, dispatch])
     const inTab = (row: (typeof rows)[number], key: CallTab) => key === 'all' || (key === 'missed' && row.isMissed) || (key === 'out' && row.isOut) || (key === 'in' && !row.isOut && !row.isMissed)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useAppSelector } from '@/store/hooks'
-import { getDisplayName, normalizeBlockedName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, getDisplayName, normalizeBlockedName } from '@/store/slices/uiSlice'
 import useShortcuts from '@/hooks/useShortcuts'
 
 interface SendContactCardModalProps { isOpen: boolean; partner?: string; onClose: () => void; onSend: (user: string) => void }
@@ -16,13 +16,14 @@ function ContactPicker({ partner, onClose, onSend }: Omit<SendContactCardModalPr
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
     const [keyword, setKeyword] = useState('')
     const [selected, setSelected] = useState('')
 
     const people = useMemo(() => {
         const skip = new Set([currentUser ?? '', partner ?? ''].map((name) => name.trim().toLowerCase()))
-        return conversations.filter((item) => item.type === 0 && item.name.trim() && !skip.has(item.name.trim().toLowerCase()) && !blockedUsers.includes(normalizeBlockedName(item.name))).map((item) => item.name.trim())
-    }, [conversations, currentUser, partner, blockedUsers])
+        return conversations.filter((item) => item.type === 0 && item.name.trim() && !skip.has(item.name.trim().toLowerCase()) && !blockedUsers.includes(normalizeBlockedName(item.name)) && !secretChats.includes(getConversationPinKey(item.name, item.type))).map((item) => item.name.trim())
+    }, [conversations, currentUser, partner, blockedUsers, secretChats])
     const word = keyword.trim().toLowerCase()
     const shown = word ? people.filter((name) => name.toLowerCase().includes(word) || getDisplayName(nicknames, name).toLowerCase().includes(word)) : people
 

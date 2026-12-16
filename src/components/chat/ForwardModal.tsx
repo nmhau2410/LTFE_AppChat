@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getConversationKey, sendChat } from '@/store/slices/chatSlice'
-import { getDisplayName, normalizeBlockedName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, getDisplayName, normalizeBlockedName } from '@/store/slices/uiSlice'
 import { getForwardMessage } from '@/utils/messageUtil'
 import type { ConversationItem } from '@/types/chat'
 import useShortcuts from '@/hooks/useShortcuts'
@@ -24,6 +24,7 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
     const groupAvatars = useAppSelector((state) => state.chat.groupAvatars)
     const blockedUsers = useAppSelector((state) => state.ui.blocked)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
     const [keyword, setKeyword] = useState('')
     const [selectedKeys, setSelectedKeys] = useState<string[]>([])
     const [isSending, setIsSending] = useState(false)
@@ -33,8 +34,8 @@ function ForwardDialog({ message, onClose }: { message: string; onClose: () => v
     const getItemName = (item: ConversationItem) => (isSelfConversation(item) ? 'Cloud của tôi' : item.type === 1 ? item.name.trim() : getDisplayName(nicknames, item.name))
 
     const forwardableConversations = useMemo(
-        () => conversations.filter((item) => item.name.trim() && !(item.type === 0 && blockedUsers.includes(normalizeBlockedName(item.name)))),
-        [conversations, blockedUsers],
+        () => conversations.filter((item) => item.name.trim() && !(item.type === 0 && blockedUsers.includes(normalizeBlockedName(item.name))) && !secretChats.includes(getConversationPinKey(item.name, item.type))),
+        [conversations, blockedUsers, secretChats],
     )
     const normalizedKeyword = keyword.trim().toLowerCase()
     const matchedConversations = normalizedKeyword

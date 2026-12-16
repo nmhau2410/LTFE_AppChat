@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { checkUserExist, checkMultipleUsersOnline } from '@/store/slices/userSlice'
-import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, getDisplayName, hashSecretPin } from '@/store/slices/uiSlice'
 import type { ConversationItem } from '@/types/chat'
 import SecretPinModal from './SecretPinModal'
 
@@ -38,16 +38,32 @@ export default function SearchPanel({
     const savedKeys = useAppSelector((state) => state.ui.saved)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
     const secretChats = useAppSelector((state) => state.ui.secretChats)
+    const secretPins = useAppSelector((state) => state.ui.secretPins)
+    const [hashedPin, setHashedPin] = useState<{ pin: string; hash: string } | null>(null)
     const [pendingSecretItem, setPendingSecretItem] = useState<ConversationItem | null>(null)
     const [isCheckingUser, setIsCheckingUser] = useState(false)
     const [userCheckResult, setUserCheckResult] = useState<{ user: string; exists: boolean } | null>(null)
     const hasFilter = labelChecks.length > 0 || statusChecks.length > 0 || currentFilter !== 'all' || isSavedView
 
     const trimmedQuery = searchQuery.trim().toLowerCase()
+    const unlockedKeys = useMemo(
+        () => (hashedPin?.pin === trimmedQuery ? secretChats.filter((key) => secretPins[key] === hashedPin.hash) : []),
+        [hashedPin, trimmedQuery, secretChats, secretPins],
+    )
+    const isPinMatched = unlockedKeys.length > 0
+
+    useEffect(() => {
+        if (secretChats.length === 0 || !/^\d{4}$/.test(trimmedQuery)) return
+        let isCurrent = true
+        hashSecretPin(trimmedQuery)
+            .then((hash) => { if (isCurrent) setHashedPin({ pin: trimmedQuery, hash }) })
+            .catch(() => { if (isCurrent) setHashedPin(null) })
+        return () => { isCurrent = false }
+    }, [trimmedQuery, secretChats.length])
 
     useEffect(() => {
         const query = searchQuery.trim()
-        if (!query || (currentUser && query.toLowerCase() === currentUser.toLowerCase())) {
+        if (!query || isPinMatched || (currentUser && query.toLowerCase() === currentUser.toLowerCase())) {
             const clearTimer = setTimeout(() => {
                 setUserCheckResult(null)
                 setIsCheckingUser(false)
@@ -79,10 +95,10 @@ export default function SearchPanel({
             isCurrent = false
             clearTimeout(timer)
         }
-    }, [searchQuery, currentUser, dispatch])
+    }, [searchQuery, currentUser, dispatch, isPinMatched])
     const handlePickConversation = (item: ConversationItem) => {
         const key = getConversationPinKey(item.name, item.type)
-        if (secretChats.includes(key)) {
+        if (secretChats.includes(key) && !unlockedKeys.includes(key)) {
             setPendingSecretItem(item)
             return
         }
@@ -98,7 +114,7 @@ export default function SearchPanel({
             const key = getConversationPinKey(c.name, 0)
             const nick = getDisplayName(nicknames, c.name).toLowerCase()
             if (secretChats.includes(key)) {
-                if (!trimmedQuery || (c.name.trim().toLowerCase() !== trimmedQuery && nick !== trimmedQuery)) return false
+                if (!unlockedKeys.includes(key) && (!trimmedQuery || (c.name.trim().toLowerCase() !== trimmedQuery && nick !== trimmedQuery))) return false
             } else if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery) && !nick.includes(trimmedQuery)) {
                 return false
             }
@@ -132,7 +148,7 @@ export default function SearchPanel({
             })
         }
         return result
-    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, currentFilter, isSavedView, savedKeys, labelChecks, statusChecks, userOnlineMap, conversationLabels, nicknames, secretChats])
+    }, [conversations, trimmedQuery, userCheckResult, isCloudMatch, currentUser, currentFilter, isSavedView, savedKeys, labelChecks, statusChecks, userOnlineMap, conversationLabels, nicknames, secretChats, unlockedKeys])
 
     useEffect(() => {
         const directUsers = allDirect.map((c) => c.name.trim()).filter((name) => Boolean(name) && (!currentUser || name.toLowerCase() !== currentUser.toLowerCase()))
@@ -145,7 +161,7 @@ export default function SearchPanel({
         if (c.type !== 1) return false
         const key = getConversationPinKey(c.name, 1)
         if (secretChats.includes(key)) {
-            if (!trimmedQuery || c.name.trim().toLowerCase() !== trimmedQuery) return false
+            if (!unlockedKeys.includes(key) && (!trimmedQuery || c.name.trim().toLowerCase() !== trimmedQuery)) return false
         } else if (trimmedQuery && !c.name.toLowerCase().includes(trimmedQuery)) {
             return false
         }

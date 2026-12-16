@@ -5,7 +5,7 @@ import MainSidebar from '@/components/layout/MainSidebar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { refreshConversationList, setCurrentChatTarget } from '@/store/slices/chatSlice'
 import { checkUserExist } from '@/store/slices/userSlice'
-import { getDisplayName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import { isValidUsername } from '@/utils/validators'
 
@@ -39,6 +39,7 @@ export default function Contacts() {
     const authStatus = useAppSelector((state) => state.user.authStatus)
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
     const [activeTab, setActiveTab] = useState<ContactTab>('all')
     const [filterQuery, setFilterQuery] = useState('')
     const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
@@ -57,10 +58,11 @@ export default function Contacts() {
             const name = conv.name.trim()
             if (!name) continue
             if (selfLower && name.toLowerCase() === selfLower) continue
+            if (secretChats.includes(getConversationPinKey(name, 0))) continue
             unique.add(name)
         }
         return Array.from(unique)
-    }, [conversations, currentUser])
+    }, [conversations, currentUser, secretChats])
     useOnlineStatusPolling(directNames)
     const contacts: MockContact[] = useMemo(() => directNames.map((name) => ({
                 name,

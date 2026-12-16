@@ -38,7 +38,7 @@ import { computeChatStats, saveConversationStats } from '@/utils/chatStats'
 import type { StickerItem } from '@/data/stickers'
 import type { ChatMessageItem } from '@/types/chat'
 import { addCustomSticker, getConversationPinKey, getDisplayName, hideMessage, isClearedFromHistory, isHiddenMessage, isRealId, normalizeBlockedName, toggleBlock, toStickerUrl, updateHiddenIds } from '@/store/slices/uiSlice'
-import { createRoomId, getCallConfig, getCallKey, isCallEnded, markChatCallsSeen, sendCallEnd, startCall } from '@/store/slices/callSlice'
+import { createRoomId, getCallConfig, getCallKey, getUnseenMissedCalls, isCallEnded, markChatCallsSeen, sendCallEnd, startCall } from '@/store/slices/callSlice'
 import { applyFormat, findParent, getActiveFormats, getAlignMode, highlightMentions, toMessageText } from '@/utils/richText'
 import useShortcuts from '@/hooks/useShortcuts'
 export type HistoryLoader = (options?: { background?: boolean }) => Promise<void>
@@ -260,11 +260,11 @@ export default function ChatArea({
     const hasLiveCall = calls.some((c) => !isRoomEnded(c.roomId, c.caller))
     useEffect(() => {const timer = setInterval(() => setNow(Date.now()), hasLiveCall ? 10000 : 60000); return () => clearInterval(timer)}, [hasLiveCall])
     const callSeenKey = currentChatTarget ? getCallKey(currentChatTarget.name, currentChatTarget.type) : ''
-    const callSeenAt = useAppSelector((state) => state.call.chatSeen[callSeenKey] ?? 0)
+    const callState = useAppSelector((state) => state.call)
     useEffect(() => {
-        const latest = Math.max(0, ...callEnds.values())
-        if (callSeenKey && latest > callSeenAt) dispatch(markChatCallsSeen({ key: callSeenKey, time: Math.max(Date.now(), latest) }))
-    }, [callEnds, callSeenKey, callSeenAt, dispatch])
+        const missed = getUnseenMissedCalls(callState, currentUser, Date.now()).filter((r) => getCallKey(r.record.name, r.record.type) === callSeenKey)
+        if (missed.length > 0) dispatch(markChatCallsSeen({ key: callSeenKey, time: Math.max(Date.now(), ...missed.map((r) => r.endTime)) }))
+    }, [callState, callSeenKey, currentUser, now, dispatch])
     const dateSeparatorLabels = getDateSeparatorLabels(visibleMessages)
     const latestSentOwnMessageId = [...visibleMessages].reverse().find((m) => m.name === currentUser && !isPendingMessage(m))?.id
     const userOnlineMap = useAppSelector((state) => state.user.userOnlineMap)

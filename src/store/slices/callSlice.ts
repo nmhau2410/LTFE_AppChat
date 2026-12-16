@@ -93,6 +93,21 @@ const addCallMessages = (state: typeof initialState, list: ChatMessageItem[]) =>
     })
     if (changed) saveHistory(state.owner as string, state.history)
 }
+export const getCallState = (record: CallRecord, user: string | null, now: number) => {
+    const me = user?.trim().toLowerCase() ?? ''
+    const caller = record.caller?.toLowerCase() ?? ''
+    const joins = Object.entries(record.joins)
+    const answered = joins.filter(([name]) => name.toLowerCase() !== caller).map(([, time]) => parseDateSafe(time)).filter((t) => t > 0)
+    const last = Object.values(record.last ?? {})
+    const start = parseDateSafe(record.startAt) || getCallStartTime(record.roomId)
+    const end = parseDateSafe(record.endAt)
+    const isOut = caller === me
+    const isLive = !isCallEnded(record.roomId, now, { hasEnd: Boolean(record.endAt), hasAnswer: answered.length > 0, allLeft: last.length > 0 && last.every((p) => !p.inCall) })
+    const isMissed = Boolean(caller) && !isOut && !isLive && !joins.some(([name]) => name.toLowerCase() === me)
+    return { start, end, endTime: end || start, answered, isOut, isLive, isMissed }
+}
+export const getUnseenMissedCalls = (call: typeof initialState, user: string | null, now: number) => Object.values(call.history).map((record) => ({ record, ...getCallState(record, user, now) })).filter((r) => r.isMissed && r.start > call.missedSeenAt && r.endTime > (call.chatSeen[getCallKey(r.record.name, r.record.type)] ?? 0))
+export const selectMissedCount = (state: { call: typeof initialState; user: { currentUser: string | null }; ui: { secretChats: string[]; blocked: string[] } }, now: number) => getUnseenMissedCalls(state.call, state.user.currentUser, now).filter(({ record }) => !state.ui.secretChats.includes(getCallKey(record.name, record.type)) && !state.ui.blocked.includes(record.caller?.toLowerCase() ?? '')).length
 const callSlice = createSlice({
     name: 'call',
     initialState,

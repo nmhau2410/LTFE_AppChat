@@ -3,10 +3,11 @@ import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-
 import useLogout from '@/hooks/useLogout'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { selectTotalUnread, setCurrentChatTarget } from '@/store/slices/chatSlice'
+import { selectMissedCount } from '@/store/slices/callSlice'
 import { DEFAULT_AVATAR } from '@/store/slices/userSlice'
 import { isQuietTime } from '@/store/slices/uiSlice'
 import { formatUnreadCount } from '@/utils/messageUtil'
-const QUIET_TIME_CHECK_INTERVAL = 30_000
+const CLOCK_INTERVAL = 10_000
 export default function MainSidebar() {
     const { logout, isLoggingOut } = useLogout()
     const totalUnread = useAppSelector(selectTotalUnread)
@@ -25,9 +26,10 @@ export default function MainSidebar() {
     const dnd = useAppSelector((state) => state.ui.dnd)
     const [now, setNow] = useState(() => new Date())
     useEffect(() => {
-        const timer = window.setInterval(() => setNow(new Date()), QUIET_TIME_CHECK_INTERVAL)
+        const timer = window.setInterval(() => setNow(new Date()), CLOCK_INTERVAL)
         return () => window.clearInterval(timer)
     }, [])
+    const missedCount = useAppSelector((state) => selectMissedCount(state, now.getTime()))
     const isQuiet = isQuietTime(dnd, now)
     const resetSidebarFilters = () => window.dispatchEvent(new Event('yumechat:reset-sidebar-filters'))
     const openCloud = () => {
@@ -82,8 +84,9 @@ export default function MainSidebar() {
                     >
                         <i className="fa-solid fa-user-group text-lg"/>
                     </NavLink>
-                    <NavLink to="/calls" className={({isActive}) => `w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`} title="Cuộc gọi" aria-label="Cuộc gọi">
+                    <NavLink to="/calls" className={({isActive}) => `relative w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isActive ? 'active' : ''}`} title="Cuộc gọi" aria-label={missedCount > 0 ? `Cuộc gọi, ${missedCount} cuộc gọi nhỡ` : 'Cuộc gọi'}>
                         <i className="fa-solid fa-phone text-lg"/>
+                        {missedCount > 0 && <span className="absolute -top-1 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-red-500 text-white [font-size:0.625rem] font-bold leading-none flex items-center justify-center ring-2 ring-white dark:ring-slate-900" aria-hidden="true">{formatUnreadCount(missedCount)}</span>}
                     </NavLink>
                     </div>
                     <Link to="/chat?saved=1" onClick={resetSidebarFilters} className={`w-11 h-11 flex items-center justify-center [border-radius:1rem] text-slate-500 dark:text-slate-400 bg-transparent border-0 cursor-pointer [transition:all_0.15s_ease-in-out] hover:text-slate-800 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 [&.active]:bg-blue-50 dark:[&.active]:bg-blue-950/40 [&.active]:text-blue-600 dark:[&.active]:text-blue-400 [&.active]:hover:bg-blue-100 dark:[&.active]:hover:bg-blue-900/40 [&.active]:hover:text-blue-700 dark:[&.active]:hover:text-blue-300 ${isSavedView ? 'active' : ''}`} title="Cuộc trò chuyện đã lưu" aria-label="Cuộc trò chuyện đã lưu" aria-current={isSavedView ? 'page' : undefined}>

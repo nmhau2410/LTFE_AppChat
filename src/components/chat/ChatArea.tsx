@@ -7,7 +7,7 @@ import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import type { RootState } from '@/store'
-import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
+import { conversationPreviewReplaced, getRoomChatMes, getPeopleChatMes, joinRoom, sendChat, setCurrentChatTarget, retrySendChat, discardFailedMessage, setChatOpen, isPendingMessage, isWithinTimeWindow, parseDateSafe, SEND_CHAT_DELIVERY_FAILED, SEND_CHAT_ALREADY_DELIVERED } from '@/store/slices/chatSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
 import useSpeechInput, { canSpeech } from '@/hooks/useSpeechInput'
 import toast from 'react-hot-toast'
@@ -27,6 +27,8 @@ import { uploadVideoToCloudinary } from '@/services/upload/uploadService'
 import SendContactCardModal from './SendContactCardModal'
 import ReactionListModal from './ReactionListModal'
 import { getChatBackgroundStyle } from './BackgroundPickerModal'
+import MemberProfileModal from './MemberProfileModal'
+import { checkUserOnline } from '@/store/slices/userSlice'
 import PollCard, { type PollVoter } from './PollCard'
 import SuggestionPopup, { type SuggestionItem } from './SuggestionPopup'
 import EmojiPickerPopover from './EmojiPickerPopover'
@@ -45,6 +47,7 @@ export type HistoryLoader = (options?: { background?: boolean }) => Promise<void
 interface ChatAreaProps {
     isSidebarOpen?: boolean
     onToggleSidebar?: () => void
+    onOpenMembers?: () => void
     conversationName?: string
     isGroup?: boolean
     isStorageOpen?: boolean
@@ -180,6 +183,7 @@ const htmlSchema = {
 export default function ChatArea({
                                      isSidebarOpen = true,
                                      onToggleSidebar,
+                                     onOpenMembers,
                                      conversationName = '',
                                      isGroup = false,
                                      isStorageOpen = false,
@@ -282,6 +286,12 @@ export default function ChatArea({
     const currentGroupAvatar = isGroupChat ? groupAvatars[activeName] : undefined
     const headerDisplayName = isSelfChat ? 'Cloud của tôi' : isGroupChat ? activeName : getDisplayName(nicknames, activeName)
     const hasHeaderNickname = !isSelfChat && !isGroupChat && Boolean(headerDisplayName && headerDisplayName !== activeName.trim())
+    const [profileName, setProfileName] = useState<string | null>(null)
+    const openProfile = (name: string) => {
+        setProfileName(name.trim())
+        dispatch(checkUserOnline(name.trim()))
+    }
+    const profileIndex = profileName && isGroupChat ? roomUsers.findIndex((u) => u.name.trim().toLowerCase() === profileName.toLowerCase()) : -1
     const headerPalette = getAvatarPalette(activeName)
     const headerInitial = getInitial(headerDisplayName || activeName)
     const [inputValue, setInputValue] = useState('')
@@ -1390,15 +1400,18 @@ export default function ChatArea({
                             </span>
                         </div>) : (
                         <div className="relative shrink-0">
-                            <div
-                                className="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm"
+                            <button
+                                type="button"
+                                onClick={() => openProfile(activeName)}
+                                title="Xem trang cá nhân"
+                                className="w-10 h-10 p-0 border-0 cursor-pointer rounded-full flex items-center justify-center font-bold text-sm"
                                 style={{
                                     backgroundColor: `var(--palette-${headerPalette.bg})`,
                                     color: `var(--palette-${headerPalette.color})`,
                                 }}
                             >
                                 {headerInitial}
-                            </div>
+                            </button>
                             <span
                                 className="absolute [bottom:0] [right:0] w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 flex items-center justify-center shadow-sm"
                                 title={isOnline ? 'Đang hoạt động' : 'Ngoại tuyến'}
@@ -1418,9 +1431,7 @@ export default function ChatArea({
                             </span>
                         ) : isGroupChat ? (
                             <div className="flex items-center gap-1.5 mt-0.5">
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                                    {roomUsers.length > 0 ? `${roomUsers.length} thành viên` : 'Nhóm trò chuyện'}
-                                </span>
+                                {roomUsers.length > 0 ? <button type="button" onClick={onOpenMembers} className="p-0 border-0 bg-transparent text-xs text-slate-500 dark:text-slate-400 font-medium cursor-pointer hover:text-blue-600 dark:hover:text-blue-400" title="Xem thành viên">{roomUsers.length} thành viên</button> : <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Nhóm trò chuyện</span>}
                                 <LabelMenu conversationKey={getConversationPinKey(activeName, 1)} /></div>) : (
                             <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className={`w-2 h-2 rounded-full shrink-0 ${isOnline ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-600'}`} />
@@ -1650,7 +1661,7 @@ export default function ChatArea({
                                     <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
                                 </div>
                             )
-                            const sideRow = (card: ReactNode) => <div data-message-id={msg.id} className={`flex items-start gap-3 my-1 max-w-[90%] ${isSelf ? 'self-end' : 'self-start'}`}>{!isSelf && <div className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold" style={{ backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})` }} title={msg.name}>{initial}</div>}{card}</div>
+                            const sideRow = (card: ReactNode) => <div data-message-id={msg.id} className={`flex items-start gap-3 my-1 max-w-[90%] ${isSelf ? 'self-end' : 'self-start'}`}>{!isSelf && <button type="button" onClick={() => openProfile(msg.name)} className="w-9 h-9 p-0 border-0 cursor-pointer rounded-full shrink-0 flex items-center justify-center text-xs font-bold" style={{ backgroundColor: `var(--palette-${palette.bg})`, color: `var(--palette-${palette.color})` }} title={msg.name}>{initial}</button>}{card}</div>
                             if (isAvatarUpdateMessage) {
                                 const isRemove = !sysMsg.avatarUrl
                                 return (
@@ -1772,8 +1783,10 @@ export default function ChatArea({
                                     }`}
                                 >
                                     {!isSelf && (
-                                        <div
-                                            className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-xs font-bold"
+                                        <button
+                                            type="button"
+                                            onClick={() => openProfile(msg.name)}
+                                            className="w-9 h-9 p-0 border-0 cursor-pointer rounded-full shrink-0 flex items-center justify-center text-xs font-bold"
                                             style={{
                                                 backgroundColor: `var(--palette-${palette.bg})`,
                                                 color: `var(--palette-${palette.color})`,
@@ -1781,7 +1794,7 @@ export default function ChatArea({
                                             title={msg.name}
                                         >
                                             {initial}
-                                        </div>
+                                        </button>
                                     )}
                                     <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
                                         {!isSelf && (
@@ -2306,6 +2319,7 @@ export default function ChatArea({
             <ImageEditorModal isOpen={editingImageIndex !== null && Boolean(previewUrls[editingImageIndex])} imageUrl={editingImageIndex !== null ? (previewUrls[editingImageIndex] ?? null) : null} fileName={editingImageIndex !== null ? (selectedFiles[editingImageIndex]?.name ?? 'edited-image.png') : 'edited-image.png'} mimeType={editingImageIndex !== null ? selectedFiles[editingImageIndex]?.type : undefined} onSave={handleSaveEditedImage} onClose={() => setEditingImageIndex(null)}/>
             <SendContactCardModal isOpen={showContactCard} partner={!isGroupChat && !isSelfChat ? activeName : undefined} onClose={() => setShowContactCard(false)} onSend={handleSendContactCard} />
             <CreatePollModal isOpen={showCreatePoll} onClose={() => setShowCreatePoll(false)} onCreate={handleCreatePoll} />
+            <MemberProfileModal member={profileName ? { name: profileName, role: profileIndex === 0 ? 'Trưởng nhóm' : profileIndex > 0 ? 'Thành viên' : '' } : null} isOnline={Boolean(profileName && userOnlineMap[profileName])} palette={getAvatarPalette(profileName ?? '')} onClose={() => setProfileName(null)} onMessage={isGroupChat ? (name) => { setProfileName(null); dispatch(setCurrentChatTarget({ name, type: 0 })) } : undefined} />
             <ReactionListModal isOpen={Boolean(reactionModalState)} groups={reactionModalState ? (reactionsByMessageId.get(reactionModalState.messageId)?.groups ?? []) : []} initialEmoji={reactionModalState?.initialEmoji} onClose={() => setReactionModalState(null)}/>
             <ImageModal
                 isOpen={lightboxOpen}

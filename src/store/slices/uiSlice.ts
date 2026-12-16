@@ -151,6 +151,8 @@ const saveCustomStickers = (state: UiState) => {
     } catch {
     }
 }
+export const NICK_MAX = 25
+export const cleanNickname = (text: string) => text.replace(/\p{Cc}/gu, '').replace(/\s+/g, ' ').trim().slice(0, NICK_MAX)
 export const getDisplayName = (nicknames: Record<string, string> | undefined, name?: string | null): string => {
     const trimmed = name?.trim() ?? ''
     if (!trimmed) return ''

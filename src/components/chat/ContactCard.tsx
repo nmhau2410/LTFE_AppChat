@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { setCurrentChatTarget } from '@/store/slices/chatSlice'
 import { checkUserExist, checkUserOnline } from '@/store/slices/userSlice'
+import useOpenConversation from '@/hooks/useOpenConversation'
 
 const AVATAR_PALETTES = [{ bg: 'dbe4ff', color: '1d4ed8' }, { bg: 'dbeafe', color: '2563eb' }, { bg: 'd1fae5', color: '059669' }, { bg: 'e0e7ff', color: '3730a3' }, { bg: 'fef3c7', color: 'b45309' }, { bg: 'fce7f3', color: 'be185d' }]
 
@@ -16,6 +16,7 @@ interface ContactCardProps { user: string; sender: string; isMine: boolean; time
 
 export default function ContactCard({ user, sender, isMine, time }: ContactCardProps) {
     const dispatch = useAppDispatch()
+    const openConversation = useOpenConversation()
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const online = useAppSelector((state) => state.user.userOnlineMap[user])
     const [isChecking, setIsChecking] = useState(false)
@@ -30,7 +31,7 @@ export default function ContactCard({ user, sender, isMine, time }: ContactCardP
         try {
             const exists = await dispatch(checkUserExist(user)).unwrap()
             if (!exists) return toast.error(`Tài khoản "${user}" không tồn tại`)
-            dispatch(setCurrentChatTarget({ name: user, type: 0 }))
+            openConversation({ name: user, type: 0, navigateToChat: false })
         } catch (err) {
             toast.error(typeof err === 'string' ? err : 'Không thể kiểm tra tài khoản')
         } finally {

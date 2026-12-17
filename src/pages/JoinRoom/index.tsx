@@ -2,14 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { isQrExpired } from '@/utils/messageUtil'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getRoomChatMes, joinRoom, setCurrentChatTarget } from '@/store/slices/chatSlice'
+import { getRoomChatMes, joinRoom } from '@/store/slices/chatSlice'
+import { getConversationPinKey } from '@/store/slices/uiSlice'
+import useOpenConversation from '@/hooks/useOpenConversation'
 
 export default function JoinRoomByLink() {
     const { roomName = '' } = useParams()
     const navigate = useNavigate()
     const { search } = useLocation()
     const dispatch = useAppDispatch()
+    const openConversation = useOpenConversation()
     const conversations = useAppSelector((state) => state.chat.conversations)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
+    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
     const [error, setError] = useState('')
     const startedRef = useRef(false)
     const name = roomName.trim()
@@ -23,10 +28,12 @@ export default function JoinRoomByLink() {
         startedRef.current = true
 
         const openRoom = (room: string) => {
-            dispatch(setCurrentChatTarget({ name: room, type: 1 }))
-            navigate('/chat', { replace: true })
+            openConversation({ name: room, type: 1 })
         }
-
+        if (secretChats.includes(getConversationPinKey(name, 1)) && secretPinHash) {
+            openConversation({name, type: 1, action: 'joinRoom'})
+            return
+        }
         const existing = conversations.find((c) => c.type === 1 && c.name.toLowerCase() === name.toLowerCase())
         if (existing) {
             openRoom(existing.name)
@@ -48,7 +55,7 @@ export default function JoinRoomByLink() {
             }
         }
         void join()
-    }, [conversations, dispatch, name, navigate, isExpired])
+    }, [conversations, dispatch, name, navigate, isExpired, openConversation, secretChats, secretPinHash])
 
     return (
         <main className="flex min-h-screen w-full items-center justify-center bg-slate-100 p-4 dark:bg-slate-950">

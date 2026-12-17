@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import MainSidebar from '@/components/layout/MainSidebar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { refreshConversationList, setCurrentChatTarget } from '@/store/slices/chatSlice'
+import { refreshConversationList } from '@/store/slices/chatSlice'
+import useOpenConversation from '@/hooks/useOpenConversation'
 import { checkUserExist } from '@/store/slices/userSlice'
 import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
@@ -88,9 +89,9 @@ export default function Contacts() {
         }
         return Object.entries(groups).sort(([a], [b]) => sortOrder === 'asc' ? a.localeCompare(b) : b.localeCompare(a),)
     }, [filteredContacts, sortOrder])
+    const openConversation = useOpenConversation()
     const handleOpenChat = (name: string) => {
-        dispatch(setCurrentChatTarget({ name, type: 0 }))
-        navigate('/chat')
+        openConversation({ name, type: 0 })
     }
     const handleAddFriend = () => {
         navigate(`/coming-soon?feature=${encodeURIComponent('Kết bạn')}`)

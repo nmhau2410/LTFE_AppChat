@@ -5,22 +5,28 @@ import { router } from './routes'
 import ws from '@/services/websocket/WebSocketInstance'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { connectionLost, reconnectSocket, retryReconnectNow, startConnectionWatchdog } from '@/store/slices/socketSlice'
-import { getConversationPinKey, isQuietTime, normalizeBlockedName } from '@/store/slices/uiSlice'
+import { getConversationPinKey, isQuietTime, normalizeBlockedName, setPendingSecretTarget } from '@/store/slices/uiSlice'
 import { sessionExpired } from '@/store/slices/userSlice'
 import { IN_OTHER_TAB_MESSAGE, SESSION_KEY, TAKEOVER_KEY, isOtherTabSession, loadSession } from '@/utils/session'
 import { playNotificationSound } from '@/utils/notificationSound'
+import { createRoomId, startCall } from '@/store/slices/callSlice'
+import { createCallPayload } from '@/utils/messageUtil'
 import {
     getIncomingMessageNotice,
+    getRoomChatMes,
     initChatWebSocketListener,
+    joinRoom,
     releasePendingMessageFiles,
     restorePendingMessages,
     selectTotalUnread,
+    sendChat,
     setCurrentChatTarget,
     startOutboxSync,
     type IncomingMessageNotice,
 } from '@/store/slices/chatSlice'
 import ReconnectBanner from '@/components/common/ReconnectBanner'
 import CallModal from '@/components/chat/CallModal'
+import SecretPinModal from '@/components/chat/SecretPinModal'
 import ShortcutHelpModal from '@/components/common/ShortcutHelpModal'
 
 const APP_TITLE = 'YumeChat'
@@ -72,6 +78,7 @@ const showIncomingMessageToast = (notice: IncomingMessageNotice, onOpenConversat
 export default function App() {
     const dispatch = useAppDispatch()
     const currentUser = useAppSelector((s) => s.user.currentUser)
+    const pendingSecretOpen = useAppSelector((s) => s.ui.pendingSecretOpen)
     const totalUnread = useAppSelector(selectTotalUnread)
     const blockedUsers = useAppSelector((s) => s.ui.blocked)
     const blockedUsersRef = useRef(blockedUsers)
@@ -178,10 +185,54 @@ export default function App() {
             stopConnectionWatchdog()
         }
     }, [currentUser, dispatch])
+    const handleSecretPinClose = () => {
+        dispatch(setPendingSecretTarget(null))
+        if (window.location.pathname.startsWith('/join/')) {
+            void router.navigate('/chat', { replace: true })
+        }
+    }
+    const handleSecretPinVerified = async () => {
+        const pending = pendingSecretOpen
+        dispatch(setPendingSecretTarget(null))
+        if (!pending) return
+        if (pending.action === 'callAudio' || pending.action === 'callVideo') {
+            if (!currentUser) return
+            const isVideo = pending.action === 'callVideo'
+            const roomId = createRoomId()
+            const target = { name: pending.name, type: pending.type }
+            dispatch(setCurrentChatTarget(target))
+            dispatch(sendChat({ text: createCallPayload(currentUser, roomId, isVideo), target })).unwrap().catch(() => toast.error('Không thể bắt đầu cuộc gọi'))
+            dispatch(startCall({ roomId, isGroup: pending.type === 1, name: pending.name, isCaller: true, caller: currentUser, isVideo }))
+            void router.navigate('/chat')
+            return
+        }
+        if (pending.action === 'joinRoom') {
+            try {
+                const result = await dispatch(joinRoom(pending.name)).unwrap()
+                dispatch(setCurrentChatTarget({ name: result.name || pending.name, type: 1 }))
+                void router.navigate('/chat', { replace: true })
+            } catch (joinError) {
+                try {
+                    const room = await dispatch(getRoomChatMes({ name: pending.name, page: 1 })).unwrap()
+                    dispatch(setCurrentChatTarget({ name: room.name || pending.name, type: 1 }))
+                    void router.navigate('/chat', { replace: true })
+                } catch {
+                    const message = typeof joinError === 'string' ? joinError : ''
+                    toast.error(message.toLowerCase().includes('not found') ? `Nhóm "${pending.name}" không tồn tại` : message || 'Không thể tham gia nhóm')
+                }
+            }
+            return
+        }
+        dispatch(setCurrentChatTarget({ name: pending.name, type: pending.type }))
+        if (pending.navigateToChat !== false) {
+            void router.navigate('/chat')
+        }
+    }
 
     return (<> <RouterProvider router={router} />
         <ReconnectBanner />
         <CallModal />
+        <SecretPinModal isOpen={Boolean(pendingSecretOpen)} mode="verify" conversationKey={pendingSecretOpen ? getConversationPinKey(pendingSecretOpen.name, pendingSecretOpen.type) : ''} targetName={pendingSecretOpen?.displayName ?? pendingSecretOpen?.name} onVerified={() => { void handleSecretPinVerified() }} onClose={handleSecretPinClose}/>
         {currentUser && <ShortcutHelpModal />}
         <Toaster position="top-right" reverseOrder={false} /></>)
 }

@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 import MainSidebar from '@/components/layout/MainSidebar'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { refreshConversationList, sendChat, setCurrentChatTarget } from '@/store/slices/chatSlice'
+import useOpenConversation from '@/hooks/useOpenConversation'
 import { createRoomId, getCallConfig, getCallState, markMissedSeen, selectMissedCount, startCall, type CallRecord } from '@/store/slices/callSlice'
 import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
 import { createCallPayload, formatCallDuration } from '@/utils/messageUtil'
@@ -66,13 +67,20 @@ export default function Calls() {
         else list.push({ label, items: [row] })
         return list
     }, [])
+    const openConversation = useOpenConversation()
     const handleCallBack = (record: CallRecord) => {
         if (!currentUser) return
         if (activeCall) return toast.error('Bạn đang trong một cuộc gọi khác')
         if (!getCallConfig()) return toast.error('Chưa cấu hình dịch vụ gọi thoại')
+        const isVideo = Boolean(record.video)
+        const canProceed = openConversation({
+            name: record.name,
+            type: record.type,
+            action: isVideo ? 'callVideo' : 'callAudio',
+        })
+        if (!canProceed) return
         const target = { name: record.name, type: record.type }
         const roomId = createRoomId()
-        const isVideo = Boolean(record.video)
         dispatch(setCurrentChatTarget(target))
         dispatch(sendChat({ text: createCallPayload(currentUser, roomId, isVideo), target })).unwrap().catch(() => toast.error('Không thể bắt đầu cuộc gọi'))
         dispatch(startCall({ roomId, isGroup: record.type === 1, name: record.name, isCaller: true, caller: currentUser, isVideo }))

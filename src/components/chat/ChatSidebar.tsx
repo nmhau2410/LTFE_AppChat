@@ -1,14 +1,15 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { setCurrentChatTarget, refreshConversationList, getConversationKey } from '@/store/slices/chatSlice'
 import { getConversationPinKey, getDisplayName, isConversationCleared } from '@/store/slices/uiSlice'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
-import useShortcuts from '@/hooks/useShortcuts'
 import CreateRoomModal from './CreateRoomModal'
 import JoinRoomModal from './JoinRoomModal'
 import SearchPanel from './SearchPanel'
 import LabelDropdown from './LabelDropdown'
+import SecretPinModal from './SecretPinModal'
 import type { ConversationItem, ChatTarget } from '@/types/chat'
 import { formatPreviewMessage, formatUnreadCount, parseSystemMessage, toMineText } from '@/utils/messageUtil'
 export type { ConversationItem, ChatTarget }
@@ -74,8 +75,6 @@ export default function ChatSidebar({
     const [statusChecks, setStatusChecks] = useState<string[]>([])
     const [isCreateRoomOpen, setIsCreateRoomOpen] = useState(false)
     const [isJoinRoomOpen, setIsJoinRoomOpen] = useState(false)
-    const searchInputRef = useRef<HTMLInputElement>(null)
-    const conversationListRef = useRef<HTMLDivElement>(null)
 
     const directUsers = useMemo(
         () => conversations.filter((c) => c.type === 0 && (!currentUser || c.name.toLowerCase() !== currentUser.toLowerCase())).map((c) => c.name),
@@ -91,6 +90,13 @@ export default function ChatSidebar({
     const conversationLabels = useAppSelector((state) => state.ui.conversationLabels)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
     const secretChats = useAppSelector((state) => state.ui.secretChats)
+    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
+    const [secretUnlocked, setSecretUnlocked] = useState(false)
+    const [showSecretUnlockModal, setShowSecretUnlockModal] = useState(false)
+    useEffect(() => {
+        setSecretUnlocked(false)
+        setShowSecretUnlockModal(false)
+    }, [currentUser])
     const activeLabelChecks = useMemo(() => labelChecks.filter((id) => labels.some((l) => l.id === id)), [labelChecks, labels])
     const [searchParams] = useSearchParams()
     const isSavedView = searchParams.get('saved') === '1'
@@ -107,6 +113,7 @@ export default function ChatSidebar({
             resetFilters()
             setIsSearching(false)
             setSearchQuery('')
+            setSecretUnlocked(false)
         }
     }, [isSavedView])
     useEffect(() => {
@@ -114,10 +121,16 @@ export default function ChatSidebar({
             resetFilters()
             setIsSearching(false)
             setSearchQuery('')
+            setSecretUnlocked(false)
         }
         window.addEventListener('yumechat:reset-sidebar-filters', handleResetEvent)
         return () => window.removeEventListener('yumechat:reset-sidebar-filters', handleResetEvent)
     }, [])
+    useEffect(() => {
+        if (secretUnlocked && secretChats.length === 0) {
+            setSecretUnlocked(false)
+        }
+    }, [secretUnlocked, secretChats.length])
     const isConversationSaved = (item: ConversationItem) => savedKeys.includes(getConversationPinKey(item.name, item.type))
     const isConversationPinned = (item: ConversationItem) => pinnedKeys.includes(getConversationPinKey(item.name, item.type))
     const isConversationMuted = (item: ConversationItem) => mutedKeys.includes(getConversationPinKey(item.name, item.type))
@@ -125,12 +138,16 @@ export default function ChatSidebar({
     const nonSelfConversations = useMemo(() => {
         return conversations.filter((item) => {
             const key = getConversationPinKey(item.name, item.type)
-            if (secretChats.includes(key)) return false
+            if (secretUnlocked) {
+                if (!secretChats.includes(key)) return false
+            } else if (secretChats.includes(key)) {
+                return false
+            }
             if (isConversationCleared(historyClearedAt[key], item.lastMessageAt ?? item.actionTime)) return false
             if (!currentUser) return true
             return !(item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
         })
-    }, [conversations, currentUser, historyClearedAt, secretChats])
+    }, [conversations, currentUser, historyClearedAt, secretChats, secretUnlocked])
     const selfConv = useMemo(() => {
         if (!currentUser) return null
         return conversations.find((item) => item.type === 0 && item.name.toLowerCase() === currentUser.toLowerCase())
@@ -161,7 +178,7 @@ export default function ChatSidebar({
             return true
         })
         .sort((a, b) => Number(isConversationPinned(b)) - Number(isConversationPinned(a)))
-        if (cloudConversation && currentFilter !== 'group') {
+        if (!secretUnlocked && cloudConversation && currentFilter !== 'group') {
             const cloudKey = getConversationPinKey(cloudConversation.name, cloudConversation.type)
             const matchesSaved = (!isSavedView || savedKeys.includes(cloudKey)) && statusChecks.length === 0 && (activeLabelChecks.length === 0 || activeLabelChecks.includes(conversationLabels[cloudKey]))
             if (matchesSaved) {
@@ -173,53 +190,36 @@ export default function ChatSidebar({
             }
         }
         return list
-    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, savedKeys, isSavedView, activeLabelChecks, statusChecks, userOnlineMap, conversationLabels, nicknames, currentUser])
-    const closeSearch = () => {
-        setIsSearching(false)
-        setSearchQuery('')
-    }
-    const selectConversation = (item: ConversationItem) => {
-        dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
-        onSelectConversation?.(item)
-    }
-    const moveConversation = (step: 1 | -1) => {
-        if (isSearching || filteredConversations.length === 0) return
-        const currentIndex = currentChatTarget
-            ? filteredConversations.findIndex((item) => getConversationKey(item) === getConversationKey(currentChatTarget))
-            : -1
-        const nextIndex = currentIndex === -1
-            ? (step === 1 ? 0 : filteredConversations.length - 1)
-            : Math.min(Math.max(currentIndex + step, 0), filteredConversations.length - 1)
-        if (nextIndex === currentIndex) return
-        const nextItem = filteredConversations[nextIndex]
-        selectConversation(nextItem)
-        conversationListRef.current?.querySelector<HTMLElement>(`[data-conversation-key="${CSS.escape(getConversationKey(nextItem))}"]`)?.scrollIntoView({ block: 'nearest' })
-    }
-    useShortcuts({
-        onFocusSearch: () => {
-            setIsSearching(true)
-            searchInputRef.current?.focus()
-            searchInputRef.current?.select()
-        },
-        onPreviousConversation: () => moveConversation(-1),
-        onNextConversation: () => moveConversation(1),
-        onEscape: isSearching ? () => {
-            closeSearch()
-            searchInputRef.current?.blur()
-        } : undefined,
-    })
+    }, [nonSelfConversations, cloudConversation, currentFilter, searchQuery, isConversationPinned, savedKeys, isSavedView, activeLabelChecks, statusChecks, userOnlineMap, conversationLabels, nicknames, currentUser, secretUnlocked])
     return (
         <aside className="w-80 h-screen max-h-screen overflow-hidden [background-color:var(--background,_var(--palette-ffffff))] [border-right:1px_solid_var(--border,_var(--palette-e2e8f0))] flex flex-col select-none shrink-0 [transition:background-color_0.2s,_border-color_0.2s]" aria-label="Danh sách đoạn chat">
             <div className="shrink-0 [padding:1rem_1rem_0.75rem_1rem] flex flex-col gap-3.5">
-                <div className="text-2xl font-bold [letter-spacing:-0.025em] [line-height:1.25]">
+                <div className="flex items-center justify-between gap-2">
+                    <div className="text-2xl font-bold [letter-spacing:-0.025em] [line-height:1.25]">
                     <span className="text-slate-900 dark:text-slate-100">Yume</span>
                     <span className="text-blue-600 dark:text-blue-400">Chat</span>
+                    </div>
+                    <button type="button" onClick={() => {
+                            if (secretUnlocked) {
+                                setSecretUnlocked(false)
+                                return
+                            }
+                            if (secretChats.length === 0 || !secretPinHash) {
+                                toast('Chưa có cuộc trò chuyện nào bị ẩn')
+                                return
+                            }
+                            setShowSecretUnlockModal(true)
+                        }}
+                        className={`w-8 h-8 rounded-lg border-0 flex items-center justify-center cursor-pointer transition text-sm ${
+                            secretUnlocked ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400' : 'bg-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100'
+                        }`} title={secretUnlocked ? 'Ẩn lại cuộc trò chuyện bí mật' : 'Mở cuộc trò chuyện đã ẩn'} aria-label={secretUnlocked ? 'Ẩn lại cuộc trò chuyện bí mật' : 'Mở cuộc trò chuyện đã ẩn'}>
+                        <i className={`fa-solid ${secretUnlocked ? 'fa-lock-open' : 'fa-lock'}`} aria-hidden="true" />
+                    </button>
                 </div>
                 <div className="flex items-center gap-2">
                     <div data-tour="search" className={`flex-1 flex items-center bg-slate-100 dark:bg-slate-800 rounded-full [padding:0.45rem_0.875rem] gap-2 transition-all ${isSearching ? 'ring-2 ring-blue-500/20 bg-white dark:bg-slate-900 border border-blue-400' : ''}`}>
                         <i className={`fa-solid fa-magnifying-glass [font-size:0.85rem] ${isSearching ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400'}`} aria-hidden="true" />
                         <input
-                            ref={searchInputRef}
                             type="text"
                             value={searchQuery}
                             onFocus={() => setIsSearching(true)}
@@ -241,7 +241,10 @@ export default function ChatSidebar({
                     {isSearching ? (
                         <button
                             type="button"
-                            onClick={closeSearch}
+                            onClick={() => {
+                                setIsSearching(false)
+                                setSearchQuery('')
+                            }}
                             className="px-2.5 py-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg transition border-0 bg-transparent cursor-pointer"
                         >
                             Đóng
@@ -264,11 +267,17 @@ export default function ChatSidebar({
                     )}
                 </div>
             </div>
-            <div data-tour="filters" className="shrink-0 flex items-center justify-between gap-1.5 [padding:0_1rem_0.75rem_1rem]">
-                <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium whitespace-nowrap shrink-0 border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
-                <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium whitespace-nowrap shrink-0 border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
-                <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium whitespace-nowrap shrink-0 border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
-                <LabelDropdown value={activeLabelChecks} onChange={setLabelChecks} status={statusChecks} onStatusChange={setStatusChecks} canReset={hasActiveFilter} onReset={resetFilters}/>
+            <div data-tour="filters" className="shrink-0 flex items-center gap-1.5 [padding:0_1rem_0.75rem_1rem]">
+                <button type="button" onClick={() => setCurrentFilter('all')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'all' ? 'active' : ''}`}>Tất cả</button>
+                <button type="button" onClick={() => setCurrentFilter('group')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'group' ? 'active' : ''}`}>Nhóm</button>
+                <button type="button" onClick={() => setCurrentFilter('direct')} className={`[padding:0.35rem_0.7rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 [transition:all_0.15s] hover:bg-slate-200 dark:hover:bg-slate-700 [&.active]:[background-color:var(--palette-0d47a1)] [&.active]:text-white ${currentFilter === 'direct' ? 'active' : ''}`}>Cá nhân</button>
+                {hasActiveFilter && (
+                    <button type="button" onClick={resetFilters} title="Xóa bộ lọc" aria-label="Xóa bộ lọc" className="shrink-0 whitespace-nowrap flex items-center gap-1 [padding:0.35rem_0.5rem] rounded-full text-xs font-medium border-0 cursor-pointer bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 [transition:all_0.15s]">
+                        <i className="fa-solid fa-xmark text-[11px]" aria-hidden="true" />
+                        <span>Xóa</span>
+                    </button>
+                )}
+                <LabelDropdown value={activeLabelChecks} onChange={setLabelChecks} status={statusChecks} onStatusChange={setStatusChecks}/>
             </div>
             {isSearching ? (
                 <SearchPanel
@@ -289,7 +298,7 @@ export default function ChatSidebar({
                 />
             ) : (
                 <>
-                    <div ref={conversationListRef} data-tour="chat-list" className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+                    <div data-tour="chat-list" className="flex-1 min-h-0 overflow-y-auto [padding:0_0.5rem_1rem_0.5rem] flex flex-col gap-1 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                         {(status === 'loading' || status === 'idle') && conversations.length === 0 ? (
                             <div className="flex items-center justify-center p-8 text-sm text-slate-400 gap-2">
                                 <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />
@@ -324,8 +333,10 @@ export default function ChatSidebar({
                                         key={`${item.type}-${item.name}`}
                                         type="button"
                                         data-tour={idx === 0 ? 'chat-item' : undefined}
-                                        data-conversation-key={getConversationKey(item)}
-                                        onClick={() => selectConversation(item)}
+                                        onClick={() => {
+                                            dispatch(setCurrentChatTarget({ name: item.name, type: item.type }))
+                                            onSelectConversation?.(item)
+                                        }}
                                         className={`flex items-center gap-3 [padding:0.65rem_0.75rem] [border-radius:1rem] bg-transparent border-0 w-full text-left cursor-pointer [transition:background-color_0.15s] hover:bg-slate-50 dark:hover:bg-slate-950 [&.active]:[background-color:var(--palette-edf3fe)] dark:[&.active]:bg-blue-950/40 ${
                                             isActive ? 'active bg-[#edf3fe] dark:bg-blue-950/40' : ''
                                         }`}
@@ -379,6 +390,9 @@ export default function ChatSidebar({
                                                     <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap overflow-hidden [text-overflow:ellipsis]">
                                                         {displayName}
                                                     </span>
+                                                    {secretUnlocked && secretChats.includes(getConversationPinKey(item.name, item.type)) && (
+                                                        <i className="fa-solid fa-lock text-amber-500 text-[10px] shrink-0" title="Trò chuyện đã ẩn" aria-hidden="true" />
+                                                    )}
                                                     {unreadCount > 0 && (
                                                         <span className="min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-red-500 text-white [font-size:0.625rem] font-bold leading-none flex items-center justify-center shrink-0" aria-label={`${unreadCount} tin nhắn chưa đọc`}>
                                                             {formatUnreadCount(unreadCount)}
@@ -415,6 +429,10 @@ export default function ChatSidebar({
             {isJoinRoomOpen && (
                 <JoinRoomModal isOpen={isJoinRoomOpen} onClose={() => setIsJoinRoomOpen(false)} />
             )}
+            <SecretPinModal isOpen={showSecretUnlockModal} mode="verify" conversationKey={secretChats[0] ?? ''} targetName="các cuộc trò chuyện đã ẩn" onVerified={() => {
+                    setShowSecretUnlockModal(false)
+                    setSecretUnlocked(true)
+                }} onClose={() => setShowSecretUnlockModal(false)}/>
         </aside>
     )
 }

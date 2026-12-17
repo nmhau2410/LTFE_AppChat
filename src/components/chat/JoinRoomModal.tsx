@@ -4,6 +4,7 @@ import { useAppDispatch } from '@/store/hooks'
 import QrScanner from './QrScanner'
 import { isQrExpired } from '@/utils/messageUtil'
 import { joinRoom, getRoomChatMes } from '@/store/slices/chatSlice'
+import useOpenConversation from '@/hooks/useOpenConversation'
 import useShortcuts from '@/hooks/useShortcuts'
 
 interface JoinRoomModalProps {
@@ -33,6 +34,7 @@ export default function JoinRoomModal({
     const [isLoading, setIsLoading] = useState(false)
     const [isScanning, setIsScanning] = useState(false)
     const navigate = useNavigate()
+    const openConversation = useOpenConversation()
 
     const handleClose = () => {
         setRoomName('')
@@ -63,6 +65,11 @@ export default function JoinRoomModal({
         const trimmedName = getRoomNameFromInput(roomName)
         if (!trimmedName) {
             setError(isInviteLink ? 'Link mời không hợp lệ' : 'Room not found')
+            return
+        }
+        const canProceed = openConversation({ name: trimmedName, type: 1, action: 'joinRoom' })
+        if (!canProceed) {
+            handleClose()
             return
         }
         setError('')

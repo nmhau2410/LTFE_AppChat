@@ -63,7 +63,7 @@ export default function CreateRoomModal({
                             avatarUrl: url,
                             systemAction: 'update_group_avatar',
                         })
-                        dispatch(sendChat(payload))
+                        dispatch(sendChat({ text: payload, target: { name: trimmedName, type: 1 } }))
                     } catch {}
                 } catch {
                     toast.error('Không thể cập nhật ảnh đại diện nhóm')

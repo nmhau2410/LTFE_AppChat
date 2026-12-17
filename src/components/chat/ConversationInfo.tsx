@@ -38,6 +38,8 @@ export interface ConversationInfoProps {
     onStorageTabChange: (tab: StorageTab | null) => void
     showMembers: boolean
     onShowMembersChange: (show: boolean) => void
+    isStatsOpen: boolean
+    onStatsOpenChange: (open: boolean) => void
     onLoadAllHistory: () => void
     isHistoryComplete: boolean
 }
@@ -49,6 +51,8 @@ export default function ConversationInfo({
     onStorageTabChange,
     showMembers,
     onShowMembersChange,
+    isStatsOpen,
+    onStatsOpenChange,
     onLoadAllHistory,
     isHistoryComplete,
 }: ConversationInfoProps) {
@@ -112,7 +116,7 @@ export default function ConversationInfo({
 
     if (isGroupChat) {
         return (
-            <GroupInfo onClose={onClose} groupName={activeName} showMembers={showMembers} onShowMembersChange={onShowMembersChange} storageTab={storageTab} onStorageTabChange={onStorageTabChange} onLoadAllHistory={onLoadAllHistory} isHistoryComplete={isHistoryComplete}/>
+            <GroupInfo onClose={onClose} groupName={activeName} showMembers={showMembers} onShowMembersChange={onShowMembersChange} storageTab={storageTab} onStorageTabChange={onStorageTabChange} isStatsOpen={isStatsOpen} onStatsOpenChange={onStatsOpenChange} onLoadAllHistory={onLoadAllHistory} isHistoryComplete={isHistoryComplete}/>
         )
     }
 

@@ -14,11 +14,6 @@ export interface ChatStatsResult {
     topEmoji: { emoji: string; count: number } | null
     emojiCounts?: Record<string, number>
 }
-export interface CachedStatsPayload {
-    stats: ChatStatsResult
-    conversationCount?: number
-    target?: { name: string; type: 0 | 1 } | null
-}
 export interface ConversationStatsEntry {
     name: string
     type: 0 | 1
@@ -159,29 +154,6 @@ export function mergeChatStats(items: ChatStatsResult[], currentUser?: string | 
     return finalizeStats(totals, hourlyCounts, senderCounts, emojiCounts, currentUser)
 }
 const getStatsStorageKey = (owner: string, scope: string) => `yumechat_stats_${owner.trim().toLowerCase()}_${scope}`
-export function loadStatsCache(owner: string | null | undefined, scope: string): CachedStatsPayload | null {
-    if (!owner?.trim()) return null
-    try {
-        const raw = localStorage.getItem(getStatsStorageKey(owner, scope))
-        if (!raw) return null
-        const parsed = JSON.parse(raw) as Partial<CachedStatsPayload> | null
-        if (!parsed?.stats || typeof parsed.stats.totalMessages !== 'number') return null
-        return {
-            stats: parsed.stats,
-            conversationCount: typeof parsed.conversationCount === 'number' ? parsed.conversationCount : undefined,
-            target: parsed.target ?? null,
-        }
-    } catch {
-        return null
-    }
-}
-export function saveStatsCache(owner: string | null | undefined, scope: string, payload: CachedStatsPayload): void {
-    if (!owner?.trim()) return
-    try {
-        localStorage.setItem(getStatsStorageKey(owner, scope), JSON.stringify(payload))
-    } catch {
-    }
-}
 export function loadAllConversationStats(owner: string | null | undefined): Record<string, ConversationStatsEntry> {
     if (!owner?.trim()) return {}
     try {

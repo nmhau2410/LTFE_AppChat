@@ -49,7 +49,7 @@ interface ChatAreaProps {
     onOpenMembers?: () => void
     conversationName?: string
     isGroup?: boolean
-    isStorageOpen?: boolean
+    keepHistoryLoading?: boolean
     onHistoryLoaderReady?: (loader: HistoryLoader | null) => void
 }
 const AVATAR_PALETTES = [
@@ -185,7 +185,7 @@ export default function ChatArea({
                                      onOpenMembers,
                                      conversationName = '',
                                      isGroup = false,
-                                     isStorageOpen = false,
+                                     keepHistoryLoading = false,
                                      onHistoryLoaderReady,
                                  }: ChatAreaProps) {
     const dispatch = useAppDispatch()
@@ -1033,7 +1033,7 @@ export default function ChatArea({
     const stopSearchLoad = () => {
         stopSearchLoadRef.current = true
         const run = historyLoadRef.current
-        if (run && isStorageOpen) {
+        if (run && keepHistoryLoading) {
             run.background = true
             setSearchLoadedCount(null)
         } else {
@@ -1176,12 +1176,12 @@ export default function ChatArea({
         return () => onHistoryLoaderReady?.(null)
     }, [onHistoryLoaderReady, conversationKey])
     useEffect(() => {
-        if (isStorageOpen) {
+        if (keepHistoryLoading) {
             void searchLoadRef.current({ background: true })
         } else if (historyLoadRef.current?.background && !isSearchOpen) {
             historyLoadRef.current.controller.abort()
         }
-    }, [isStorageOpen, isSearchOpen, messagesStatus, hasMoreMessages, loadingMore])
+    }, [keepHistoryLoading, isSearchOpen, messagesStatus, hasMoreMessages, loadingMore])
     useEffect(() => {
         if (!searchRunKey || !hasMoreMessages || loadingMore || searchLoadedCount !== null || autoSearchKey === searchRunKey) return
         const timer = setTimeout(() => {
@@ -1591,7 +1591,7 @@ export default function ChatArea({
                                 <button
                                     type="button"
                                     onClick={handleLoadMore}
-                                    disabled={loadingMore || searchLoadedCount !== null || isStorageOpen || messagesStatus === 'loading'}
+                                    disabled={loadingMore || searchLoadedCount !== null || keepHistoryLoading || messagesStatus === 'loading'}
                                     className="px-3.5 py-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-full hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-colors"
                                 >
                                     {loadingMore ? (

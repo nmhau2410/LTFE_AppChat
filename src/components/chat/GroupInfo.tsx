@@ -30,6 +30,8 @@ interface GroupInfoProps {
     onStorageTabChange: (tab: StorageTab | null) => void
     showMembers: boolean
     onShowMembersChange: (show: boolean) => void
+    isStatsOpen: boolean
+    onStatsOpenChange: (open: boolean) => void
     onLoadAllHistory: () => void
     isHistoryComplete: boolean
 }
@@ -55,6 +57,8 @@ export default function GroupInfo({
     onStorageTabChange,
     showMembers,
     onShowMembersChange,
+    isStatsOpen,
+    onStatsOpenChange,
     onLoadAllHistory,
     isHistoryComplete,
 }: GroupInfoProps) {
@@ -69,7 +73,6 @@ export default function GroupInfo({
     const historyClearedAt = useAppSelector((state) => state.ui.historyClearedAt[historyKey])
     const currentBackground = useAppSelector((state) => state.ui.backgrounds[historyKey])
     const [showBackgroundPicker, setShowBackgroundPicker] = useState(false)
-    const [showStatsModal, setShowStatsModal] = useState(false)
     const [showSecretPinModal, setShowSecretPinModal] = useState<'setup' | 'verify' | null>(null)
     const isSecret = useAppSelector((state) => state.ui.secretChats.includes(historyKey))
     const handleToggleSecret = () => {
@@ -105,6 +108,13 @@ export default function GroupInfo({
         onStorageTabChange(tab)
         onLoadAllHistory()
     }
+    const openStats = () => {
+        onStatsOpenChange(true)
+        onLoadAllHistory()
+    }
+    const [isFilesOpen, setIsFilesOpen] = useState(false)
+    const [lightboxOpen, setLightboxOpen] = useState(false)
+    const [lightboxIndex, setLightboxIndex] = useState(0)
     const mediaList = getMediaFromMessages(messages)
     const fileList = getFilesFromMessages(messages)
     const pinKey = getConversationPinKey(groupName, 1)
@@ -344,7 +354,7 @@ export default function GroupInfo({
                         </div>
                         <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2">
                             <div className="[font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100 [margin-bottom:0.15rem]">Cài đặt cuộc trò chuyện</div>
-                            <button type="button" onClick={() => setShowStatsModal(true)} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
+                            <button type="button" onClick={openStats} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.35rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
                                 <span className="text-sm w-5 flex justify-center">
                                     <i className="fa-solid fa-chart-simple" aria-hidden="true" />
                                 </span>
@@ -378,7 +388,13 @@ export default function GroupInfo({
                     </>
                 )}
             </div>
-            <GroupStatsModal isOpen={showStatsModal} groupName={groupName} messages={messages} onClose={() => setShowStatsModal(false)} />
+            <ImageModal
+                isOpen={lightboxOpen}
+                images={mediaList}
+                initialIndex={lightboxIndex}
+                onClose={() => setLightboxOpen(false)}
+            />
+            <GroupStatsModal isOpen={isStatsOpen} groupName={groupName} messages={messages} onClose={() => onStatsOpenChange(false)} />
             <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} conversationKey={historyKey} targetName={groupName} onVerified={() => {
                     const mode = showSecretPinModal
                     setShowSecretPinModal(null)

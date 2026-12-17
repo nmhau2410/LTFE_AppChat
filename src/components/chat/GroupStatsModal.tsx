@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from 'react'
-import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { getRoomChatMes } from '@/store/slices/chatSlice'
+import { useMemo } from 'react'
+import { useAppSelector } from '@/store/hooks'
+import { isPendingMessage } from '@/store/slices/chatSlice'
 import { getDisplayName } from '@/store/slices/uiSlice'
-import { computeChatStats, loadStatsCache, saveStatsCache } from '@/utils/chatStats'
+import { computeChatStats } from '@/utils/chatStats'
 import type { ChatMessageItem } from '@/types/chat'
 import useShortcuts from '@/hooks/useShortcuts'
 interface GroupStatsModalProps {
@@ -17,29 +17,13 @@ export default function GroupStatsModal({
     messages,
     onClose,
 }: GroupStatsModalProps) {
-    const dispatch = useAppDispatch()
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
-    const messagesPage = useAppSelector((state) => state.chat.messagesPage)
-    const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
-    const messagesStatus = useAppSelector((state) => state.chat.messagesStatus)
     useShortcuts({ onEscape: isOpen ? onClose : undefined })
-    const scopeKey = `group_${groupName.trim().toLowerCase()}`
-    const liveStats = useMemo(() => computeChatStats(messages, { currentUser }), [messages, currentUser])
-    const cached = useMemo(() => loadStatsCache(currentUser, scopeKey), [currentUser, scopeKey])
-    useEffect(() => {
-        if (messages.length > 0) {
-            saveStatsCache(currentUser, scopeKey, { stats: liveStats })
-        }}, [messages.length, currentUser, scopeKey, liveStats])
+    const stats = useMemo(() => computeChatStats(messages.filter((m) => !isPendingMessage(m)), { currentUser }), [messages, currentUser])
     if (!isOpen) return null
-    const stats = messages.length > 0 ? liveStats : (cached?.stats ?? liveStats)
     const maxSenderCount = stats.topSenders[0]?.count || 1
     const maxHourCount = Math.max(...stats.hourlyCounts, 1)
-    const isLoadingMore = messagesStatus === 'loading'
-    const handleLoadMore = () => {
-        if (!groupName.trim() || !hasMoreMessages || isLoadingMore) return
-        void dispatch(getRoomChatMes({ name: groupName.trim(), page: messagesPage + 1 }))
-    }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none" role="dialog" aria-modal="true" aria-labelledby="group-stats-title" onClick={onClose}>
             <div className="w-full max-w-lg max-h-[85vh] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
@@ -128,14 +112,8 @@ export default function GroupStatsModal({
                         </div>
                     </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 shrink-0">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                        Dựa trên {stats.totalMessages} tin gần nhất
-                    </span>
-                    <button type="button" disabled={!hasMoreMessages || isLoadingMore} onClick={handleLoadMore} className="px-3.5 py-1.5 rounded-lg border-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
-                        {isLoadingMore && <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />}
-                        <span>{hasMoreMessages ? 'Tải thêm lịch sử' : 'Đã tải hết lịch sử'}</span>
-                    </button>
+                <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                    Dựa trên {stats.totalMessages} tin của cả nhóm
                 </div>
             </div>
         </div>

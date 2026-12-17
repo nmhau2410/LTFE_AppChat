@@ -635,6 +635,11 @@ const uiSlice = createSlice({
             }
             saveSecretChats(state)
         },
+        setSecretPinHash: (state, action: PayloadAction<string>) => {
+            if (!state.owner || !action.payload.trim()) return
+            state.secretPinHash = action.payload.trim()
+            saveSecretChats(state)
+        },
         setPendingSecretTarget: (state, action: PayloadAction<PendingSecretTarget | null>) => {
             state.pendingSecretOpen = action.payload
         },
@@ -661,5 +666,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, hideSecretChat, unhideSecretChat, setPendingSecretTarget, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, addEffect, updateEffect, removeEffect, resetEffects, setDnd } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, hideSecretChat, unhideSecretChat, setSecretPinHash, setPendingSecretTarget, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, addEffect, updateEffect, removeEffect, resetEffects, setDnd } = uiSlice.actions
 export default uiSlice.reducer

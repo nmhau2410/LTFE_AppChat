@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { hashSecretPin, hideSecretChat } from '@/store/slices/uiSlice'
+import { hashSecretPin, hideSecretChat, setSecretPinHash } from '@/store/slices/uiSlice'
 import useShortcuts from '@/hooks/useShortcuts'
 interface SecretPinModalProps {
     isOpen: boolean
-    mode: 'setup' | 'verify'
+    mode: 'setup' | 'verify' | 'change'
     conversationKey?: string
     targetName?: string
     onVerified: () => void
@@ -86,12 +87,16 @@ export default function SecretPinModal({
 }: SecretPinModalProps) {
     const dispatch = useAppDispatch()
     const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
+    const [activeMode, setActiveMode] = useState<'setup' | 'verify' | 'change'>(mode)
+    const [currentPin, setCurrentPin] = useState('')
     const [pin, setPin] = useState('')
     const [confirmPin, setConfirmPin] = useState('')
     const [error, setError] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
     useEffect(() => {
         if (!isOpen) return
+        setActiveMode(mode)
+        setCurrentPin('')
         setPin('')
         setConfirmPin('')
         setError('')
@@ -102,11 +107,59 @@ export default function SecretPinModal({
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         if (isSubmitting) return
+        if (activeMode === 'change') {
+            if (!secretPinHash) {
+                setError('Chưa thiết lập mã PIN')
+                return
+            }
+            if (!/^\d{4}$/.test(currentPin)) {
+                setError('Mã PIN hiện tại phải gồm đúng 4 chữ số')
+                return
+            }
+            if (!/^\d{4}$/.test(pin)) {
+                setError('Mã PIN mới phải gồm đúng 4 chữ số')
+                return
+            }
+            if (pin !== confirmPin) {
+                setError('Mã PIN mới xác nhận không khớp')
+                return
+            }
+            if (pin === currentPin) {
+                setError('Mã PIN mới phải khác mã PIN hiện tại')
+                return
+            }
+            setIsSubmitting(true)
+            try {
+                const currentHashed = await hashSecretPin(currentPin)
+                if (currentHashed !== secretPinHash) {
+                    setError('Mã PIN hiện tại không đúng')
+                    setCurrentPin('')
+                    return
+                }
+                const newHashed = await hashSecretPin(pin)
+                dispatch(setSecretPinHash(newHashed))
+                if (mode === 'change') {
+                    onVerified()
+                } else {
+                    toast.success('Đã đổi mã PIN thành công')
+                    setActiveMode('verify')
+                    setCurrentPin('')
+                    setPin('')
+                    setConfirmPin('')
+                    setError('')
+                }
+            } catch {
+                setError('Không thể đổi mã PIN')
+            } finally {
+                setIsSubmitting(false)
+            }
+            return
+        }
         if (!/^\d{4}$/.test(pin)) {
             setError('Mã PIN phải gồm đúng 4 chữ số')
             return
         }
-        if (mode === 'setup') {
+        if (activeMode === 'setup') {
             if (!conversationKey) return
             if (pin !== confirmPin) {
                 setError('Mã PIN xác nhận không khớp')
@@ -150,7 +203,7 @@ export default function SecretPinModal({
                     <div className="flex items-center gap-2">
                         <i className="fa-solid fa-lock text-blue-600 dark:text-blue-400 text-sm" aria-hidden="true" />
                         <h3 id="secret-pin-title" className="m-0 text-sm font-bold text-slate-900 dark:text-slate-100">
-                            {mode === 'setup' ? 'Đặt mã PIN ẩn trò chuyện' : 'Nhập mã PIN'}
+                            {activeMode === 'setup' ? 'Đặt mã PIN ẩn trò chuyện' : activeMode === 'change' ? 'Đổi mã PIN ẩn trò chuyện' : 'Nhập mã PIN'}
                         </h3>
                     </div>
                     <button type="button" onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center bg-transparent border-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition" aria-label="Đóng">
@@ -159,18 +212,26 @@ export default function SecretPinModal({
                 </div>
                 <div className="p-4 flex flex-col gap-3">
                     <p className="m-0 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                        {mode === 'setup' ? 'Tạo mã PIN cho cuộc trò chuyện này' : targetName ? `Nhập mã PIN 4 số để mở cuộc trò chuyện "${targetName}".` : 'Nhập mã PIN 4 số để mở cuộc trò chuyện đã ẩn.'}
+                        {activeMode === 'setup' ? 'Tạo mã PIN cho cuộc trò chuyện này' : activeMode === 'change' ? 'Nhập mã PIN hiện tại và mã PIN 4 số mới.' : targetName ? `Nhập mã PIN 4 số để mở cuộc trò chuyện "${targetName}".` : 'Nhập mã PIN 4 số để mở cuộc trò chuyện đã ẩn.'}
                     </p>
+                    {activeMode === 'change' && (
+                        <div className="flex flex-col gap-2">
+                            <label htmlFor="secret-pin-current-0" className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                                Mã PIN hiện tại
+                            </label>
+                            <PinBoxes id="secret-pin-current" value={currentPin} autoFocus nextId="secret-pin-input" onChange={(v) => { setCurrentPin(v); setError('') }} />
+                        </div>
+                    )}
                     <div className="flex flex-col gap-2">
                         <label htmlFor="secret-pin-input-0" className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                            Mã PIN (4 số)
+                            {activeMode === 'change' ? 'Mã PIN mới (4 số)' : 'Mã PIN (4 số)'}
                         </label>
-                        <PinBoxes id="secret-pin-input" value={pin} autoFocus nextId={mode === 'setup' ? 'secret-pin-confirm' : undefined} onChange={(v) => { setPin(v); setError('') }} />
+                        <PinBoxes id="secret-pin-input" value={pin} autoFocus={activeMode !== 'change'} nextId={activeMode !== 'verify' ? 'secret-pin-confirm' : undefined} onChange={(v) => { setPin(v); setError('') }} />
                     </div>
-                    {mode === 'setup' && (
+                    {(activeMode === 'setup' || activeMode === 'change') && (
                         <div className="flex flex-col gap-2">
                             <label htmlFor="secret-pin-confirm-0" className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                                Nhập lại mã PIN
+                                {activeMode === 'change' ? 'Nhập lại mã PIN mới' : 'Nhập lại mã PIN'}
                             </label>
                             <PinBoxes id="secret-pin-confirm" value={confirmPin} onChange={(v) => { setConfirmPin(v); setError('') }} />
                         </div>
@@ -181,13 +242,28 @@ export default function SecretPinModal({
                         </div>
                     )}
                 </div>
-                <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
+                <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
+                    <div>
+                        {activeMode === 'verify' && secretPinHash && (
+                            <button type="button" onClick={() => {
+                                    setActiveMode('change')
+                                    setCurrentPin('')
+                                    setPin('')
+                                    setConfirmPin('')
+                                    setError('')
+                                }} className="px-2 py-1 rounded-lg border-0 bg-transparent text-blue-600 dark:text-blue-400 hover:underline text-xs font-medium cursor-pointer">
+                                Đổi mã PIN
+                            </button>
+                        )}
+                    </div>
+                    <div className="flex items-center gap-2">
                     <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition">
                         Hủy
                     </button>
-                    <button type="submit" disabled={isSubmitting || pin.length < 4 || (mode === 'setup' && confirmPin.length < 4)} className="px-4 py-1.5 rounded-lg border-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed">
-                        {mode === 'setup' ? 'Lưu & Ẩn' : 'Mở khóa'}
+                    <button type="submit" disabled={isSubmitting || pin.length < 4 || ((activeMode === 'setup' || activeMode === 'change') && confirmPin.length < 4) || (activeMode === 'change' && currentPin.length < 4)} className="px-4 py-1.5 rounded-lg border-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed">
+                        {activeMode === 'setup' ? 'Lưu & Ẩn' : activeMode === 'change' ? 'Đổi mã PIN' : 'Mở khóa'}
                     </button>
+                    </div>
                 </div>
             </form>
         </div>

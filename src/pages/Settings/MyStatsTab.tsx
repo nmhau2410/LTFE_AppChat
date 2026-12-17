@@ -4,7 +4,9 @@ import type { AppDispatch, RootState } from '@/store'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getPeopleChatMes, getRoomChatMes, refreshConversationList } from '@/store/slices/chatSlice'
 import { getConversationPinKey, getDisplayName, isClearedFromHistory, isHiddenMessage } from '@/store/slices/uiSlice'
-import { computeChatStats, loadAllConversationStats, mergeChatStats, saveConversationStats } from '@/utils/chatStats'
+import { computeChatStats, computeDailyHourlyCounts, loadAllConversationStats, mergeChatStats, saveConversationStats } from '@/utils/chatStats'
+import StatsDateFilter from '@/components/common/StatsDateFilter'
+import useStatsDateRange, { isDayInRange } from '@/hooks/useStatsDateRange'
 import type { ChatMessageItem, ConversationItem } from '@/types/chat'
 const PAGE_SIZE = 50
 const MAX_RETRIES = 3
@@ -82,6 +84,7 @@ export default function MyStatsTab() {
                         name: conversation.name,
                         type: conversation.type,
                         stats: computeChatStats(myMessages, { currentUser }),
+                        daily: computeDailyHourlyCounts(myMessages),
                     })
                     setSavedStats({ owner: currentUser, entries: loadAllConversationStats(currentUser) })
                 } catch (error) {
@@ -97,16 +100,34 @@ export default function MyStatsTab() {
     }, [isListReady, currentUser, dispatch, store])
     const statsConversations = useMemo(() => getStatsConversations(conversations, secretChats, currentUser), [conversations, secretChats, currentUser])
     const conversationEntries = useMemo(() => statsConversations.flatMap((c) => savedStats.entries[c.key] ? [{ key: c.key, ...savedStats.entries[c.key] }] : []), [statsConversations, savedStats])
-    const stats = useMemo(() => mergeChatStats(conversationEntries.map((e) => e.stats), currentUser), [conversationEntries, currentUser])
-    const topConversations = useMemo(() => {
-        return conversationEntries.map((entry) => ({
-                key: entry.key,
-                name: entry.name,
-                type: entry.type,
-                count: entry.stats.totalMessages,
-            })).filter((item) => item.count > 0).sort((a, b) => b.count - a.count).slice(0, 5)
-    }, [conversationEntries])
-    const conversationCount = statsConversations.length
+    const dateFilter = useStatsDateRange()
+    const { isFiltered, fromKey, toKey } = dateFilter
+    const { stats, counts } = useMemo(() => {
+        if (!isFiltered) {
+            return {
+                stats: mergeChatStats(conversationEntries.map((e) => e.stats), currentUser),
+                counts: conversationEntries.map((e) => ({ key: e.key, name: e.name, type: e.type, count: e.stats.totalMessages })),
+            }
+        }
+        const hourlyCounts = Array.from({ length: 24 }, () => 0)
+        let total = 0
+        const filteredCounts = conversationEntries.map((entry) => {
+            let count = 0
+            for (const [day, hours] of Object.entries(entry.daily ?? {})) {
+                if (!isDayInRange(day, { fromKey, toKey })) continue
+                hours.forEach((n, h) => {
+                    hourlyCounts[h] += n
+                    count += n
+                })
+            }
+            total += count
+            return { key: entry.key, name: entry.name, type: entry.type, count }
+        })
+        const peak = hourlyCounts.reduce((best, n, h) => (n > 0 && (best === null || n > hourlyCounts[best]) ? h : best), null as number | null)
+        return { stats: { mySentCount: total, peakHour: peak }, counts: filteredCounts }
+    }, [conversationEntries, currentUser, isFiltered, fromKey, toKey])
+    const topConversations = useMemo(() => counts.filter((item) => item.count > 0).sort((a, b) => b.count - a.count).slice(0, 5), [counts])
+    const conversationCount = isFiltered ? counts.filter((item) => item.count > 0).length : statsConversations.length
     const maxConvCount = topConversations[0]?.count || 1
     const isScanning = Boolean(currentUser) && finishedOwner !== currentUser
     const formatConvName = (name: string, type: 0 | 1) => {
@@ -119,15 +140,16 @@ export default function MyStatsTab() {
         <div className="w-full [max-width:64rem] flex flex-col gap-6">
             <div>
                 <h2 className="text-xl font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Thống kê của tôi</h2>
-                <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0]">Tổng hợp tin nhắn bạn đã gửi trong các cuộc trò chuyện</p>
+                <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0]">Tổng hợp tin nhắn bạn đã gửi trong các cuộc trò chuyện{dateFilter.label ? ` ${dateFilter.label}` : ''}</p>
             </div>
+            <StatsDateFilter filter={dateFilter} />
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="p-4 rounded-2xl [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] shadow-xs">
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Số tin đã gửi</div>
                     <div className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">{stats.mySentCount}</div>
                 </div>
                 <div className="p-4 rounded-2xl [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] shadow-xs">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Số cuộc trò chuyện</div>
+                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">{isFiltered ? 'Số cuộc trò chuyện đã nhắn' : 'Số cuộc trò chuyện'}</div>
                     <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{conversationCount}</div>
                 </div>
                 <div className="p-4 rounded-2xl [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] shadow-xs">
@@ -142,7 +164,7 @@ export default function MyStatsTab() {
                     Top 5 cuộc trò chuyện nhiều tin nhất
                 </h3>
                 {topConversations.length === 0 ? (
-                    <p className="m-0 text-sm text-slate-400">{isScanning ? 'Đang tổng hợp tin nhắn của bạn...' : 'Bạn chưa gửi tin nhắn nào.'}</p>
+                    <p className="m-0 text-sm text-slate-400">{isScanning ? 'Đang tổng hợp tin nhắn của bạn...' : isFiltered ? 'Bạn không gửi tin nhắn nào trong khoảng thời gian này.' : 'Bạn chưa gửi tin nhắn nào.'}</p>
                 ) : (
                     <div className="flex flex-col gap-3">
                         {topConversations.map((conv, idx) => {

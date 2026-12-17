@@ -18,6 +18,21 @@ export interface ConversationStatsEntry {
     name: string
     type: 0 | 1
     stats: ChatStatsResult
+    /** Số tin theo từng ngày (khóa YYYY-MM-DD giờ địa phương), mỗi ngày là mảng 24 ô đếm theo giờ. */
+    daily?: Record<string, number[]>
+}
+const toLocalDayKey = (time: number) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+export function computeDailyHourlyCounts(messages: ChatMessageItem[]): Record<string, number[]> {
+    const daily: Record<string, number[]> = {}
+    for (const msg of messages) {
+        if (parseSystemMessage(msg.mes).isSystem) continue
+        const time = parseDateSafe(msg.createAt)
+        if (time <= 0) continue
+        const day = toLocalDayKey(time)
+        const hours = daily[day] ?? (daily[day] = Array.from({ length: 24 }, () => 0))
+        hours[new Date(time).getHours()] += 1
+    }
+    return daily
 }
 const EMOJI_REGEX = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu
 function finalizeStats(
@@ -166,7 +181,8 @@ export function loadAllConversationStats(owner: string | null | undefined): Reco
             if (!val || typeof val !== 'object') continue
             const candidate = val as Partial<ConversationStatsEntry>
             if (candidate.stats && typeof candidate.name === 'string' && (candidate.type === 0 || candidate.type === 1)) {
-                result[key] = { name: candidate.name, type: candidate.type, stats: candidate.stats }
+                const daily = candidate.daily && typeof candidate.daily === 'object' && !Array.isArray(candidate.daily) ? candidate.daily : undefined
+                result[key] = { name: candidate.name, type: candidate.type, stats: candidate.stats, ...(daily ? { daily } : {}) }
             }
         }
         return result

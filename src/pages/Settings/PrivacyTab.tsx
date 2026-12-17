@@ -1,8 +1,12 @@
 import React, { useState } from 'react'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
+import { useAppSelector } from '@/store/hooks'
+import SecretPinModal from '@/components/chat/SecretPinModal'
 export default function PrivacyTab() {
     const navigate = useNavigate()
+    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
+    const [showChangePinModal, setShowChangePinModal] = useState(false)
     const openComingSoon = (feature: string) => navigate(`/coming-soon?feature=${encodeURIComponent(feature)}`)
     const [isOpenPassword, setIsOpenPassword] = useState(true)
     const [currentPassword, setCurrentPassword] = useState('')
@@ -163,7 +167,18 @@ export default function PrivacyTab() {
                     </form>
                 )}
             </div>
-
+            <hr className="border-0 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] [margin:2rem_0]" />
+            <div className="flex items-start justify-between gap-6">
+                <div className="flex-1">
+                    <h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Mã PIN trò chuyện ẩn</h3>
+                    <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1.5 [margin-bottom:0] [line-height:1.4]">
+                        {secretPinHash ? 'Đổi mã PIN 4 số dùng để ẩn và mở các cuộc trò chuyện bí mật.' : 'Bạn chưa thiết lập mã PIN (hãy ẩn một cuộc trò chuyện để tạo mã PIN).'}
+                    </p>
+                </div>
+                <button type="button" disabled={!secretPinHash} onClick={() => setShowChangePinModal(true)} className="inline-flex items-center gap-2 [padding:0.375rem_1.125rem] rounded-full [border:1px_solid_var(--palette-3b82f6)] bg-transparent text-blue-600 dark:text-blue-400 [font-size:0.8125rem] font-medium cursor-pointer whitespace-nowrap [transition:all_0.15s_ease-in-out] hover:bg-blue-50 dark:hover:bg-blue-950/40 hover:border-blue-600 disabled:opacity-45 disabled:cursor-not-allowed">
+                    Đổi mã PIN
+                </button>
+            </div>
             <hr className="border-0 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] [margin:2rem_0]" />
 
             <div className="flex items-start justify-between gap-6">
@@ -181,6 +196,10 @@ export default function PrivacyTab() {
                     Vô hiệu hóa
                 </button>
             </div>
+            <SecretPinModal isOpen={showChangePinModal} mode="change" onVerified={() => {
+                    setShowChangePinModal(false)
+                    toast.success('Đã đổi mã PIN thành công')
+                }} onClose={() => setShowChangePinModal(false)}/>
         </div>
     )
 }

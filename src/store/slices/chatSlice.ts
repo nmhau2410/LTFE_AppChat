@@ -104,6 +104,38 @@ function saveUnreadCounts(owner: string | null, unread: Record<string, number>):
         console.error('Không thể lưu số tin chưa đọc:', error)
     }
 }
+const getReadMarksStorageKey = (owner: string) => `yumechat_read_marks_${owner}`
+
+function loadReadMarks(owner: string): Record<string, number> {
+    try {
+        const raw = localStorage.getItem(getReadMarksStorageKey(owner))
+        if (!raw) return {}
+        const parsed: unknown = JSON.parse(raw)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        return Object.fromEntries(
+            Object.entries(parsed).filter(([, time]) => Number.isFinite(time) && time > 0),
+        ) as Record<string, number>
+    } catch (error) {
+        console.error('Không thể đọc mốc tin đã xem:', error)
+        return {}
+    }
+}
+
+function saveReadMarks(owner: string | null, readMarks: Record<string, number>): void {
+    if (!owner) return
+    try {
+        localStorage.setItem(getReadMarksStorageKey(owner), JSON.stringify(readMarks))
+    } catch (error) {
+        console.error('Không thể lưu mốc tin đã xem:', error)
+    }
+}
+
+export const countsAsUnread = (message: ChatMessageItem, owner: string | null) => {
+    const isSelf = Boolean(owner && message.name.trim().toLowerCase() === owner.trim().toLowerCase())
+    const system = parseSystemMessage(message.mes)
+    const isCountedKind = !system.isSystem || system.action === 'call' || isPinAction(system.action) || system.action === 'poll' || system.action === 'contact_card' || system.action === 'location'
+    return !isSelf && !isUserBlockedForOwner(owner, message.name) && isCountedKind
+}
 
 export function updateConversationList(conversations: ConversationItem[], targetName: string, targetType: 0 | 1, lastMessage: string, actionTime: string, lastSender?: string,): ConversationItem[] {
     const trimmedTarget = targetName.trim()
@@ -285,14 +317,64 @@ const fetchLatestConversationMessage = async (conversation: ConversationItem, hi
     return { all, users: room ? parseRoomUsers(room) : null, latest: latestShown, isLatestHidden: Boolean(latest && latest !== latestShown) }
 }
 
+const UNREAD_PAGE_SIZE = 50
+const MAX_COUNTED_UNREAD = 100
+const isConversationViewed = (chat: ChatState, key: string) =>
+    chat.isChatOpen && chat.currentChatTarget !== null && getConversationKey(chat.currentChatTarget) === key
+const isCloudConversation = (conversation: ConversationItem, owner: string) =>
+    conversation.type === 0 && conversation.name.trim().toLowerCase() === owner.trim().toLowerCase()
+
+const countUnreadSinceReadMark = async (
+    conversation: ConversationItem,
+    firstPage: ChatMessageItem[],
+    { dispatch, getState }: { dispatch: ThunkDispatch<ChatThunkConfig['state'], unknown, UnknownAction>; getState: () => ChatThunkConfig['state'] },
+) => {
+    const key = getConversationKey(conversation)
+    const { chat } = getState()
+    const owner = chat.unreadOwner
+    if (!owner || isCloudConversation(conversation, owner) || isConversationViewed(chat, key)) return
+    const readMark = chat.readMarks[key]
+    if (readMark === undefined) {
+        const latest = findLatestMessage(firstPage)
+        if (latest) dispatch(chatSlice.actions.readMarkInitialized({ key, createAt: latest.createAt }))
+        return
+    }
+    const name = conversation.name.trim()
+    const countedIds = new Set<number>()
+    let pageMessages = firstPage
+    let count = 0
+    for (let page = 1; ; page++) {
+        const hidden = getState().ui?.hidden ?? []
+        const clearedAt = getState().ui?.historyClearedAt[key]
+        let hasReachedReadMark = false
+        for (const message of pageMessages) {
+            if (countedIds.has(message.id)) continue
+            countedIds.add(message.id)
+            if (parseDateSafe(message.createAt) <= readMark) {
+                hasReachedReadMark = true
+                continue
+            }
+            if (!isHiddenMessage(hidden, message) && !isClearedFromHistory(clearedAt, message.createAt) && countsAsUnread(message, owner)) count += 1
+        }
+        if (hasReachedReadMark || pageMessages.length < UNREAD_PAGE_SIZE || count >= MAX_COUNTED_UNREAD) break
+        const nextPage = conversation.type === 1
+            ? await dispatch(getRoomChatMes({ name, page: page + 1 })).unwrap()
+            : await dispatch(getPeopleChatMes({ name, page: page + 1 })).unwrap()
+        pageMessages = nextPage.chatMess
+    }
+    dispatch(chatSlice.actions.unreadCountSynced({ key, count, readMark }))
+}
+
 export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[], ChatThunkConfig>(
     'chat/loadConversationPreviews',
     async (conversations, { dispatch, getState }) => {
         await ws.connect()
         for (const conversation of conversations) {
             if (!getState().user.currentUser) return
+            let firstPage: ChatMessageItem[]
             try {
                 const { all, users, latest, isLatestHidden } = await fetchLatestConversationMessage(conversation, getState().ui?.hidden, getState().ui?.historyClearedAt[getConversationKey(conversation)])
+                firstPage = all
                 dispatch(messagesFetched(all))
                 if (users) dispatch(roomMembersLoaded({ name: conversation.name, users }))
                 if (isLatestHidden) {
@@ -302,6 +384,12 @@ export const loadConversationPreviews = createAsyncThunk<void, ConversationItem[
                 }
             } catch (error) {
                 console.error(`Không thể tải tin nhắn mới nhất của ${conversation.name}:`, error)
+                continue
+            }
+            try {
+                await countUnreadSinceReadMark(conversation, firstPage, { dispatch, getState })
+            } catch (error) {
+                console.error(`Không thể đếm tin chưa đọc của ${conversation.name}:`, error)
             }
         }
     },
@@ -927,6 +1015,7 @@ interface ChatState {
     sendingError: string | null
     groupAvatars: Record<string, string>
     unread: Record<string, number>
+    readMarks: Record<string, number>
     unreadOwner: string | null
     isChatOpen: boolean
     uploadProgressMap: Record<number, number>
@@ -959,9 +1048,20 @@ const initialState: ChatState = {
     sendingError: null,
     groupAvatars: loadCachedGroupAvatars(),
     unread: {},
+    readMarks: {},
     unreadOwner: null,
     isChatOpen: false,
     uploadProgressMap: {},
+}
+const markConversationRead = (state: ChatState, key: string, createAt?: string) => {
+    const time = parseDateSafe(createAt)
+    if (!state.unreadOwner || time <= 0 || time <= (state.readMarks[key] ?? 0)) return
+    state.readMarks[key] = time
+    saveReadMarks(state.unreadOwner, state.readMarks)
+}
+const markTargetRead = (state: ChatState, target: ChatTarget) => {
+    const key = getConversationKey(target)
+    markConversationRead(state, key, state.conversations.find((c) => getConversationKey(c) === key)?.lastMessageAt)
 }
 const isOpenConversation = (state: ChatState, name: string, type: 0 | 1) => {
     const target = state.currentChatTarget
@@ -1011,6 +1111,7 @@ export const chatSlice = createSlice({
             if (action.payload) {
                 delete state.unread[getConversationKey(action.payload)]
                 saveUnreadCounts(state.unreadOwner, state.unread)
+                markTargetRead(state, action.payload)
             }
             if (same) return
             state.messages = getVisibleOutbox(state)
@@ -1091,7 +1192,19 @@ export const chatSlice = createSlice({
             if (action.payload && state.currentChatTarget) {
                 delete state.unread[getConversationKey(state.currentChatTarget)]
                 saveUnreadCounts(state.unreadOwner, state.unread)
+                markTargetRead(state, state.currentChatTarget)
             }
+        },
+        readMarkInitialized: (state, action: PayloadAction<{ key: string; createAt: string }>) => {
+            if (state.readMarks[action.payload.key] !== undefined) return
+            markConversationRead(state, action.payload.key, action.payload.createAt)
+        },
+        unreadCountSynced: (state, action: PayloadAction<{ key: string; count: number; readMark: number }>) => {
+            const { key, count, readMark } = action.payload
+            if (state.readMarks[key] !== readMark || isConversationViewed(state, key)) return
+            if (count <= (state.unread[key] ?? 0)) return
+            state.unread[key] = count
+            saveUnreadCounts(state.unreadOwner, state.unread)
         },
         receiveChatMessage: (state, action: PayloadAction<ChatMessageItem | {
             message: ChatMessageItem;
@@ -1119,12 +1232,11 @@ export const chatSlice = createSlice({
             const target = state.currentChatTarget
             const isTargetConversation = target !== null && target.type === incoming.type && target.name.trim().toLowerCase() === targetConversationName.toLowerCase()
             const isCloud = incoming.type === 0 && Boolean(currentLoggedInUser && targetConversationName.toLowerCase() === currentLoggedInUser.toLowerCase())
-            const isBlockedSender = isUserBlockedForOwner(currentLoggedInUser, incoming.name)
-            const incomingSystem = parseSystemMessage(incoming.mes)
-            const countsAsUnread = !incomingSystem.isSystem || incomingSystem.action === 'call' || isPinAction(incomingSystem.action) || incomingSystem.action === 'poll' || incomingSystem.action === 'contact_card' || incomingSystem.action === 'location'
-            if (!isSelf && !isCloud && !isBlockedSender && countsAsUnread && !(state.isChatOpen && isTargetConversation)) {
-                const unreadKey = getConversationKey({ name: targetConversationName, type: incoming.type })
-                state.unread[unreadKey] = (state.unread[unreadKey] ?? 0) + 1
+            const conversationKey = getConversationKey({ name: targetConversationName, type: incoming.type })
+            if (state.isChatOpen && isTargetConversation) {
+                markConversationRead(state, conversationKey, incoming.createAt)
+            } else if (!isCloud && countsAsUnread(incoming, currentLoggedInUser)) {
+                state.unread[conversationKey] = (state.unread[conversationKey] ?? 0) + 1
                 saveUnreadCounts(state.unreadOwner, state.unread)
             }
             if (!isTargetConversation) {
@@ -1219,6 +1331,7 @@ export const chatSlice = createSlice({
                 resetAccountData(state)
                 state.unreadOwner = action.payload.user
                 state.unread = loadUnreadCounts(action.payload.user)
+                state.readMarks = loadReadMarks(action.payload.user)
                 state.outbox = []
                 recentSentChats = []
             })
@@ -1226,6 +1339,7 @@ export const chatSlice = createSlice({
                 if (state.unreadOwner?.toLowerCase() !== action.payload.user.toLowerCase()) resetAccountData(state)
                 state.unreadOwner = action.payload.user
                 state.unread = loadUnreadCounts(action.payload.user)
+                state.readMarks = loadReadMarks(action.payload.user)
             })
             .addCase(backupRestored, (state, action) => {
                 state.unread = loadUnreadCounts(action.payload.user)
@@ -1234,6 +1348,7 @@ export const chatSlice = createSlice({
             .addCase(sessionExpired, (state) => {
                 resetAccountData(state)
                 state.unread = {}
+                state.readMarks = {}
                 state.unreadOwner = null
                 state.outbox = []
                 recentSentChats = []
@@ -1241,6 +1356,7 @@ export const chatSlice = createSlice({
             .addCase(logoutUser.pending, (state) => {
                 resetAccountData(state)
                 state.unread = {}
+                state.readMarks = {}
                 state.unreadOwner = null
                 state.outbox = []
                 recentSentChats = []
@@ -1304,6 +1420,7 @@ export const chatSlice = createSlice({
                 }
                 state.messagesPage = action.payload.page
                 state.hasMoreMessages = incoming.length >= 50
+                if (action.payload.page === 1 && state.isChatOpen) markConversationRead(state, getConversationKey({ name: action.meta.arg.name, type: 1 }), findLatestMessage(incoming)?.createAt)
                 const roomName = action.payload.name
                 for (let i = state.messages.length - 1; i >= 0; i--) {
                     const msg = state.messages[i]
@@ -1354,6 +1471,7 @@ export const chatSlice = createSlice({
                 }
                 state.messagesPage = action.payload.page
                 state.hasMoreMessages = incoming.length >= 50
+                if (action.payload.page === 1 && state.isChatOpen) markConversationRead(state, getConversationKey({ name: action.meta.arg.name, type: 0 }), findLatestMessage(incoming)?.createAt)
             })
             .addCase(getPeopleChatMes.rejected, (state, action) => {
                 if (!isOpenConversation(state, action.meta.arg.name, 0)) return

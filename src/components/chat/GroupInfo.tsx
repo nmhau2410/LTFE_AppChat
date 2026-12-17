@@ -119,9 +119,7 @@ export default function GroupInfo({
         onStatsOpenChange(true)
         onLoadAllHistory()
     }
-    const [isFilesOpen, setIsFilesOpen] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false)
-    const [lightboxIndex, setLightboxIndex] = useState(0)
     const mediaList = getMediaFromMessages(messages)
     const fileList = getFilesFromMessages(messages)
     const pinKey = getConversationPinKey(groupName, 1)
@@ -399,7 +397,7 @@ export default function GroupInfo({
             <ImageModal
                 isOpen={lightboxOpen}
                 images={mediaList}
-                initialIndex={lightboxIndex}
+                initialIndex={0}
                 onClose={() => setLightboxOpen(false)}
             />
             <GroupStatsModal isOpen={isStatsOpen} groupName={groupName} messages={messages} onClose={() => onStatsOpenChange(false)} />

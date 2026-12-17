@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useAppSelector } from '@/store/hooks'
-import { isPendingMessage } from '@/store/slices/chatSlice'
+import { isPendingMessage, parseDateSafe } from '@/store/slices/chatSlice'
 import { getDisplayName } from '@/store/slices/uiSlice'
 import { computeChatStats } from '@/utils/chatStats'
 import type { ChatMessageItem } from '@/types/chat'
@@ -11,6 +11,11 @@ interface GroupStatsModalProps {
     messages: ChatMessageItem[]
     onClose: () => void
 }
+type StatsRange = 'all' | 'today' | '7' | '30' | 'custom'
+const RANGE_LABELS: Record<Exclude<StatsRange, 'custom'>, string> = { all: 'của cả nhóm', today: 'hôm nay', '7': 'trong 7 ngày qua', '30': 'trong 30 ngày qua' }
+const toDateValue = (time: number) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+const formatDateValue = (value: string) => value.split('-').reverse().join('/')
+const dateInputClass = 'flex-1 min-w-0 h-8 px-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 outline-none'
 export default function GroupStatsModal({
     isOpen,
     groupName,
@@ -20,7 +25,29 @@ export default function GroupStatsModal({
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
     useShortcuts({ onEscape: isOpen ? onClose : undefined })
-    const stats = useMemo(() => computeChatStats(messages.filter((m) => !isPendingMessage(m)), { currentUser }), [messages, currentUser])
+    const [range, setRange] = useState<StatsRange>('all')
+    const [from, setFrom] = useState('')
+    const [to, setTo] = useState('')
+    const [now, setNow] = useState(() => Date.now())
+    const todayStart = new Date(now).setHours(0, 0, 0, 0)
+    const rangeStart = range === 'today' ? todayStart : range === '7' ? todayStart - 6 * 86400000 : range === '30' ? todayStart - 29 * 86400000 : range === 'custom' && from ? new Date(`${from}T00:00`).getTime() : 0
+    const rangeEnd = range === 'custom' && to ? new Date(`${to}T23:59:59.999`).getTime() : Infinity
+    const todayValue = toDateValue(now)
+    const stats = useMemo(() => computeChatStats(messages.filter((m) => {
+        if (isPendingMessage(m)) return false
+        if (rangeStart === 0 && rangeEnd === Infinity) return true
+        const time = parseDateSafe(m.createAt)
+        return time >= rangeStart && time <= rangeEnd
+    }), { currentUser }), [messages, currentUser, rangeStart, rangeEnd])
+    const changeRange = (next: StatsRange) => {
+        setNow(Date.now())
+        setRange(next)
+    }
+    const rangeLabel = range !== 'custom' ? RANGE_LABELS[range]
+        : from && to ? `từ ${formatDateValue(from)} đến ${formatDateValue(to)}`
+        : from ? `từ ${formatDateValue(from)} đến nay`
+        : to ? `đến hết ${formatDateValue(to)}`
+        : RANGE_LABELS.all
     if (!isOpen) return null
     const maxSenderCount = stats.topSenders[0]?.count || 1
     const maxHourCount = Math.max(...stats.hourlyCounts, 1)
@@ -37,6 +64,21 @@ export default function GroupStatsModal({
                     <button type="button" onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center bg-transparent border-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition" aria-label="Đóng">
                         <i className="fa-solid fa-xmark" aria-hidden="true" />
                     </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 shrink-0 text-xs text-slate-500 dark:text-slate-400">
+                    <select value={range} onChange={(e) => changeRange(e.target.value as StatsRange)} aria-label="Lọc thống kê theo ngày" className={`h-8 px-3 rounded-full border text-xs outline-none cursor-pointer ${range !== 'all' ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300' : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400'}`}>
+                        <option value="all" className="font-normal">Tất cả thời gian</option>
+                        <option value="today" className="font-normal">Hôm nay</option>
+                        <option value="7" className="font-normal">7 ngày qua</option>
+                        <option value="30" className="font-normal">30 ngày qua</option>
+                        <option value="custom" className="font-normal">Tự chọn…</option>
+                    </select>
+                    {range === 'custom' && (
+                        <div className="flex flex-1 min-w-60 items-center gap-1.5">
+                            Từ<input type="date" value={from} max={to || todayValue} onChange={(e) => setFrom(e.target.value)} aria-label="Từ ngày" className={dateInputClass} />
+                            đến<input type="date" value={to} min={from} max={todayValue} onChange={(e) => setTo(e.target.value)} aria-label="Đến ngày" className={dateInputClass} />
+                        </div>
+                    )}
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-5 [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -113,7 +155,7 @@ export default function GroupStatsModal({
                     </div>
                 </div>
                 <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 shrink-0 text-xs text-slate-500 dark:text-slate-400">
-                    Dựa trên {stats.totalMessages} tin của cả nhóm
+                    Dựa trên {stats.totalMessages} tin {rangeLabel}
                 </div>
             </div>
         </div>

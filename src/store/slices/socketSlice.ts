@@ -21,6 +21,7 @@ interface SocketThunkConfig {
 }
 
 const CONNECTION_CHECK_INTERVAL_MS = 5_000
+const CONNECTION_CHECK_TIMEOUT_MS = 15_000
 const INITIAL_RETRY_DELAY_MS = 1000
 const MAX_RETRY_DELAY_MS = 30_000
 const RELOGIN_REJECTED_INITIAL_DELAY_MS = 2000
@@ -28,8 +29,7 @@ const RELOGIN_REJECTED_MAX_DELAY_MS = 15_000
 
 class SessionRejectedError extends Error {}
 class ReLoginRejectedError extends Error {}
-class ServerRejectedError extends Error {}
-const SERVER_REJECT_WINDOW_MS = 10 * 60_000
+const SESSION_EXPIRED_MESSAGE = 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại'
 ws.subscribe(WsEvent.RE_LOGIN, (res) => {
     const code = (res.data as { RE_LOGIN_CODE?: string } | undefined)?.RE_LOGIN_CODE
     const session = loadSession()
@@ -82,7 +82,7 @@ const getValidSession = () => {
     if (session && isOtherAccount(session.user)) throw new SessionRejectedError(OTHER_ACCOUNT_MESSAGE)
     if (session && isOtherTabSession(session)) throw new SessionRejectedError(IN_OTHER_TAB_MESSAGE)
     if (!session || !isSessionValid(session)) {
-        throw new SessionRejectedError('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại')
+        throw new SessionRejectedError(SESSION_EXPIRED_MESSAGE)
     }
     return session
 }
@@ -107,7 +107,7 @@ const reLoginWithStoredSession = async () => {
     } catch (error) {
         if (error instanceof WsServerError) {
             if (loadSession()?.code !== session.code) throw new ReLoginRejectedError(error.message)
-            throw new ServerRejectedError(error.message)
+            throw new SessionRejectedError(SESSION_EXPIRED_MESSAGE)
         }
         throw error
     }
@@ -125,7 +125,6 @@ export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
         try {
             await ws.recover(async () => {
                 let rejectedCount = 0
-                let firstRejectAt = 0
                 for (let attempt = 0; isStillLoggedIn(); attempt++) {
                     if (shouldResetAttempt) {
                         attempt = 0
@@ -143,13 +142,6 @@ export const reconnectSocket = createAsyncThunk<void, void, SocketThunkConfig>(
                         return
                     } catch (error) {
                         if (error instanceof SessionRejectedError) throw error
-                        if (error instanceof ServerRejectedError) {
-                            console.warn('[Socket] RE_LOGIN bị máy chủ từ chối, thử lại:', error.message)
-                            firstRejectAt ||= Date.now()
-                            if (Date.now() - firstRejectAt > SERVER_REJECT_WINDOW_MS) throw new SessionRejectedError(error.message)
-                            ws.dropConnection()
-                            rejectedCount++
-                        }
                         if (error instanceof ReLoginRejectedError) {
                             console.warn('[Socket] RE_LOGIN bị máy chủ từ chối:', error.message)
                             rejectedCount++
@@ -208,10 +200,11 @@ export const startConnectionWatchdog = (): ThunkAction<() => void, RootState, un
             const { user, socket } = getState()
             if (isChecking || !user.currentUser || user.authStatus !== 'authenticated') return
             if (socket.status === 'connected' && ws.isAuthenticated()) touchSession()
-            if (socket.status !== 'connected' || document.visibilityState !== 'visible') return
+            if (socket.status !== 'connected') return
             isChecking = true
             try {
-                if (!(await ws.isResponsive(user.currentUser))) ws.dropConnection()
+                const isResponsive = await ws.isResponsive(user.currentUser, CONNECTION_CHECK_TIMEOUT_MS)
+                if (!isResponsive && document.visibilityState === 'visible') ws.dropConnection()
             } finally {
                 isChecking = false
             }

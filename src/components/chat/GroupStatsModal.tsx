@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getRoomChatMes } from '@/store/slices/chatSlice'
-import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
-import { computeChatStats, loadStatsCache, saveConversationStats, saveStatsCache } from '@/utils/chatStats'
+import { getDisplayName } from '@/store/slices/uiSlice'
+import { computeChatStats, loadStatsCache, saveStatsCache } from '@/utils/chatStats'
 import type { ChatMessageItem } from '@/types/chat'
 import useShortcuts from '@/hooks/useShortcuts'
 interface GroupStatsModalProps {
@@ -30,12 +30,7 @@ export default function GroupStatsModal({
     useEffect(() => {
         if (messages.length > 0) {
             saveStatsCache(currentUser, scopeKey, { stats: liveStats })
-            saveConversationStats(currentUser, getConversationPinKey(groupName, 1), {
-                name: groupName,
-                type: 1,
-                stats: liveStats,
-            })
-        }}, [messages.length, currentUser, scopeKey, groupName, liveStats])
+        }}, [messages.length, currentUser, scopeKey, liveStats])
     if (!isOpen) return null
     const stats = messages.length > 0 ? liveStats : (cached?.stats ?? liveStats)
     const maxSenderCount = stats.topSenders[0]?.count || 1

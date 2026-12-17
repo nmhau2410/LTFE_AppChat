@@ -1,87 +1,114 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useStore } from 'react-redux'
+import type { AppDispatch, RootState } from '@/store'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import { getPeopleChatMes, getRoomChatMes, refreshConversationList } from '@/store/slices/chatSlice'
-import { getConversationPinKey, getDisplayName } from '@/store/slices/uiSlice'
-import {computeChatStats, loadAllConversationStats, loadStatsCache, mergeChatStats, saveConversationStats, saveStatsCache, type ConversationStatsEntry,} from '@/utils/chatStats'
+import { getConversationPinKey, getDisplayName, isClearedFromHistory, isHiddenMessage } from '@/store/slices/uiSlice'
+import { computeChatStats, loadAllConversationStats, mergeChatStats, saveConversationStats } from '@/utils/chatStats'
+import type { ChatMessageItem, ConversationItem } from '@/types/chat'
+const PAGE_SIZE = 50
+const MAX_RETRIES = 3
+const RETRY_DELAY_MS = 3000
+interface StatsConversation {
+    key: string
+    name: string
+    type: 0 | 1
+}
+const getStatsConversations = (conversations: ConversationItem[], secretChats: string[], owner: string | null): StatsConversation[] => {
+    const ownerLower = owner?.trim().toLowerCase() ?? ''
+    const items = conversations.filter((c) => c.name.trim()).map((c) => ({ key: getConversationPinKey(c.name, c.type), name: c.name, type: c.type }))
+    const hasCloud = items.some((c) => c.type === 0 && c.name.trim().toLowerCase() === ownerLower)
+    if (owner && ownerLower && !hasCloud) {
+        items.push({ key: getConversationPinKey(owner, 0), name: owner.trim(), type: 0 })
+    }
+    return items.filter((c) => !secretChats.includes(c.key))
+}
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+const fetchAllConversationMessages = async (dispatch: AppDispatch, conversation: StatsConversation, isCancelled: () => boolean) => {
+    const messagesById = new Map<number, ChatMessageItem>()
+    for (let page = 1; !isCancelled(); page++) {
+        const pageMessages = conversation.type === 1
+            ? (await dispatch(getRoomChatMes({ name: conversation.name, page })).unwrap()).chatMess
+            : (await dispatch(getPeopleChatMes({ name: conversation.name, page })).unwrap()).chatMess
+        for (const message of pageMessages) messagesById.set(message.id, message)
+        if (pageMessages.length < PAGE_SIZE) break
+    }
+    return Array.from(messagesById.values())
+}
+const fetchWithRetry = async (dispatch: AppDispatch, conversation: StatsConversation, isCancelled: () => boolean) => {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await fetchAllConversationMessages(dispatch, conversation, isCancelled)
+        } catch (error) {
+            if (attempt >= MAX_RETRIES || isCancelled()) throw error
+            await wait(RETRY_DELAY_MS)
+        }
+    }
+}
 export default function MyStatsTab() {
     const dispatch = useAppDispatch()
+    const store = useStore<RootState>()
     const currentUser = useAppSelector((state) => state.user.currentUser)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
-    const messages = useAppSelector((state) => state.chat.messages)
+    const secretChats = useAppSelector((state) => state.ui.secretChats)
     const conversations = useAppSelector((state) => state.chat.conversations)
     const chatStatus = useAppSelector((state) => state.chat.status)
-    const currentChatTarget = useAppSelector((state) => state.chat.currentChatTarget)
-    const messagesPage = useAppSelector((state) => state.chat.messagesPage)
-    const hasMoreMessages = useAppSelector((state) => state.chat.hasMoreMessages)
-    const messagesStatus = useAppSelector((state) => state.chat.messagesStatus)
+    const [isListReady, setIsListReady] = useState(false)
+    const [savedStats, setSavedStats] = useState(() => ({ owner: currentUser, entries: loadAllConversationStats(currentUser) }))
+    const [finishedOwner, setFinishedOwner] = useState<string | null>(null)
+    if (!isListReady && chatStatus === 'succeeded') setIsListReady(true)
+    if (savedStats.owner !== currentUser) setSavedStats({ owner: currentUser, entries: loadAllConversationStats(currentUser) })
     useEffect(() => {
         if (conversations.length === 0 && chatStatus === 'idle') {
             void dispatch(refreshConversationList())
         }
     }, [conversations.length, chatStatus, dispatch])
-    const liveStats = useMemo(() => computeChatStats(messages, { currentUser }), [messages, currentUser])
-    const cached = useMemo(() => loadStatsCache(currentUser, 'my'), [currentUser])
-    const convStatsMap = useMemo(() => loadAllConversationStats(currentUser), [currentUser, messages.length, currentChatTarget])
-    const fallbackTarget = conversations.find((c) => c.type === 1) ?? conversations[0] ?? null
-    const activeTarget = currentChatTarget ?? cached?.target ?? (fallbackTarget ? { name: fallbackTarget.name, type: fallbackTarget.type } : null)
-    const mergedConvMap = useMemo<Record<string, ConversationStatsEntry>>(() => {
-        const copy = { ...convStatsMap }
-        if (messages.length > 0 && currentChatTarget) {
-            const convKey = getConversationPinKey(currentChatTarget.name, currentChatTarget.type)
-            copy[convKey] = {
-                name: currentChatTarget.name,
-                type: currentChatTarget.type,
-                stats: liveStats,
-            }
-        }
-        return copy
-    }, [convStatsMap, messages.length, currentChatTarget, liveStats])
     useEffect(() => {
-        if (messages.length > 0 && currentChatTarget) {
-            const convKey = getConversationPinKey(currentChatTarget.name, currentChatTarget.type)
-            saveConversationStats(currentUser, convKey, {
-                name: currentChatTarget.name,
-                type: currentChatTarget.type,
-                stats: liveStats,
-            })
-            const merged = mergeChatStats(Object.values(mergedConvMap).map((e) => e.stats), currentUser)
-            saveStatsCache(currentUser, 'my', {stats: merged, conversationCount: conversations.length > 0 ? conversations.length : cached?.conversationCount, target: currentChatTarget,})
-        } else if (conversations.length > 0 && cached) {
-            saveStatsCache(currentUser, 'my', {
-                stats: cached.stats,
-                conversationCount: conversations.length,
-                target: cached.target ?? null,
-            })
+        if (!isListReady || !currentUser) return
+        let cancelled = false
+        const isCancelled = () => cancelled || store.getState().user.currentUser !== currentUser
+        const ownerLower = currentUser.trim().toLowerCase()
+        const scanConversations = async () => {
+            const snapshot = store.getState()
+            const targets = getStatsConversations(snapshot.chat.conversations, snapshot.ui.secretChats, currentUser)
+            for (const conversation of targets) {
+                if (isCancelled()) return
+                try {
+                    const messages = await fetchWithRetry(dispatch, conversation, isCancelled)
+                    if (isCancelled()) return
+                    const { hidden, historyClearedAt } = store.getState().ui
+                    const myMessages = messages.filter((m) => m.name.trim().toLowerCase() === ownerLower && !isHiddenMessage(hidden, m) && !isClearedFromHistory(historyClearedAt[conversation.key], m.createAt))
+                    saveConversationStats(currentUser, conversation.key, {
+                        name: conversation.name,
+                        type: conversation.type,
+                        stats: computeChatStats(myMessages, { currentUser }),
+                    })
+                    setSavedStats({ owner: currentUser, entries: loadAllConversationStats(currentUser) })
+                } catch (error) {
+                    console.error(`Không thể thống kê tin nhắn của ${conversation.name}:`, error)
+                }
+            }
+            if (!isCancelled()) setFinishedOwner(currentUser)
         }
-    }, [messages.length, currentUser, liveStats, conversations.length, currentChatTarget, cached, mergedConvMap])
-    const stats = useMemo(() => {
-        const entries = Object.values(mergedConvMap).map((e) => e.stats)
-        if (entries.length > 0) {
-            return mergeChatStats(entries, currentUser)
+        void scanConversations()
+        return () => {
+            cancelled = true
         }
-        return messages.length > 0 ? liveStats : (cached?.stats ?? liveStats)
-    }, [mergedConvMap, messages.length, liveStats, currentUser, cached])
+    }, [isListReady, currentUser, dispatch, store])
+    const statsConversations = useMemo(() => getStatsConversations(conversations, secretChats, currentUser), [conversations, secretChats, currentUser])
+    const conversationEntries = useMemo(() => statsConversations.flatMap((c) => savedStats.entries[c.key] ? [{ key: c.key, ...savedStats.entries[c.key] }] : []), [statsConversations, savedStats])
+    const stats = useMemo(() => mergeChatStats(conversationEntries.map((e) => e.stats), currentUser), [conversationEntries, currentUser])
     const topConversations = useMemo(() => {
-        return Object.entries(mergedConvMap).map(([key, entry]) => ({
-                key,
+        return conversationEntries.map((entry) => ({
+                key: entry.key,
                 name: entry.name,
                 type: entry.type,
                 count: entry.stats.totalMessages,
             })).filter((item) => item.count > 0).sort((a, b) => b.count - a.count).slice(0, 5)
-    }, [mergedConvMap])
-    const conversationCount = conversations.length > 0 ? conversations.length : (cached?.conversationCount ?? 0)
+    }, [conversationEntries])
+    const conversationCount = statsConversations.length
     const maxConvCount = topConversations[0]?.count || 1
-    const isLoadingMore = messagesStatus === 'loading'
-    const canLoadMore = Boolean(activeTarget) && (messages.length === 0 || hasMoreMessages) && !isLoadingMore
-    const handleLoadMore = () => {
-        if (!activeTarget || isLoadingMore) return
-        const nextPage = messages.length > 0 ? messagesPage + 1 : 1
-        if (activeTarget.type === 1) {
-            void dispatch(getRoomChatMes({ name: activeTarget.name, page: nextPage }))
-        } else {
-            void dispatch(getPeopleChatMes({ name: activeTarget.name, page: nextPage }))
-        }
-    }
+    const isScanning = Boolean(currentUser) && finishedOwner !== currentUser
     const formatConvName = (name: string, type: 0 | 1) => {
         if (type === 0 && currentUser && name.trim().toLowerCase() === currentUser.trim().toLowerCase()) {
             return 'Cloud của tôi'
@@ -92,9 +119,9 @@ export default function MyStatsTab() {
         <div className="w-full [max-width:64rem] flex flex-col gap-6">
             <div>
                 <h2 className="text-xl font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">Thống kê của tôi</h2>
-                <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0]">Tổng hợp hoạt động trò chuyện từ dữ liệu đã tải</p>
+                <p className="[font-size:0.8125rem] [color:var(--muted-foreground,_var(--palette-64748b))] mt-1 [margin-bottom:0]">Tổng hợp tin nhắn bạn đã gửi trong các cuộc trò chuyện</p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div className="p-4 rounded-2xl [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] shadow-xs">
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Số tin đã gửi</div>
                     <div className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">{stats.mySentCount}</div>
@@ -109,24 +136,13 @@ export default function MyStatsTab() {
                         {stats.peakHour !== null ? `${String(stats.peakHour).padStart(2, '0')}:00` : '--:--'}
                     </div>
                 </div>
-                <div className="p-4 rounded-2xl [background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] shadow-xs">
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Emoji hay dùng nhất</div>
-                    <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-2">
-                        {stats.topEmoji ? (
-                            <>
-                                <span>{stats.topEmoji.emoji}</span>
-                                <span className="text-xs font-normal text-slate-400">({stats.topEmoji.count} lần)</span>
-                            </>
-                        ) : (<span className="text-sm font-medium text-slate-400">Chưa có</span>)}
-                    </div>
-                </div>
             </div>
             <div className="[background-color:var(--card,_var(--palette-ffffff))] [border:1px_solid_var(--border,_var(--palette-e2e8f0))] [border-radius:1rem] [padding:1.5rem_1.75rem] shadow-xs flex flex-col gap-4">
                 <h3 className="text-base font-bold [color:var(--foreground,_var(--palette-0f172a))] [margin:0]">
                     Top 5 cuộc trò chuyện nhiều tin nhất
                 </h3>
                 {topConversations.length === 0 ? (
-                    <p className="m-0 text-sm text-slate-400">Chưa có tin nhắn nào được tải. Hãy mở một cuộc trò chuyện hoặc bấm Tải thêm lịch sử bên dưới.</p>
+                    <p className="m-0 text-sm text-slate-400">{isScanning ? 'Đang tổng hợp tin nhắn của bạn...' : 'Bạn chưa gửi tin nhắn nào.'}</p>
                 ) : (
                     <div className="flex flex-col gap-3">
                         {topConversations.map((conv, idx) => {
@@ -155,15 +171,6 @@ export default function MyStatsTab() {
                         })}
                     </div>
                 )}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 mt-1 border-t border-slate-200 dark:border-slate-800">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                        Dựa trên {stats.totalMessages} tin gần nhất
-                    </span>
-                    <button type="button" disabled={!canLoadMore} onClick={handleLoadMore} className="px-4 py-2 rounded-lg border-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5">
-                        {isLoadingMore && <i className="fa-solid fa-spinner fa-spin" aria-hidden="true" />}
-                        <span>{messages.length === 0 || hasMoreMessages ? 'Tải thêm lịch sử' : 'Đã tải hết lịch sử'}</span>
-                    </button>
-                </div>
             </div>
         </div>
     )

@@ -1562,7 +1562,7 @@ export default function ChatArea({
                 </div>
             )}
 
-            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} style={customBackgroundStyle} className="isolate flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-50 dark:bg-slate-950 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
+            <div ref={messagesContainerRef} onScroll={handleMessagesScroll} onLoadCapture={handleMessageMediaLoaded} style={customBackgroundStyle} className="isolate flex-1 min-h-0 overflow-y-auto [padding:1.25rem_1.75rem] bg-slate-100/75 dark:bg-slate-950 flex flex-col gap-4 select-text [&::-webkit-scrollbar]:[width:5px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-slate-300 dark:[&::-webkit-scrollbar-thumb]:bg-slate-600 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-slate-400">
                 {isNotInRoom ? (
                     <div className="flex-1 flex flex-col items-center justify-center p-8 text-center max-w-sm mx-auto my-auto select-none">
                         <div className="w-16 h-16 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-2xl mb-4 shadow-sm border border-blue-100 dark:border-blue-900/50">
@@ -1786,7 +1786,7 @@ export default function ChatArea({
                                             {initial}
                                         </button>
                                     )}
-                                    <div className={`flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
+                                    <div className={`flex flex-col min-w-0 ${isSelf ? 'items-end' : 'items-start'}`}>
                                         {!isSelf && (
                                             <div className={`flex items-center gap-2 mb-1 ${hasCustomBackground ? 'px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-xs shadow-xs' : ''}`}>
                                                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{getDisplayName(nicknames, msg.name)}</span>
@@ -1797,9 +1797,9 @@ export default function ChatArea({
                                             <div className="relative flex flex-col items-center select-none py-0.5">
                                                 {pinBadge}
                                                 {extracted.replyTo && (
-                                                    <div className={`mb-1.5 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-xs ${isSelf ? 'bg-blue-600/15 border-blue-500 text-slate-700 dark:text-slate-200' : 'bg-white dark:bg-slate-900 border-blue-500 text-slate-600 dark:text-slate-300 shadow-xs'}`}>
+                                                    <div className={`mb-1.5 px-2.5 py-1.5 rounded-r-lg border-l-[3px] text-xs max-w-xs w-full min-w-0 ${isSelf ? 'bg-blue-600/15 border-blue-500 text-slate-700 dark:text-slate-200' : 'bg-white dark:bg-slate-900 border-blue-500 text-slate-600 dark:text-slate-300 shadow-xs'}`}>
                                                         <div className="font-semibold truncate text-slate-800 dark:text-slate-100">{extracted.replyTo.name}</div>
-                                                        <div className="truncate opacity-85">{extracted.replyTo.preview}</div>
+                                                        <div className="line-clamp-2 break-words [overflow-wrap:anywhere] opacity-85">{extracted.replyTo.preview}</div>
                                                     </div>
                                                 )}
                                                 {stickerAttachments.map((stk, stkIdx) => (
@@ -1818,12 +1818,12 @@ export default function ChatArea({
                                                 ))}
                                             </div>
                                         ) : isOnlyEmoji ? (
-                                            <div className={`relative flex flex-col ${isSelf ? 'items-end' : 'items-start'}`}>
+                                            <div className={`relative flex flex-col min-w-0 max-w-full ${isSelf ? 'items-end' : 'items-start'}`}>
                                                 {pinBadge}
                                                 {extracted.replyTo && (
-                                                    <div className={`mb-1 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-xs ${isSelf ? 'bg-blue-600/15 border-blue-500 text-slate-700 dark:text-slate-200' : 'bg-white dark:bg-slate-900 border-blue-500 text-slate-600 dark:text-slate-300 shadow-xs'}`}>
+                                                    <div className={`mb-1 px-2.5 py-1.5 rounded-r-lg border-l-[3px] text-xs max-w-xs w-full min-w-0 ${isSelf ? 'bg-blue-600/15 border-blue-500 text-slate-700 dark:text-slate-200' : 'bg-white dark:bg-slate-900 border-blue-500 text-slate-600 dark:text-slate-300 shadow-xs'}`}>
                                                         <div className="font-semibold truncate text-slate-800 dark:text-slate-100">{extracted.replyTo.name}</div>
-                                                        <div className="truncate opacity-85">{extracted.replyTo.preview}</div>
+                                                        <div className="line-clamp-2 break-words [overflow-wrap:anywhere] opacity-85">{extracted.replyTo.preview}</div>
                                                     </div>
                                                 )}
                                             <div
@@ -1845,21 +1845,21 @@ export default function ChatArea({
                                             </div>
                                         ) : (
                                             <div
-                                                className={`relative ${!extracted.text && !extracted.replyTo && (hasImages || hasVideos || fileAttachments.length > 0) && audioAttachments.length === 0 && !hasStickers ? 'p-0 bg-transparent rounded-xl' : `[padding:0.625rem_1.125rem] ${isSelf ? 'bg-blue-700 text-white rounded-[1.25rem] rounded-br-[0.375rem] [box-shadow:0_2px_4px_rgba(29,_78,_216,_0.25)]' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'}`} text-sm [line-height:1.45] [word-break:break-word]`}
+                                                className={`relative ${!extracted.text && !extracted.replyTo && (hasImages || hasVideos || fileAttachments.length > 0) && audioAttachments.length === 0 && !hasStickers ? 'p-0 bg-transparent rounded-xl' : `[padding:0.625rem_1.125rem] ${isSelf ? 'bg-[#e5f1ff] text-slate-900 border border-blue-200/70 dark:bg-blue-950/75 dark:text-slate-100 dark:border-blue-800/60 rounded-[1.25rem] rounded-br-[0.375rem] shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 rounded-[1.25rem] rounded-bl-[0.375rem] [box-shadow:0_1px_3px_rgba(0,_0,_0,_0.05)]'}`} text-sm [line-height:1.45] [word-break:break-word]`}
                                             >
                                                 {pinBadge}
                                                 {extracted.replyTo && (
-                                                    <div className={`mb-2 px-2.5 py-1.5 rounded-lg border-l-2 text-xs max-w-full ${isSelf ? 'bg-white/15 border-blue-200 text-blue-50' : 'bg-slate-100 dark:bg-slate-800 border-blue-500 text-slate-600 dark:text-slate-300'}`}>
-                                                        <div className={`font-semibold truncate ${isSelf ? 'text-white' : 'text-slate-800 dark:text-slate-100'}`}>
+                                                    <div className={`mb-2 px-2.5 py-1.5 rounded-r-lg border-l-[3px] text-xs max-w-full min-w-0 ${isSelf ? 'bg-blue-200/50 border-blue-500 text-slate-700 dark:bg-blue-900/50 dark:border-blue-400 dark:text-slate-200' : 'bg-slate-100 dark:bg-slate-800 border-blue-500 text-slate-600 dark:text-slate-300'}`}>
+                                                        <div className={`font-semibold truncate ${isSelf ? 'text-slate-900 dark:text-white' : 'text-slate-800 dark:text-slate-100'}`}>
                                                             {extracted.replyTo.name}
                                                         </div>
-                                                        <div className="truncate opacity-85">
+                                                        <div className="line-clamp-2 break-words [overflow-wrap:anywhere] opacity-85">
                                                             {extracted.replyTo.preview}
                                                         </div>
                                                     </div>
                                                 )}
                                                 {hasStickers && (
-                                                    <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text || hasImages || hasVideos || hasFiles ? 'border-b border-white/20 pb-2' : ''}`}>
+                                                    <div className={`mb-2 flex flex-wrap gap-2 ${extracted.text || hasImages || hasVideos || hasFiles ? 'border-b border-blue-200/70 dark:border-blue-800/60 pb-2' : ''}`}>
                                                         {stickerAttachments.map((stk, stkIdx) => (
                                                             <div key={stkIdx} className="w-24 h-24 p-1">
                                                                 <img src={stk.url} alt={stk.name || 'Nhãn dán'} loading="lazy" className="w-full h-full object-contain" />
@@ -1929,7 +1929,7 @@ export default function ChatArea({
                                                             li: ({ children }) => <li className="my-0.5 leading-relaxed text-inherit">{children}</li>,
                                                             a: ({ href, children }) => (
                                                                 <a href={href} target="_blank" rel="noopener noreferrer"
-                                                                    className={`underline underline-offset-2 font-medium break-all ${isSelf ? 'text-white hover:text-blue-100' : 'text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300'}`}>
+                                                                    className={`underline underline-offset-2 font-medium break-all ${isSelf ? 'text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-200' : 'text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300'}`}>
                                                                     <i className="fa-solid fa-link text-xs mr-1" aria-hidden="true" />
                                                                     {children}
                                                                 </a>
@@ -1937,22 +1937,22 @@ export default function ChatArea({
                                                             code: ({ className, children }) => {
                                                                 const isBlock = Boolean(className) || String(children).includes('\n')
                                                                 if (isBlock) {
-                                                                    return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'}`}>{children}</code>)
+                                                                    return (<code className={`block font-mono text-xs p-2.5 my-1.5 rounded-lg overflow-x-auto whitespace-pre ${isSelf ? 'bg-blue-200/50 text-slate-800 dark:bg-blue-900/60 dark:text-slate-100' : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'}`}>{children}</code>)
                                                                 }
                                                                 return (
                                                                     <code
-                                                                        className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-white/20 text-blue-50' : 'bg-slate-100 dark:bg-slate-800 text-pink-600 dark:text-pink-400'}`}>{children}
+                                                                        className={`font-mono text-xs px-1.5 py-0.5 rounded ${isSelf ? 'bg-blue-200/50 text-pink-700 dark:bg-blue-900/60 dark:text-pink-300' : 'bg-slate-100 dark:bg-slate-800 text-pink-600 dark:text-pink-400'}`}>{children}
                                                                     </code>
                                                                 )
                                                             },
                                                             pre: ({ children }) => <pre className="m-0 bg-transparent">{children}</pre>,
                                                             blockquote: ({ children }) => (
                                                                 <blockquote
-                                                                    className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-300 bg-white/20 text-blue-50' : 'border-blue-500 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`}>{children}
+                                                                    className={`border-l-4 pl-3 py-0.5 my-1.5 italic rounded-r ${isSelf ? 'border-blue-500 bg-blue-200/40 text-slate-700 dark:border-blue-400 dark:bg-blue-900/40 dark:text-slate-200' : 'border-blue-500 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`}>{children}
                                                                 </blockquote>
                                                             ),
                                                             p: ({ children }) => <p className="m-0 whitespace-pre-wrap leading-relaxed">{children}</p>,
-                                                            span: ({ node, children }) => (node?.properties?.dataMention ? <span className={`font-bold ${isSelf ? 'text-white underline underline-offset-2' : 'text-blue-700 dark:text-blue-400'}`}>{children}</span> : <span>{children}</span>),
+                                                            span: ({ node, children }) => (node?.properties?.dataMention ? <span className={`font-bold ${isSelf ? 'text-blue-700 dark:text-blue-300 underline underline-offset-2' : 'text-blue-700 dark:text-blue-400'}`}>{children}</span> : <span>{children}</span>),
                                                         }}>
                                                         {highlightMentions(formatMessageLinks(extracted.text), mentionableNames)}
                                                     </ReactMarkdown>

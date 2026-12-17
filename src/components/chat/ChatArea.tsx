@@ -940,9 +940,26 @@ export default function ChatArea({
         setHighlightedMessageId(messageId)
         return true
     }
-    const jumpToPinnedMessage = (messageId?: number) => {
+    const jumpToPinnedMessage = async (entry: { pin: PinData; messageId?: number }) => {
         setPinListKey(null)
-        if (messageId === undefined || !scrollToMessage(messageId)) toast('Tin nhắn này nằm trong phần tin cũ chưa tải. Hãy tải thêm tin nhắn cũ để xem.')
+        if (entry.messageId !== undefined && scrollToMessage(entry.messageId)) return
+        const targetTime = parseDateSafe(entry.pin.createAt)
+        if (!targetTime) {
+            toast('Không tìm thấy tin nhắn')
+            return
+        }
+        await loadOlderPages((list) =>
+            Boolean(findPinnedMessage(list, entry.pin)) || list.some((m) => {
+                const t = parseDateSafe(m.createAt)
+                return t > 0 && t < targetTime - 60_000
+            }),
+        )
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        toast.dismiss('jump-pin')
+        const found = findPinnedMessage(visibleRef.current, entry.pin)
+        if (!found || !scrollToMessage(found.id)) {
+            toast('Không tìm thấy tin nhắn')
+        }
     }
     useEffect(() => {
         if (highlightedMessageId === null) return
@@ -1507,7 +1524,7 @@ export default function ChatArea({
             {latestPin && (
                 <div data-pin-list className="relative shrink-0 [z-index:5]">
                     <div className="flex items-center justify-between gap-3 [padding:0.5rem_1.25rem] bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 [font-size:0.8125rem]">
-                        <button type="button" onClick={() => jumpToPinnedMessage(latestPin.messageId)} className="flex items-center gap-2 min-w-0 flex-1 p-0 bg-transparent border-0 text-left text-slate-700 dark:text-slate-200 cursor-pointer" title="Đi tới tin nhắn được ghim">
+                        <button type="button" onClick={() => void jumpToPinnedMessage(latestPin)} className="flex items-center gap-2 min-w-0 flex-1 p-0 bg-transparent border-0 text-left text-slate-700 dark:text-slate-200 cursor-pointer" title="Đi tới tin nhắn được ghim">
                             <span className="text-sm text-blue-600 dark:text-blue-400 shrink-0">
                                 <i className="fa-solid fa-thumbtack" aria-hidden="true" />
                             </span>
@@ -1523,7 +1540,7 @@ export default function ChatArea({
                         <ul className="absolute left-0 right-0 top-full m-0 p-2 list-none max-h-72 overflow-y-auto bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-lg" aria-label="Tin nhắn đã ghim">
                             {pinnedMessages.map((entry) => (
                                 <li key={entry.pin.pinId} className="flex items-center gap-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800">
-                                    <button type="button" onClick={() => jumpToPinnedMessage(entry.messageId)} className="flex-1 min-w-0 flex flex-col items-start gap-0.5 px-3 py-2 bg-transparent border-0 text-left cursor-pointer">
+                                    <button type="button" onClick={() => void jumpToPinnedMessage(entry)} className="flex-1 min-w-0 flex flex-col items-start gap-0.5 px-3 py-2 bg-transparent border-0 text-left cursor-pointer">
                                         <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">{entry.pin.name}</span>
                                         <span className="w-full text-sm text-slate-600 dark:text-slate-300 truncate">{entry.pin.preview}</span>
                                         <span className="text-[11px] text-slate-400">Ghim bởi {entry.pinnedBy}</span>

@@ -13,11 +13,28 @@ export interface ChatStatsResult {
     topOtherSenders: Array<{ name: string; count: number }>
     topEmoji: { emoji: string; count: number } | null
     emojiCounts?: Record<string, number>
+    days?: Record<string, Record<string, number>>
 }
 export interface ConversationStatsEntry {
     name: string
     type: 0 | 1
     stats: ChatStatsResult
+}
+export const getDayKey = (time: number) => {
+    const d = new Date(time)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+export function countStatsInRange(stats: ChatStatsResult, from: string, to: string) {
+    const hourlyCounts = Array.from({ length: 24 }, () => 0)
+    let count = 0
+    for (const [day, hours] of Object.entries(stats.days ?? {})) {
+        if (day < from || day > to) continue
+        for (const [hour, n] of Object.entries(hours)) {
+            hourlyCounts[Number(hour)] += n
+            count += n
+        }
+    }
+    return { count, hourlyCounts }
 }
 const EMOJI_REGEX = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu
 function finalizeStats(
@@ -67,6 +84,7 @@ export function computeChatStats(messages: ChatMessageItem[], options?: { curren
     const senderCounts = new Map<string, { name: string; count: number }>()
     const emojiCounts = new Map<string, number>()
     const hourlyCounts = Array.from({ length: 24 }, () => 0)
+    const days: Record<string, Record<string, number>> = {}
     const totals = messages.reduce((acc, msg) => {
             if (parseSystemMessage(msg.mes).isSystem) {
                 return acc
@@ -88,6 +106,8 @@ export function computeChatStats(messages: ChatMessageItem[], options?: { curren
                 const hour = new Date(time).getHours()
                 if (hour >= 0 && hour < 24) {
                     hourlyCounts[hour] += 1
+                    const day = (days[getDayKey(time)] ??= {})
+                    day[hour] = (day[hour] ?? 0) + 1
                 }
             }
             const extracted = extractMessageContent(msg.mes)
@@ -107,7 +127,7 @@ export function computeChatStats(messages: ChatMessageItem[], options?: { curren
             return acc
         },
         {totalMessages: 0, mySentCount: 0, imageCount: 0, fileCount: 0, stickerCount: 0,})
-    return finalizeStats(totals, hourlyCounts, senderCounts, emojiCounts, options?.currentUser)
+    return { ...finalizeStats(totals, hourlyCounts, senderCounts, emojiCounts, options?.currentUser), days }
 }
 export function mergeChatStats(items: ChatStatsResult[], currentUser?: string | null): ChatStatsResult {
     const senderCounts = new Map<string, { name: string; count: number }>()

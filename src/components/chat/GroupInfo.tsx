@@ -1,7 +1,7 @@
 import { useState, useRef, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
 import useOnlineStatusPolling from '@/hooks/useOnlineStatusPolling'
-import { getMediaFromMessages, getFilesFromMessages, formatFileSize, getFileIconInfo, downloadFile } from '@/utils/messageUtil'
+import { getMediaFromMessages, getFilesFromMessages } from '@/utils/messageUtil'
 import ImageModal from '@/components/common/ImageModal'
 import LeaveRoomModal from './LeaveRoomModal'
 import OwnerCannotLeaveModal from './OwnerCannotLeaveModal'
@@ -101,20 +101,12 @@ export default function GroupInfo({
     const [avatarMenu, setAvatarMenu] = useState(false)
     const [avatarLightboxOpen, setAvatarLightboxOpen] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
-    const [isMediaOpen, setIsMediaOpen] = useState(true)
     const openStorage = (tab: StorageTab) => {
         onStorageTabChange(tab)
         onLoadAllHistory()
     }
-    const [isFilesOpen, setIsFilesOpen] = useState(false)
-    const [lightboxOpen, setLightboxOpen] = useState(false)
-    const [lightboxIndex, setLightboxIndex] = useState(0)
     const mediaList = getMediaFromMessages(messages)
     const fileList = getFilesFromMessages(messages)
-    const handleOpenLightbox = (index: number) => {
-        setLightboxIndex(index)
-        setLightboxOpen(true)
-    }
     const pinKey = getConversationPinKey(groupName, 1)
     const isMuted = useAppSelector((state) => state.ui.muted.includes(pinKey))
     const isPinned = useAppSelector((state) => state.ui.pinned.includes(pinKey))
@@ -317,88 +309,18 @@ export default function GroupInfo({
                                 </button>
                             )}
                         </div>
-                        <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-3">
-                            <button type="button" onClick={() => setIsMediaOpen(!isMediaOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
-                                <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100">
-                                    <i className="fa-regular fa-images text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                                    <span>Ảnh &amp; Video</span>
-                                </div>
-                                <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isMediaOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
-                            </button>
-                            {isMediaOpen && (
-                                mediaList.length === 0 ? (isHistoryComplete && (
-                                    <div className="text-center py-3 text-xs text-slate-400">
-                                        Chưa có ảnh hoặc video nào
-                                    </div>)) : (
-                                            <div className="grid [grid-template-columns:repeat(3,_1fr)] gap-1.5">
-                                            {mediaList.slice(0, mediaList.length > 6 ? 5 : 6).map((item, index) => (
-                                                <div key={index} onClick={() => handleOpenLightbox(index)} className="relative w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] overflow-hidden bg-slate-900 cursor-pointer group" title={item.type === 'video' ? 'Bấm để xem video' : 'Bấm để xem ảnh phóng to'}>
-                                                    {item.type === 'video' ? (
-                                                        <>
-                                                            <video src={item.url} className="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition" preload="metadata" />
-                                                            <div className="absolute inset-0 bg-black/25 flex items-center justify-center transition group-hover:bg-black/40">
-                                                                <div className="w-6 h-6 rounded-full bg-white/90 dark:bg-slate-900/90 text-slate-800 dark:text-slate-100 flex items-center justify-center text-[10px] shadow-sm pl-0.5">
-                                                                    <i className="fa-solid fa-play" aria-hidden="true" />
-                                                                </div>
-                                                            </div>
-                                                        </>) : (<img src={item.url} alt={`Ảnh ${index + 1}`} className="w-full h-full object-cover [transition:transform_0.15s] group-hover:scale-105" loading="lazy"/>)}
-                                                </div>
-                                            ))}
-                                            {mediaList.length > 6 && (
-                                                <div onClick={() => openStorage('media')} className="w-full [aspect-ratio:1_/_1] [border-radius:0.5rem] bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 text-xs font-semibold flex items-center justify-center cursor-pointer [transition:background-color_0.15s] hover:bg-blue-100 dark:hover:bg-blue-900/40 font-bold select-none" title="Xem thêm">
-                                                    <span>+{mediaList.length - 5}</span>
-                                                </div>
-                                            )}
-                                            </div>))}
-                            <button type="button" onClick={() => openStorage('media')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
-                                {'Xem tất cả >'}
+                        <div className="px-4 py-2 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))]">
+                            <button type="button" onClick={() => openStorage('media')} className="w-full flex items-center gap-2 py-1.5 border-0 bg-transparent text-left cursor-pointer [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400">
+                                <i className="fa-regular fa-images text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
+                                <span className="flex-1">{mediaList.length > 0 ? `Ảnh & Video (${mediaList.length})` : 'Ảnh & Video'}</span>
+                                <i className="fa-solid fa-chevron-right text-slate-400 text-xs" aria-hidden="true" />
                             </button>
                         </div>
-                        <div className="[padding:0.875rem_1rem] [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5">
-                            <button type="button" onClick={() => setIsFilesOpen(!isFilesOpen)} className="flex items-center justify-between w-full bg-transparent border-0 [padding:0] cursor-pointer text-left">
-                                <div className="flex items-center gap-2 [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100">
-                                    <i className="fa-regular fa-folder text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
-                                    <span>Tài liệu đã chia sẻ</span>
-                                </div>
-                                <i className={`fa-solid fa-chevron-right text-slate-400 text-xs [transition:transform_0.2s_ease] ${isFilesOpen ? 'rotate-90' : ''}`} aria-hidden="true" />
-                            </button>
-                            {isFilesOpen && (
-                                fileList.length === 0 ? (isHistoryComplete && (
-                                    <div className="text-center py-3 text-xs text-slate-400">
-                                        Chưa có tài liệu nào được chia sẻ
-                                    </div>
-                                )) : (
-                                    <div className="flex flex-col gap-1.5">
-                                        {fileList.slice(0, 3).map((file, index) => {
-                                            const iconInfo = getFileIconInfo(file.name)
-                                            const fileName = file.name || file.url.split('/').pop()?.split('?')[0] || 'Tệp đính kèm'
-                                            return (
-                                                <div key={index} onClick={() => void downloadFile(file.url, fileName)} className="flex items-center gap-2.5 p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 hover:bg-slate-100/80 dark:hover:bg-slate-800/80 transition cursor-pointer group" title="Bấm để tải về">
-                                                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm shrink-0 ${iconInfo.bg} ${iconInfo.color}`}>
-                                                        <i className={iconInfo.icon} aria-hidden="true" />
-                                                    </div>
-                                                    <div className="flex-1 min-w-0 pr-1">
-                                                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate m-0" title={fileName}>
-                                                            {fileName}
-                                                        </p>
-                                                        <span className="text-[10px] text-slate-400 block mt-0.5">
-                                                            {formatFileSize(file.size) || 'Tệp tin'}
-                                                        </span>
-                                                    </div>
-                                                    <button type="button" onClick={(e) => {
-                                                            e.stopPropagation()
-                                                            void downloadFile(file.url, fileName)
-                                                        }} className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition text-xs cursor-pointer bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xs" title={`Tải xuống ${fileName}`} aria-label={`Tải xuống ${fileName}`}>
-                                                        <i className="fa-solid fa-download" aria-hidden="true" />
-                                                    </button>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
-                                )
-                            )}
-                            <button type="button" onClick={() => openStorage('files')} className="w-full text-center text-xs text-blue-600 dark:text-blue-400 font-medium cursor-pointer bg-transparent border-0 mt-1 hover:text-blue-700 dark:hover:text-blue-300">
-                                {'Xem tất cả >'}
+                        <div className="px-4 py-2 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))]">
+                            <button type="button" onClick={() => openStorage('files')} className="w-full flex items-center gap-2 py-1.5 border-0 bg-transparent text-left cursor-pointer [font-size:0.8125rem] font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400">
+                                <i className="fa-regular fa-folder text-slate-500 dark:text-slate-400 text-sm" aria-hidden="true" />
+                                <span className="flex-1">{fileList.length > 0 ? `Tài liệu đã chia sẻ (${fileList.length})` : 'Tài liệu đã chia sẻ'}</span>
+                                <i className="fa-solid fa-chevron-right text-slate-400 text-xs" aria-hidden="true" />
                             </button>
                         </div>
                         <SharedLinks messages={messages} isHistoryComplete={isHistoryComplete} onShowAll={() => openStorage('links')} />
@@ -456,12 +378,6 @@ export default function GroupInfo({
                     </>
                 )}
             </div>
-            <ImageModal
-                isOpen={lightboxOpen}
-                images={mediaList}
-                initialIndex={lightboxIndex}
-                onClose={() => setLightboxOpen(false)}
-            />
             <GroupStatsModal isOpen={showStatsModal} groupName={groupName} messages={messages} onClose={() => setShowStatsModal(false)} />
             <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} conversationKey={historyKey} targetName={groupName} onVerified={() => {
                     const mode = showSecretPinModal

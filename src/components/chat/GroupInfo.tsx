@@ -20,7 +20,8 @@ import { checkUserOnline } from '@/store/slices/userSlice'
 import toast from 'react-hot-toast'
 import { useHref, useNavigate } from 'react-router-dom'
 import { setGroupAvatar, removeGroupAvatar, sendChat, leaveRoom, setCurrentChatTarget, conversationPreviewReplaced } from '@/store/slices/chatSlice'
-import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
+import { clearConversationHistory, getConversationPinKey, getHistoryClearMark, hideSecretChat, isClearedFromHistory, isHiddenMessage, toggleMute, togglePin, unhideSecretChat } from '@/store/slices/uiSlice'
+import useOpenConversation from '@/hooks/useOpenConversation'
 import { uploadImageToCloudinary } from '@/services/upload/uploadService'
 interface GroupInfoProps {
     onClose?: () => void
@@ -75,8 +76,14 @@ export default function GroupInfo({
     const [showBackgroundPicker, setShowBackgroundPicker] = useState(false)
     const [showSecretPinModal, setShowSecretPinModal] = useState<'setup' | 'verify' | null>(null)
     const isSecret = useAppSelector((state) => state.ui.secretChats.includes(historyKey))
+    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
+    const openConversation = useOpenConversation()
     const handleToggleSecret = () => {
-        setShowSecretPinModal(isSecret ? 'verify' : 'setup')
+        if (isSecret) {
+            setShowSecretPinModal('verify')
+            return
+        }
+        setShowSecretPinModal(secretPinHash ? 'verify' : 'setup')
     }
     const messages = allMessages.filter((m) => !isHiddenMessage(hiddenMessages, m) && !isClearedFromHistory(historyClearedAt, m.createAt))
     const [showDeleteConversation, setShowDeleteConversation] = useState(false)
@@ -162,7 +169,7 @@ export default function GroupInfo({
         setTimeout(() => setCopied(false), 2000)
     }
     const handleMessagePrivately = (name: string) => {
-        dispatch(setCurrentChatTarget({ name, type: 0 }))
+        openConversation({ name, type: 0, navigateToChat: false })
     }
     const [profileMember, setProfileMember] = useState<Member | null>(null)
     const handleViewProfile = (member: Member) => {
@@ -180,11 +187,12 @@ export default function GroupInfo({
             toast.error('Kích thước ảnh tối đa là 10MB')
             return
         }
+        const targetGroup = groupName
         setIsUploading(true)
         const toastId = toast.loading('Đang tải ảnh đại diện nhóm')
         try {
             const url = await uploadImageToCloudinary(file, { maxWidth: 800, maxHeight: 800, quality: 0.85 })
-            dispatch(setGroupAvatar({ groupName, avatarUrl: url }))
+            dispatch(setGroupAvatar({ groupName: targetGroup, avatarUrl: url }))
             toast.success('Đã cập nhật ảnh đại diện nhóm!', { id: toastId })
             try {
                 const senderName = currentUser?.trim() || 'Người dùng'
@@ -193,7 +201,7 @@ export default function GroupInfo({
                     avatarUrl: url,
                     systemAction: 'update_group_avatar',
                 })
-                dispatch(sendChat(payload))
+                dispatch(sendChat({ text: payload, target: { name: targetGroup, type: 1 } }))
             } catch {}
         } catch (err) {
             toast.error('Không thể cập nhật ảnh nhóm: ' + (err instanceof Error ? err.message : 'Có lỗi xảy ra'), { id: toastId })
@@ -212,7 +220,7 @@ export default function GroupInfo({
                 avatarUrl: '',
                 systemAction: 'update_group_avatar',
             })
-            dispatch(sendChat(payload))
+            dispatch(sendChat({ text: payload, target: { name: groupName, type: 1 } }))
         } catch {}
     }
     const groupInitial = groupName.trim().charAt(0).toUpperCase() || 'P'
@@ -398,10 +406,13 @@ export default function GroupInfo({
             <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} conversationKey={historyKey} targetName={groupName} onVerified={() => {
                     const mode = showSecretPinModal
                     setShowSecretPinModal(null)
-                    if (mode === 'verify') {
+                    if (isSecret && mode === 'verify') {
                         dispatch(unhideSecretChat(historyKey))
                         toast.success('Đã bỏ ẩn cuộc trò chuyện')
                         return
+                    }
+                    if (!isSecret && mode === 'verify') {
+                        dispatch(hideSecretChat({conversationKey: historyKey}))
                     }
                     dispatch(setCurrentChatTarget(null))
                     toast.success('Đã ẩn cuộc trò chuyện')

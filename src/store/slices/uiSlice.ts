@@ -38,11 +38,18 @@ export interface UiState {
     nicknames: Record<string, string>
     backgrounds: Record<string, string>
     secretChats: string[]
-    secretPins: Record<string, string>
+    secretPinHash: string | null
+    pendingSecretOpen: PendingSecretTarget | null
     customStickers: string[]
     dnd: DndSettings
 }
-
+export interface PendingSecretTarget {
+    name: string
+    type: 0 | 1
+    displayName?: string
+    navigateToChat?: boolean
+    action?: 'open' | 'callAudio' | 'callVideo' | 'joinRoom'
+}
 interface StoredUiPreferences {
     pinned: string[]
     muted: string[]
@@ -94,30 +101,29 @@ const saveBackgrounds = (state: UiState) => {
     }
 }
 const getSecretKey = (owner: string) => `yumechat_secret_${owner}`
-const loadSecretChats = (owner: string): Pick<UiState, 'secretChats' | 'secretPins'> => {
+const loadSecretChats = (owner: string): Pick<UiState, 'secretChats' | 'secretPinHash'> => {
     try {
         const parsed: unknown = JSON.parse(localStorage.getItem(getSecretKey(owner)) ?? 'null')
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-            return { secretChats: [], secretPins: {} }
+            return { secretChats: [], secretPinHash: null }
         }
         const obj = parsed as { secretChats?: unknown; secretPins?: unknown; pinHash?: unknown }
         const secretChats = Array.isArray(obj.secretChats) ? Array.from(new Set(obj.secretChats.filter((k): k is string => typeof k === 'string' && k.trim().length > 0))) : []
-        const legacyPinHash = typeof obj.pinHash === 'string' ? obj.pinHash.trim() : ''
-        const storedPins = obj.secretPins && typeof obj.secretPins === 'object' && !Array.isArray(obj.secretPins) ? obj.secretPins as Record<string, unknown> : {}
-        const secretPins = Object.fromEntries(secretChats.flatMap((key) => {
-            const storedPin = Object.hasOwn(storedPins, key) ? storedPins[key] : undefined
-            const pinHash = typeof storedPin === 'string' && storedPin.trim() ? storedPin.trim() : legacyPinHash
-            return pinHash ? [[key, pinHash]] : []
-        }))
-        return { secretChats, secretPins }
+        if (secretChats.length === 0) {
+            return { secretChats: [], secretPinHash: null }
+        }
+        const directPin = typeof obj.pinHash === 'string' && obj.pinHash.trim() ? obj.pinHash.trim() : null
+        const storedPins = obj.secretPins && typeof obj.secretPins === 'object' && !Array.isArray(obj.secretPins) ? Object.values(obj.secretPins as Record<string, unknown>) : []
+        const migratedPin = storedPins.find((v): v is string => typeof v === 'string' && v.trim().length > 0)?.trim() ?? null
+        return { secretChats, secretPinHash: directPin ?? migratedPin }
     } catch {
-        return { secretChats: [], secretPins: {} }
+        return { secretChats: [], secretPinHash: null }
     }
 }
 const saveSecretChats = (state: UiState) => {
     if (!state.owner) return
     try {
-        localStorage.setItem(getSecretKey(state.owner), JSON.stringify({ secretChats: state.secretChats, secretPins: state.secretPins }))
+        localStorage.setItem(getSecretKey(state.owner), JSON.stringify({ secretChats: state.secretChats, pinHash: state.secretPinHash }))
     } catch {
     }
 }
@@ -360,7 +366,8 @@ const initialState: UiState = {
     nicknames: {},
     backgrounds: {},
     secretChats: [],
-    secretPins: {},
+    secretPinHash: null,
+    pendingSecretOpen: null,
     customStickers: [],
     dnd: { ...DEFAULT_DND },
 }
@@ -389,7 +396,8 @@ const loadOwnerPreferences = (state: UiState, owner: string) => {
     state.backgrounds = loadBackgrounds(owner)
     const secretData = loadSecretChats(owner)
     state.secretChats = secretData.secretChats
-    state.secretPins = secretData.secretPins
+    state.secretPinHash = secretData.secretPinHash
+    state.pendingSecretOpen = null
     state.customStickers = loadCustomStickers(owner)
     state.dnd = loadDndSettings(owner)
 }
@@ -413,7 +421,8 @@ const resetPreferences = (state: UiState) => {
     state.nicknames = {}
     state.backgrounds = {}
     state.secretChats = []
-    state.secretPins = {}
+    state.secretPinHash = null
+    state.pendingSecretOpen = null
     state.customStickers = []
     state.dnd = { ...DEFAULT_DND }
 }
@@ -606,10 +615,13 @@ const uiSlice = createSlice({
             }
             saveBackgrounds(state)
         },
-        hideSecretChat: (state, action: PayloadAction<{ conversationKey: string; pinHash: string }>) => {
+        hideSecretChat: (state, action: PayloadAction<{ conversationKey: string; pinHash?: string }>) => {
             const { conversationKey, pinHash } = action.payload
-            if (!state.owner || !conversationKey.trim() || !pinHash.trim()) return
-            state.secretPins[conversationKey] = pinHash.trim()
+            if (!state.owner || !conversationKey.trim()) return
+            if (pinHash?.trim()) {
+                state.secretPinHash = pinHash.trim()
+            }
+            if (!state.secretPinHash) return
             if (!state.secretChats.includes(conversationKey)) {
                 state.secretChats.push(conversationKey)
             }
@@ -618,8 +630,13 @@ const uiSlice = createSlice({
         unhideSecretChat: (state, action: PayloadAction<string>) => {
             if (!state.owner || !action.payload) return
             state.secretChats = state.secretChats.filter((key) => key !== action.payload)
-            delete state.secretPins[action.payload]
+            if (state.secretChats.length === 0) {
+                state.secretPinHash = null
+            }
             saveSecretChats(state)
+        },
+        setPendingSecretTarget: (state, action: PayloadAction<PendingSecretTarget | null>) => {
+            state.pendingSecretOpen = action.payload
         },
         addCustomSticker: (state, action: PayloadAction<string>) => {
             if (!state.owner) return
@@ -644,5 +661,5 @@ const uiSlice = createSlice({
     },
 })
 
-export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, hideSecretChat, unhideSecretChat, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, addEffect, updateEffect, removeEffect, resetEffects, setDnd } = uiSlice.actions
+export const { togglePin, toggleMute, toggleSaved, toggleBlock, hideMessage, updateHiddenIds, clearConversationHistory, setNickname, setConversationBackground, hideSecretChat, unhideSecretChat, setPendingSecretTarget, addCustomSticker, removeCustomSticker, setConversationLabel, addLabel, updateLabel, removeLabel, moveLabel, addQuickReply, updateQuickReply, removeQuickReply, setSoundOn, setNotificationSound, setEffectOn, setEmojiShortcutOn, addEffect, updateEffect, removeEffect, resetEffects, setDnd } = uiSlice.actions
 export default uiSlice.reducer

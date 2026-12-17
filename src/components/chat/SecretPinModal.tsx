@@ -5,7 +5,7 @@ import useShortcuts from '@/hooks/useShortcuts'
 interface SecretPinModalProps {
     isOpen: boolean
     mode: 'setup' | 'verify'
-    conversationKey: string
+    conversationKey?: string
     targetName?: string
     onVerified: () => void
     onClose: () => void
@@ -13,21 +13,65 @@ interface SecretPinModalProps {
 interface PinBoxesProps { id: string; value: string; autoFocus?: boolean; nextId?: string; onChange: (value: string) => void }
 function PinBoxes({ id, value, autoFocus, nextId, onChange }: PinBoxesProps) {
     const refs = useRef<Array<HTMLInputElement | null>>([])
-    const focusAt = (i: number) => refs.current[Math.max(0, Math.min(3, i))]?.focus()
-    const update = (next: string) => {
+    const valueRef = useRef(value)
+    valueRef.current = value
+    const focusAt = (i: number) => {
+        const idx = Math.max(0, Math.min(3, i))
+        requestAnimationFrame(() => refs.current[idx]?.focus())
+    }
+    const update = (next: string, focusIndex: number) => {
+        valueRef.current = next
         onChange(next)
-        if (next.length === 4 && nextId) document.getElementById(`${nextId}-0`)?.focus()
-        else focusAt(next.length)
+        if (next.length === 4 && nextId) {
+            requestAnimationFrame(() => document.getElementById(`${nextId}-0`)?.focus())
+        } else {
+            focusAt(focusIndex)
+        }
     }
     return (
         <div className="flex justify-center gap-3">
             {[0, 1, 2, 3].map((i) => (
-                <input key={i} id={`${id}-${i}`} ref={(el) => { refs.current[i] = el }} type="password" inputMode="numeric" autoComplete="off" autoFocus={autoFocus && i === 0} maxLength={1} value={value[i] ?? ''} aria-label={`Số thứ ${i + 1}`}
-                    onFocus={() => { if (i > value.length) focusAt(value.length) }}
-                    onChange={(e) => { const d = e.target.value.replace(/\D/g, '').slice(-1); if (d) update((value.slice(0, i) + d + value.slice(i + 1)).slice(0, 4)) }}
-                    onKeyDown={(e) => { if (e.key !== 'Backspace') return; e.preventDefault(); const at = value[i] ? i : i - 1; if (at < 0) return; onChange(value.slice(0, at)); focusAt(at) }}
-                    onPaste={(e) => { e.preventDefault(); const p = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4); if (p) update(p) }}
-                    className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-xl font-bold text-slate-900 dark:text-slate-100 outline-none caret-transparent focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+                <input key={i} id={`${id}-${i}`} ref={(el) => { refs.current[i] = el }} type="password" inputMode="numeric" autoComplete="off" autoFocus={autoFocus && i === 0} value={value[i] ?? ''} aria-label={`Số thứ ${i + 1}`} onFocus={(e) => {
+                        if (i > valueRef.current.length) {
+                            focusAt(valueRef.current.length)
+                        } else {
+                            e.currentTarget.select()
+                        }
+                    }}
+                    onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '')
+                        if (!digits) return
+                        const d = digits.slice(-1)
+                        const pos = Math.min(i, valueRef.current.length)
+                        const next = (valueRef.current.slice(0, pos) + d + valueRef.current.slice(pos + 1)).slice(0, 4)
+                        update(next, Math.min(3, pos + 1))
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'ArrowLeft') {
+                            e.preventDefault()
+                            focusAt(i - 1)
+                            return
+                        }
+                        if (e.key === 'ArrowRight') {
+                            e.preventDefault()
+                            focusAt(Math.min(i + 1, valueRef.current.length))
+                            return
+                        }
+                        if (e.key !== 'Backspace') return
+                        e.preventDefault()
+                        const cur = valueRef.current
+                        const at = cur[i] ? i : i - 1
+                        if (at < 0) return
+                        const next = cur.slice(0, at) + cur.slice(at + 1)
+                        valueRef.current = next
+                        onChange(next)
+                        focusAt(at)
+                    }}
+                    onPaste={(e) => {
+                        e.preventDefault()
+                        const p = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4)
+                        if (p) update(p, Math.min(3, p.length))
+                    }} className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-xl font-bold text-slate-900 dark:text-slate-100 outline-none caret-transparent focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"/>
             ))}
         </div>
     )
@@ -41,7 +85,7 @@ export default function SecretPinModal({
     onClose,
 }: SecretPinModalProps) {
     const dispatch = useAppDispatch()
-    const secretPinHash = useAppSelector((state) => state.ui.secretPins[conversationKey])
+    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
     const [pin, setPin] = useState('')
     const [confirmPin, setConfirmPin] = useState('')
     const [error, setError] = useState('')
@@ -57,12 +101,13 @@ export default function SecretPinModal({
     if (!isOpen) return null
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (isSubmitting || !conversationKey) return
+        if (isSubmitting) return
         if (!/^\d{4}$/.test(pin)) {
             setError('Mã PIN phải gồm đúng 4 chữ số')
             return
         }
         if (mode === 'setup') {
+            if (!conversationKey) return
             if (pin !== confirmPin) {
                 setError('Mã PIN xác nhận không khớp')
                 return

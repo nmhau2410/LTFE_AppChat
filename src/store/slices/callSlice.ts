@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice, isAnyOf, type PayloadAction } from '@red
 import ws from '@/services/websocket/WebSocketInstance'
 import { WsEvent } from '@/types/websocket'
 import type { ChatMessageItem } from '@/types/chat'
-import { parseSystemMessage } from '@/utils/messageUtil'
+import { encodeEmoji, parseSystemMessage } from '@/utils/messageUtil'
 import { backupRestored, login, logoutUser, restoreSession, sessionExpired } from './userSlice'
 import { getPeopleChatMes, getRoomChatMes, messagesFetched, parseDateSafe, receiveChatMessage, retrySendChat, sendChat } from './chatSlice'
 
@@ -25,7 +25,7 @@ const getNow = () => {
 const getEndMessage = (call: CallInfo) => JSON.stringify({ systemAction: 'call_end', roomId: call.roomId, text: call.isVideo ? 'Cuộc gọi video đã kết thúc' : 'Cuộc gọi thoại đã kết thúc' })
 export const getCallMessage = (call: CallInfo, action: CallSignal, user: string) => action === 'call_end' ? getEndMessage(call) : JSON.stringify({ systemAction: action, roomId: call.roomId, text: `${user} ${action === 'call_join' ? 'đã tham gia' : 'đã rời'} cuộc gọi` })
 export const sendCallMessageNow = (call: CallInfo, mes: string) => {
-    try {ws.send(WsEvent.SEND_CHAT, { type: call.isGroup ? 'room' : 'people', to: call.name, mes }); return true} catch {return false}
+    try {ws.send(WsEvent.SEND_CHAT, { type: call.isGroup ? 'room' : 'people', to: call.name, mes: encodeEmoji(mes) }); return true} catch {return false}
 }
 export const sendCallEndNow = (call: CallInfo) => sendCallMessageNow(call, getEndMessage(call))
 export const sendCallSignal = createAsyncThunk<boolean, { call: CallInfo; action: CallSignal }, { state: { user: { currentUser: string | null } } }>('call/sendCallSignal', async ({ call, action }, { dispatch, getState }) => {

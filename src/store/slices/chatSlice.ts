@@ -8,7 +8,7 @@ import { backupRestored, login, logoutUser, restoreSession, sessionExpired } fro
 import { isUserBlockedForOwner } from './uiSlice'
 import { isUserMentioned } from '@/utils/richText'
 import { isClearedFromHistory, isHiddenMessage, type HiddenMessage } from './uiSlice'
-import { createMessagePayload, extractMessageContent, formatPreviewMessage, isCallSignal, isPinAction, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
+import { createMessagePayload, decodeEmoji, encodeEmoji, extractMessageContent, formatPreviewMessage, isCallSignal, isPinAction, parseSystemMessage, type ReplyToData } from '@/utils/messageUtil'
 import { uploadImageToCloudinary, uploadVideoToCloudinary, uploadRawFileToCloudinary, type UploadedFileInfo } from '@/services/upload/uploadService'
 import { deleteOutgoingMessage, loadOutgoingMessage, loadOutgoingMessages, saveOutgoingMessage, type StoredOutgoingMessage } from '@/utils/outboxStorage'
 import toast from 'react-hot-toast'
@@ -178,7 +178,7 @@ const parseRoomChatMessages = (rawData: Record<string, unknown>, roomName: strin
         id: Number(m.id ?? idx),
         name: String(m.name ?? m.own ?? ''),
         to: String(m.to ?? roomName),
-        mes: String(m.mes ?? m.message ?? ''),
+        mes: decodeEmoji(String(m.mes ?? m.message ?? '')),
         createAt: normalizeServerTimeToLocal(String(m.createAt ?? m.createTime ?? '')),
         type: 1 as const,
     }))
@@ -197,7 +197,7 @@ const parsePeopleChatMessages = (rawData: unknown, partnerName: string): ChatMes
         id: Number(m.id ?? idx),
         name: String(m.name ?? m.sender ?? ''),
         to: String(m.to ?? partnerName),
-        mes: String(m.mes ?? m.message ?? ''),
+        mes: decodeEmoji(String(m.mes ?? m.message ?? '')),
         createAt: normalizeServerTimeToLocal(String(m.createAt ?? m.createTime ?? '')),
         type: 0 as const,
     }))
@@ -220,7 +220,7 @@ export const getUserList = createAsyncThunk<
             name: String(item.name ?? ''),
             type: (item.type === 1 || item.type === '1' ? 1 : 0) as 0 | 1,
             actionTime: item.actionTime ? normalizeServerTimeToLocal(String(item.actionTime)) : undefined,
-            lastMessage: item.lastMessage ? String(item.lastMessage) : item.mes ? String(item.mes) : item.message ? String(item.message) : undefined,
+            lastMessage: item.lastMessage ? decodeEmoji(String(item.lastMessage)) : item.mes ? decodeEmoji(String(item.mes)) : item.message ? decodeEmoji(String(item.message)) : undefined,
         }))
     } catch (e) {
         return rejectWithValue(e instanceof Error ? e.message : 'Không thể lấy danh sách hội thoại')
@@ -746,7 +746,7 @@ const sendUntilServerReceives = async (
         if (getCurrentUser() !== pending.name) throw new Error('Phiên đăng nhập đã thay đổi')
         if (isPersisted) await persistOutgoingMessage(pending, Date.now())
         try {
-            ws.send(WsEvent.SEND_CHAT, payload)
+            ws.send(WsEvent.SEND_CHAT, { ...payload, mes: encodeEmoji(payload.mes) })
             return
         } catch (error) {
             if (!(error instanceof WsConnectionError)) throw error
@@ -1634,7 +1634,7 @@ export const initChatWebSocketListener = (
         }
         const raw = res.data as Record<string, unknown>
         if (!raw || typeof raw !== 'object') return
-        const mes = String(raw.mes ?? raw.message ?? '').trim()
+        const mes = decodeEmoji(String(raw.mes ?? raw.message ?? '')).trim()
         if (!mes) return
         const isRoom = raw.type === 'room' || raw.type === 1 || raw.type === '1'
         const rawTime = raw.createAt ?? raw.createTime

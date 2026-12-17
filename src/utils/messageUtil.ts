@@ -183,6 +183,14 @@ const parseEffect = (raw: unknown): MessageEffect | undefined => {
     if (typeof e.icon !== 'string' || !e.icon.trim() || e.icon.length > 16) return undefined
     return { icon: e.icon.trim(), style: typeof e.style === 'string' && EFFECT_STYLE_IDS.includes(e.style) ? e.style as EffectStyle : 'burst' }
 }
+const ASTRAL_CHAR_REGEX = /[\u{10000}-\u{10FFFF}]/gu
+const ENCODED_EMOJI_REGEX = /\[e:([0-9a-f]{1,6})\]/gi
+const isEncodableCodePoint = (codePoint: number) => codePoint <= 0x10ffff && (codePoint < 0xd800 || codePoint > 0xdfff)
+export const encodeEmoji = (text: string) => text.replace(ASTRAL_CHAR_REGEX, (char) => `[e:${char.codePointAt(0)!.toString(16)}]`)
+export const decodeEmoji = (text: string) => text.replace(ENCODED_EMOJI_REGEX, (token, hex: string) => {
+    const codePoint = parseInt(hex, 16)
+    return isEncodableCodePoint(codePoint) ? String.fromCodePoint(codePoint) : token
+})
 export function createMessagePayload(text: string, attachments?: Array<string | MessageAttachment>, replyTo?: ReplyToData, effect?: MessageEffect): string {
     const trimmedText = text.trim()
     const hasAttachments = Boolean(attachments && attachments.length > 0)

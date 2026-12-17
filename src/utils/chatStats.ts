@@ -185,7 +185,7 @@ export function saveStatsCache(owner: string | null | undefined, scope: string, 
 export function loadAllConversationStats(owner: string | null | undefined): Record<string, ConversationStatsEntry> {
     if (!owner?.trim()) return {}
     try {
-        const raw = localStorage.getItem(getStatsStorageKey(owner, 'convs'))
+        const raw = localStorage.getItem(getStatsStorageKey(owner, 'my_convs'))
         if (!raw) return {}
         const parsed = JSON.parse(raw) as unknown
         if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
@@ -207,7 +207,9 @@ export function saveConversationStats(owner: string | null | undefined, conversa
     try {
         const all = loadAllConversationStats(owner)
         all[conversationKey] = entry
-        localStorage.setItem(getStatsStorageKey(owner, 'convs'), JSON.stringify(all))
+        localStorage.setItem(getStatsStorageKey(owner, 'my_convs'), JSON.stringify(all))
+        localStorage.removeItem(getStatsStorageKey(owner, 'convs'))
+        localStorage.removeItem(getStatsStorageKey(owner, 'my'))
     } catch {
     }
 }

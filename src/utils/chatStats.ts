@@ -18,6 +18,18 @@ export interface ConversationStatsEntry {
     name: string
     type: 0 | 1
     stats: ChatStatsResult
+    daily?: Record<string, number[]>
+}
+export const toDayKey = (time: number) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+export function computeDailyHourlyCounts(messages: ChatMessageItem[]): Record<string, number[]> {
+    const daily: Record<string, number[]> = {}
+    for (const msg of messages) {
+        const time = parseDateSafe(msg.createAt)
+        if (time <= 0 || parseSystemMessage(msg.mes).isSystem) continue
+        const hours = daily[toDayKey(time)] ??= Array.from({ length: 24 }, () => 0)
+        hours[new Date(time).getHours()] += 1
+    }
+    return daily
 }
 const EMOJI_REGEX = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu
 function finalizeStats(
@@ -166,7 +178,7 @@ export function loadAllConversationStats(owner: string | null | undefined): Reco
             if (!val || typeof val !== 'object') continue
             const candidate = val as Partial<ConversationStatsEntry>
             if (candidate.stats && typeof candidate.name === 'string' && (candidate.type === 0 || candidate.type === 1)) {
-                result[key] = { name: candidate.name, type: candidate.type, stats: candidate.stats }
+                result[key] = { name: candidate.name, type: candidate.type, stats: candidate.stats, ...(candidate.daily && typeof candidate.daily === 'object' ? { daily: candidate.daily } : {}) }
             }
         }
         return result

@@ -38,19 +38,12 @@ export default function SearchPanel({
     const savedKeys = useAppSelector((state) => state.ui.saved)
     const nicknames = useAppSelector((state) => state.ui.nicknames)
     const secretChats = useAppSelector((state) => state.ui.secretChats)
-    const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
-    const [hashedPin, setHashedPin] = useState<{ pin: string; hash: string } | null>(null)
     const [pendingSecretItem, setPendingSecretItem] = useState<ConversationItem | null>(null)
     const [isCheckingUser, setIsCheckingUser] = useState(false)
     const [userCheckResult, setUserCheckResult] = useState<{ user: string; exists: boolean } | null>(null)
     const hasFilter = labelChecks.length > 0 || statusChecks.length > 0 || currentFilter !== 'all' || isSavedView
 
     const trimmedQuery = searchQuery.trim().toLowerCase()
-    const unlockedKeys = useMemo(
-        () => (hashedPin?.pin === trimmedQuery && secretPinHash && secretPinHash === hashedPin.hash ? secretChats : []),
-        [hashedPin, trimmedQuery, secretChats, secretPinHash],
-    )
-    const isPinMatched = unlockedKeys.length > 0
 
     useEffect(() => {
         const query = searchQuery.trim()

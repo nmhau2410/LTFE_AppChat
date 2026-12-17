@@ -127,6 +127,32 @@ const saveSecretChats = (state: UiState) => {
     } catch {
     }
 }
+const SECRET_RESET_KEY = 'yumechat_secret_reset'
+export const requestSecretPinReset = (owner: string, conversationKey?: string): void => {
+    if (!owner.trim()) return
+    try {
+        localStorage.setItem(SECRET_RESET_KEY, JSON.stringify({
+                owner: owner.trim().toLowerCase(),
+                conversationKey: conversationKey?.trim() || '',
+            }))
+    } catch {
+    }
+}
+const applyPendingSecretReset = (state: UiState, owner: string) => {
+    try {
+        const raw = localStorage.getItem(SECRET_RESET_KEY)
+        if (!raw) return
+        const parsed = JSON.parse(raw) as { owner?: unknown; conversationKey?: unknown } | null
+        if (!parsed || typeof parsed.owner !== 'string' || parsed.owner.trim().toLowerCase() !== owner.trim().toLowerCase()) {
+            return
+        }
+        localStorage.removeItem(SECRET_RESET_KEY)
+        state.secretPinHash = null
+        state.secretChats = []
+        saveSecretChats(state)
+    } catch {
+    }
+}
 export const hashSecretPin = async (pin: string): Promise<string> => {
     const data = new TextEncoder().encode(pin)
     const digest = await crypto.subtle.digest('SHA-256', data)
@@ -657,7 +683,10 @@ const uiSlice = createSlice({
         },
     },
     extraReducers: (b) => {
-        b.addCase(login.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
+        b.addCase(login.fulfilled, (s, a) => {
+                loadOwnerPreferences(s, a.payload.user)
+                applyPendingSecretReset(s, a.payload.user)
+            })
             .addCase(restoreSession.fulfilled, (s, a) => loadOwnerPreferences(s, a.payload.user))
             .addCase(backupRestored, (s, a) => loadOwnerPreferences(s, a.payload.user))
             .addCase(logoutUser.fulfilled, resetPreferences)

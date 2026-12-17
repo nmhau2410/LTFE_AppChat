@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { useAppDispatch, useAppSelector } from '@/store/hooks'
-import { hashSecretPin, hideSecretChat, setSecretPinHash } from '@/store/slices/uiSlice'
+import { hashSecretPin, hideSecretChat, requestSecretPinReset, setSecretPinHash } from '@/store/slices/uiSlice'
+import { logoutUser } from '@/store/slices/userSlice'
 import useShortcuts from '@/hooks/useShortcuts'
 interface SecretPinModalProps {
     isOpen: boolean
@@ -86,8 +87,10 @@ export default function SecretPinModal({
     onClose,
 }: SecretPinModalProps) {
     const dispatch = useAppDispatch()
+    const currentUser = useAppSelector((state) => state.user.currentUser)
     const secretPinHash = useAppSelector((state) => state.ui.secretPinHash)
     const [activeMode, setActiveMode] = useState<'setup' | 'verify' | 'change'>(mode)
+    const [showForgotConfirm, setShowForgotConfirm] = useState(false)
     const [currentPin, setCurrentPin] = useState('')
     const [pin, setPin] = useState('')
     const [confirmPin, setConfirmPin] = useState('')
@@ -96,6 +99,7 @@ export default function SecretPinModal({
     useEffect(() => {
         if (!isOpen) return
         setActiveMode(mode)
+        setShowForgotConfirm(false)
         setCurrentPin('')
         setPin('')
         setConfirmPin('')
@@ -196,6 +200,49 @@ export default function SecretPinModal({
             setIsSubmitting(false)
         }
     }
+    const handleConfirmForgotPin = () => {
+        if (currentUser) {
+            requestSecretPinReset(currentUser, conversationKey)
+        }
+        setShowForgotConfirm(false)
+        onClose()
+        void dispatch(logoutUser())
+    }
+    if (showForgotConfirm) {
+        return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none" role="dialog" aria-modal="true" aria-labelledby="forgot-pin-title" onClick={() => setShowForgotConfirm(false)}>
+                <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex items-center gap-2">
+                            <i className="fa-solid fa-triangle-exclamation text-amber-500 text-sm" aria-hidden="true" />
+                            <h3 id="forgot-pin-title" className="m-0 text-sm font-bold text-slate-900 dark:text-slate-100">
+                                Quên mã PIN
+                            </h3>
+                        </div>
+                        <button type="button" onClick={() => setShowForgotConfirm(false)} className="w-7 h-7 rounded-full flex items-center justify-center bg-transparent border-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition" aria-label="Đóng">
+                            <i className="fa-solid fa-xmark" aria-hidden="true" />
+                        </button>
+                    </div>
+                    <div className="p-4 flex flex-col gap-2">
+                        <p className="m-0 text-sm font-semibold text-slate-800 dark:text-slate-100">
+                            Bạn sẽ phải đăng nhập lại
+                        </p>
+                        <p className="m-0 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            Sau khi đăng nhập lại đúng tài khoản này, mã PIN cũ sẽ được xóa và các cuộc trò chuyện đã ẩn sẽ được mở lại.
+                        </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
+                        <button type="button" onClick={() => setShowForgotConfirm(false)} className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                            Hủy
+                        </button>
+                        <button type="button" onClick={handleConfirmForgotPin} className="px-4 py-1.5 rounded-lg border-0 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer transition">
+                            Đồng ý
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )
+    }
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 select-none" role="dialog" aria-modal="true" aria-labelledby="secret-pin-title" onClick={onClose}>
             <form onSubmit={handleSubmit} className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden" onClick={(e) => e.stopPropagation()}>
@@ -243,7 +290,7 @@ export default function SecretPinModal({
                     )}
                 </div>
                 <div className="flex items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40">
-                    <div>
+                    <div className="flex items-center gap-2">
                         {activeMode === 'verify' && secretPinHash && (
                             <button type="button" onClick={() => {
                                     setActiveMode('change')
@@ -253,6 +300,11 @@ export default function SecretPinModal({
                                     setError('')
                                 }} className="px-2 py-1 rounded-lg border-0 bg-transparent text-blue-600 dark:text-blue-400 hover:underline text-xs font-medium cursor-pointer">
                                 Đổi mã PIN
+                            </button>
+                        )}
+                        {(activeMode === 'verify' || activeMode === 'change') && secretPinHash && (
+                            <button type="button" onClick={() => setShowForgotConfirm(true)} className="px-2 py-1 rounded-lg border-0 bg-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:underline text-xs font-medium cursor-pointer">
+                                Quên mã PIN?
                             </button>
                         )}
                     </div>

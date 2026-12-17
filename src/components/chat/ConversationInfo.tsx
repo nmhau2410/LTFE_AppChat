@@ -14,6 +14,7 @@ import DeleteConversationModal from './DeleteConversationModal'
 import InviteMemberModal from './InviteMemberModal'
 import BackgroundPickerModal from './BackgroundPickerModal'
 import SecretPinModal from './SecretPinModal'
+import GroupStatsModal from './GroupStatsModal'
 export { default as GroupInfo } from './GroupInfo'
 const AVATAR_PALETTES = [
     { bg: 'dbe4ff', color: '1d4ed8' },
@@ -253,6 +254,12 @@ export default function ConversationInfo({
                 <SharedLinks messages={messages} isHistoryComplete={isHistoryComplete} onShowAll={() => openStorage('links')} />
                 <div className="p-4 [border-top:1px_solid_var(--border,_var(--palette-f1f5f9))] flex flex-col gap-2.5 pb-8">
                     <div className="[font-size:0.8125rem] font-semibold text-slate-900 dark:text-slate-100 mb-1">Cài đặt cuộc trò chuyện</div>
+                    <button type="button" onClick={() => { onStatsOpenChange(true); onLoadAllHistory() }} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
+                        <span className="text-sm w-5 flex justify-center">
+                            <i className="fa-solid fa-chart-simple" aria-hidden="true" />
+                        </span>
+                        <span>Thống kê</span>
+                    </button>
                     {!isSelf && (
                         <button type="button" onClick={startEditingNick} className="flex items-center gap-2.5 bg-transparent border-0 [font-size:0.8125rem] text-slate-700 dark:text-slate-200 [padding:0.375rem_0] cursor-pointer [transition:color_0.15s] text-left hover:text-slate-900 dark:hover:text-slate-100">
                             <span className="text-sm w-5 flex justify-center">
@@ -297,6 +304,7 @@ export default function ConversationInfo({
                 </div>
             </div>
             <InviteMemberModal isOpen={showCreateGroup} partner={isBlocked ? undefined : activeName} onClose={() => setShowCreateGroup(false)} />
+            <GroupStatsModal isOpen={isStatsOpen} groupName={activeName} title={isSelf ? 'Thống kê Cloud của tôi' : `Thống kê với ${displayName}`} messages={messages} onClose={() => onStatsOpenChange(false)} />
             <DeleteConversationModal isOpen={showDeleteConversation} onClose={() => setShowDeleteConversation(false)} onConfirm={handleDeleteConversation} />
             <SecretPinModal isOpen={Boolean(showSecretPinModal)} mode={showSecretPinModal ?? 'setup'} conversationKey={pinKey} targetName={displayName} onVerified={() => {
                     const mode = showSecretPinModal

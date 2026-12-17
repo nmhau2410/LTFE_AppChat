@@ -8,17 +8,19 @@ import useShortcuts from '@/hooks/useShortcuts'
 interface GroupStatsModalProps {
     isOpen: boolean
     groupName: string
+    title?: string
     messages: ChatMessageItem[]
     onClose: () => void
 }
 type StatsRange = 'all' | 'today' | '7' | '30' | 'custom'
-const RANGE_LABELS: Record<Exclude<StatsRange, 'custom'>, string> = { all: 'của cả nhóm', today: 'hôm nay', '7': 'trong 7 ngày qua', '30': 'trong 30 ngày qua' }
+const RANGE_LABELS: Record<Exclude<StatsRange, 'custom'>, string> = { all: 'từ trước đến nay', today: 'hôm nay', '7': 'trong 7 ngày qua', '30': 'trong 30 ngày qua' }
 const toDateValue = (time: number) => new Date(time - new Date(time).getTimezoneOffset() * 60000).toISOString().slice(0, 10)
 const formatDateValue = (value: string) => value.split('-').reverse().join('/')
 const dateInputClass = 'flex-1 min-w-0 h-8 px-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300 outline-none'
 export default function GroupStatsModal({
     isOpen,
     groupName,
+    title = `Thống kê nhóm ${groupName}`,
     messages,
     onClose,
 }: GroupStatsModalProps) {
@@ -58,7 +60,7 @@ export default function GroupStatsModal({
                     <div className="flex items-center gap-2 min-w-0">
                         <i className="fa-solid fa-chart-simple text-blue-600 dark:text-blue-400 text-sm" aria-hidden="true" />
                         <h3 id="group-stats-title" className="m-0 text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                            Thống kê nhóm {groupName}
+                            {title}
                         </h3>
                     </div>
                     <button type="button" onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center bg-transparent border-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition" aria-label="Đóng">
